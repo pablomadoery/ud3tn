@@ -226,3 +226,11 @@
 # For release builds, if this is not set, the default value is 2 (WARNING).
 # Note that log level 4 (DEBUG) is only available in debug builds.
 #CPPFLAGS += -DDEFAULT_LOG_LEVEL=3
+
+# The number of slots in the node hashtable of µD3TN's Forwarding Information
+# Base (FIB).
+#CPPFLAGS += -DFIB_NODE_HTAB_SLOT_COUNT=32
+
+# The number of slots in the CLA-address hashtable of µD3TN's Forwarding
+# Information Base (FIB).
+#CPPFLAGS += -DFIB_CLA_ADDR_HTAB_SLOT_COUNT=64
