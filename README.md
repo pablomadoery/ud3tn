@@ -173,11 +173,12 @@ The entry point is implemented in [`components/daemon/main.c`](components/daemon
 
 ## License
 
-This work, encompassing all files except the ones located in `external/`, is dual-licensed under BSD 3-Clause and Apache 2.0. You can choose between one of these licenses if you use this work.
+This work is licensed as a whole under the GNU Affero General Public License v3.0, with some parts and components being licensed under the BSD 3-Clause, Apache 2.0, MIT, zLib, and GPL v2.0 licenses.
 
-The external libraries shipped with µD3TN are subject to other licenses, see [`LICENSE-3RD-PARTY.txt`](external/LICENSE-3RD-PARTY.txt) for the corresponding legal information.
+All code files, except those under the `external/` directory tree, contain an [SPDX](https://spdx.dev/) license identifier at the top, to indicate the license that applies to the specific file.
+The external libraries shipped with µD3TN and contained in `external/` are subject to their own licenses, documented in [`LICENSE-3RD-PARTY.txt`](external/LICENSE-3RD-PARTY.txt).
 
-`SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0`
+`SPDX-License-Identifier: AGPL-3.0-or-later`
 
 ## Ecosystem
 

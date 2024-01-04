@@ -6,7 +6,7 @@ if [ ! -e ./LICENSE ] || [ ! -e ./README.md ]; then
   exit 1
 fi
 
-SPDX_LICENSE_STR="SPDX-License-Identifier: $(head -n 1 LICENSE)"
+SPDX_LICENSE_STR="SPDX-License-Identifier: "
 echo 'Searching for SPDX expression "'"$SPDX_LICENSE_STR"'"'
 
 DIRS="components doc dockerfiles include mk pyd3tn python-ud3tn-utils tools test"
