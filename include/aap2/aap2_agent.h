@@ -6,12 +6,15 @@
 
 #include <stdint.h>
 
-#define AAP2_AGENT_TASK_PRIORITY 2
-
-#define AAP2_AGENT_BACKLOG 2
+// Backlog value for listen() in the AAP 2.0 agent.
+#ifndef AAP2_AGENT_LISTEN_BACKLOG
+#define AAP2_AGENT_LISTEN_BACKLOG 2
+#endif // AAP2_AGENT_LISTEN_BACKLOG
 
 // Timeout for expecting a response from the Client.
+#ifndef AAP2_AGENT_TIMEOUT_MS
 #define AAP2_AGENT_TIMEOUT_MS 1000
+#endif // AAP2_AGENT_TIMEOUT_MS
 
 struct aap2_agent_config *aap2_agent_setup(
 	const struct bundle_agent_interface *bundle_agent_interface,

@@ -944,7 +944,7 @@ struct aap2_agent_config *aap2_agent_setup(
 		return NULL;
 	}
 
-	if (listen(config->listen_socket, AAP2_AGENT_BACKLOG) < 0) {
+	if (listen(config->listen_socket, AAP2_AGENT_LISTEN_BACKLOG) < 0) {
 		LOG_ERRNO_ERROR(
 			"AAP2Agent",
 			"Error listening on provided address!",

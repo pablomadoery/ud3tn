@@ -89,6 +89,13 @@
 # Compile-time defines #
 ########################
 
+# The listen() backlog for incoming connections in the AAP 2.0 agent.
+#CPPFLAGS += -DAAP2_AGENT_LISTEN_BACKLOG=2
+
+# The number of milliseconds the AAP 2.0 agent will wait for a response to an
+# AAPMessage that it sends to a Client (before closing the connection).
+#CPPFLAGS += -DAAP2_AGENT_TIMEOUT_MS=1000
+
 # The sink identifier of the config agent for dtn-scheme EIDs.
 #CPPFLAGS += -DAGENT_ID_CONFIG_DTN=\"config\"
 
