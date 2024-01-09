@@ -82,11 +82,17 @@ int config_agent_setup(
 		.callback = callback,
 		.param = ca_param,
 	};
-
-	return bundle_processor_perform_agent_action(
+	const int rv = bundle_processor_perform_agent_action(
 		bundle_processor_signaling_queue,
 		BP_SIGNAL_AGENT_REGISTER,
 		agent,
 		false
 	);
+
+	if (rv) {
+		free(ca_param);
+		config_parser_reset(&parser);
+	}
+
+	return rv;
 }

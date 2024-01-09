@@ -91,11 +91,14 @@ int echo_agent_setup(struct bundle_agent_interface *const bai,
 		.callback = callback,
 		.param = params,
 	};
-
-	return bundle_processor_perform_agent_action(
+	const int rv = bundle_processor_perform_agent_action(
 		bai->bundle_signaling_queue,
 		BP_SIGNAL_AGENT_REGISTER,
 		agent,
 		false
 	);
+
+	if (rv)
+		free(params);
+	return rv;
 }
