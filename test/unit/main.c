@@ -25,8 +25,11 @@ void test_task(void *args)
 	hal_io_message_printf("\n");
 
 	/* Disable the logger spamming out output */
+	LOG_LEVEL = 0;
 	/* Start Unity */
 	test_errors = UnityMain(1, argv, testud3tn);
+	/* Re-enable the logger */
+	LOG_LEVEL = 3;
 
 	hal_io_message_printf("\n");
 	if (!test_errors) {
