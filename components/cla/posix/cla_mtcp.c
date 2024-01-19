@@ -291,6 +291,13 @@ static enum ud3tn_result mtcp_launch(struct cla_config *const config)
 	);
 }
 
+static enum ud3tn_result mtcp_terminate(struct cla_config *const config)
+{
+	(void)config;
+	LOG_DEBUG("MTCP: Terminated gracefully");
+	return UD3TN_OK;
+}
+
 static const char *mtcp_name_get(void)
 {
 	return CLA_NAME;
@@ -564,10 +571,13 @@ void mtcp_send_packet_data(
 
 const struct cla_vtable mtcp_vtable = {
 	.cla_name_get = mtcp_name_get,
-	.cla_launch = mtcp_launch,
-	.cla_mbs_get = mtcp_mbs_get,
 
+	.cla_launch = mtcp_launch,
+	.cla_terminate = mtcp_terminate,
+
+	.cla_mbs_get = mtcp_mbs_get,
 	.cla_get_tx_queue = mtcp_get_tx_queue,
+
 	.cla_start_scheduled_contact = mtcp_start_scheduled_contact,
 	.cla_end_scheduled_contact = mtcp_end_scheduled_contact,
 

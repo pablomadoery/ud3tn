@@ -522,6 +522,13 @@ static enum ud3tn_result tcpclv3_launch(struct cla_config *const config)
 	);
 }
 
+static enum ud3tn_result tcpclv3_terminate(struct cla_config *const config)
+{
+	(void)config;
+	LOG_DEBUG("TCPCLv3: Terminated gracefully");
+	return UD3TN_OK;
+}
+
 static const char *tcpclv3_name_get(void)
 {
 	return CLA_NAME;
@@ -809,10 +816,13 @@ static void tcpclv3_send_packet_data(
 
 const struct cla_vtable tcpclv3_vtable = {
 	.cla_name_get = tcpclv3_name_get,
-	.cla_launch = tcpclv3_launch,
-	.cla_mbs_get = tcpclv3_mbs_get,
 
+	.cla_launch = tcpclv3_launch,
+	.cla_terminate = tcpclv3_terminate,
+
+	.cla_mbs_get = tcpclv3_mbs_get,
 	.cla_get_tx_queue = tcpclv3_get_tx_queue,
+
 	.cla_start_scheduled_contact = tcpclv3_start_scheduled_contact,
 	.cla_end_scheduled_contact = tcpclv3_end_scheduled_contact,
 

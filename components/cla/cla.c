@@ -363,6 +363,19 @@ char *cla_get_cla_addr_from_link(const struct cla_link *const link)
 
 static struct cla_config *global_instances[ARRAY_SIZE(AVAILABLE_CLAS)];
 
+void cla_terminate_all(void)
+{
+	for (size_t i = 0; i < ARRAY_SIZE(AVAILABLE_CLAS); i++) {
+		struct cla_config *config = global_instances[i];
+		if (config)
+			if (config->vtable->cla_terminate(config) == UD3TN_FAIL)
+				LOGF_ERROR(
+					"CLA: Failed to terminate %s",
+					config->vtable->cla_name_get()
+				);
+	}
+}
+
 static void cla_register(struct cla_config *config)
 {
 	const char *name = config->vtable->cla_name_get();

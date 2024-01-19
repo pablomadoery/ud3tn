@@ -68,6 +68,8 @@ enum ud3tn_result cla_initialize_all(
 	const char *cla_config_str,
 	const struct bundle_agent_interface *bundle_agent_interface);
 
+void cla_terminate_all(void);
+
 struct cla_config *cla_config_get(const char *cla_addr);
 
 /*
@@ -106,13 +108,16 @@ struct cla_vtable {
 
 	/* Returns a unique identifier of the CLA as part of the CLA address */
 	const char *(*cla_name_get)(void);
+
 	/* Starts the TX/RX tasks and, e.g., the socket listener */
 	enum ud3tn_result (*cla_launch)(struct cla_config *);
+	/* Stops the TX/RX tasks and, e.g., the socket listener */
+	enum ud3tn_result (*cla_terminate)(struct cla_config *);
+
 	/* Frees up memory and resources used by the CLA. - TODO */
 	// enum ud3tn_result (*cla_destroy)(struct cla_config *);
 	/* Obtains the max. serialized size of outgoing bundles for this CLA. */
 	size_t (*cla_mbs_get)(struct cla_config *);
-
 
 	/* Returns the transmission queue for the given node EID and address */
 	struct cla_tx_queue (*cla_get_tx_queue)(struct cla_config *,

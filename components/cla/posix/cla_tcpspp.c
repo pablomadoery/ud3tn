@@ -92,6 +92,13 @@ static enum ud3tn_result tcpspp_launch(struct cla_config *const config)
 	);
 }
 
+static enum ud3tn_result tcpspp_terminate(struct cla_config *const config)
+{
+	(void)config;
+	LOG_DEBUG("TCPSPP: Terminated gracefully");
+	return UD3TN_OK;
+}
+
 static const char *tcpspp_get_name(void)
 {
 	return CLA_NAME;
@@ -400,10 +407,13 @@ static void tcpspp_send_packet_data(
 
 const struct cla_vtable tcpspp_vtable = {
 	.cla_name_get = tcpspp_get_name,
-	.cla_launch = tcpspp_launch,
-	.cla_mbs_get = tcpspp_mbs_get,
 
+	.cla_launch = tcpspp_launch,
+	.cla_terminate = tcpspp_terminate,
+
+	.cla_mbs_get = tcpspp_mbs_get,
 	.cla_get_tx_queue = cla_tcp_single_get_tx_queue,
+
 	.cla_start_scheduled_contact = cla_tcp_single_start_scheduled_contact,
 	.cla_end_scheduled_contact = cla_tcp_single_end_scheduled_contact,
 
