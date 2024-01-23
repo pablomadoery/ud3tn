@@ -86,7 +86,9 @@ static enum ud3tn_result tcpspp_launch(struct cla_config *const config)
 {
 	return hal_task_create(
 		tcpspp_link_creation_task,
-		config
+		config,
+		true,
+		NULL
 	);
 }
 

@@ -18,6 +18,7 @@
 #include "platform/hal_queue.h"
 #include "platform/hal_task.h"
 
+#include <stdbool.h>
 #include <stdlib.h>
 #include <stdint.h>
 #include <string.h>
@@ -93,7 +94,9 @@ void start_tasks(const struct ud3tn_cmdline_options *const opt)
 
 	const enum ud3tn_result bp_task_result = hal_task_create(
 		bundle_processor_task,
-		bundle_processor_task_params
+		bundle_processor_task_params,
+		true,
+		NULL
 	);
 
 	if (bp_task_result != UD3TN_OK) {

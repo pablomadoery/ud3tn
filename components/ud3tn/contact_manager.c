@@ -465,9 +465,12 @@ struct contact_manager_params contact_manager_start(
 	cmt_params->control_queue = queue;
 	cmt_params->bp_queue = bp_queue;
 	cmt_params->contact_list_ptr = clistptr;
+
 	ret.task_creation_result = hal_task_create(
 		contact_manager_task,
-		cmt_params
+		cmt_params,
+		true,
+		NULL
 	);
 	if (ret.task_creation_result == UD3TN_OK) {
 		ret.semaphore = semaphore;

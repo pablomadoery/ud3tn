@@ -226,7 +226,9 @@ static void launch_connection_management_task(
 
 	const enum ud3tn_result task_creation_result = hal_task_create(
 		mtcp_link_management_task,
-		contact_params
+		contact_params,
+		true,
+		NULL
 	);
 
 	if (task_creation_result != UD3TN_OK) {
@@ -283,7 +285,9 @@ static enum ud3tn_result mtcp_launch(struct cla_config *const config)
 {
 	return hal_task_create(
 		mtcp_listener_task,
-		config
+		config,
+		true,
+		NULL
 	);
 }
 

@@ -45,7 +45,9 @@ static enum ud3tn_result smtcp_launch(struct cla_config *const config)
 {
 	return hal_task_create(
 		smtcp_link_creation_task,
-		config
+		config,
+		true,
+		NULL
 	);
 }
 

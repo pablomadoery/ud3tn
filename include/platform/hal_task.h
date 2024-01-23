@@ -14,6 +14,7 @@
 
 #include "platform/hal_types.h"
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdint.h>
@@ -23,11 +24,15 @@
  * @param task_function Pointer to the task function. When it terminates, the
  *                      task will terminate cleanly as well
  * @param task_parameters Arbitrary data that is passed to the created task
+ * @param detach Indicates whether the created thread should be detached
+ * @param thread_id Pointer to the identifier of the created thread.
  * @return a ud3tn_result indicating whether the operation was successful or not
  */
 enum ud3tn_result hal_task_create(
 	void (*task_function)(void *),
-	void *task_parameters);
+	void *task_parameters,
+	bool detach,
+	TaskIdentifier_t *thread_id);
 
 /**
  * @brief hal_task_start_scheduler Starts the task scheduler of the underlying

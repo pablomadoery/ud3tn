@@ -12,8 +12,10 @@
 #include "platform/hal_io.h"
 #include "platform/hal_task.h"
 #include "platform/hal_time.h"
+#include "platform/hal_types.h"
 
 #include <errno.h>
+#include <stdbool.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <pthread.h>
@@ -40,10 +42,11 @@ static void *execute_pthread_compat(void *task_description)
 
 enum ud3tn_result hal_task_create(
 	void (*task_function)(void *),
-	void *task_parameters)
+	void *task_parameters,
+	bool detach,
+	TaskIdentifier_t *task_id)
 {
-	pthread_t thread;
-
+	pthread_t thread_id;
 	pthread_attr_t tattr;
 	int error_code;
 	struct task_description *desc = malloc(sizeof(*desc));
@@ -61,15 +64,20 @@ enum ud3tn_result hal_task_create(
 	}
 
 	/* Create thread in detached state, so that no cleanup is necessary */
-	if (pthread_attr_setdetachstate(&tattr, PTHREAD_CREATE_DETACHED)) {
-		LOG_ERROR("Setting detached state failed!");
+	if (detach) {
+		if (pthread_attr_setdetachstate(&tattr, PTHREAD_CREATE_DETACHED)) {
+			LOG_ERROR("Setting detached state failed!");
+			goto fail_attr;
+		}
+	} else if (!task_id) {
+		LOG_ERROR("Caller must handle task ID when creating non-detached tasks but it is set to NULL");
 		goto fail_attr;
 	}
 
 	desc->task_function = task_function;
 	desc->task_parameter = task_parameters;
 
-	error_code = pthread_create(&thread, &tattr,
+	error_code = pthread_create(&thread_id, &tattr,
 				    execute_pthread_compat, desc);
 
 	if (error_code) {
@@ -79,6 +87,15 @@ enum ud3tn_result hal_task_create(
 
 	/* destroy the attr-object */
 	pthread_attr_destroy(&tattr);
+
+	if (task_id) {
+		/* Set the task_id to thread_id to return a handle for a non-detached thread */
+		if (!detach)
+			*task_id = (TaskIdentifier_t)thread_id;
+		/* Set the task_id to NULL for detached thread */
+		else
+			*task_id = (TaskIdentifier_t)NULL;
+	}
 
 	return UD3TN_OK;
 

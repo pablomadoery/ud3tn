@@ -257,7 +257,9 @@ static void launch_connection_management_task(
 
 	const enum ud3tn_result task_creation_result = hal_task_create(
 		bibe_link_management_task,
-		contact_params
+		contact_params,
+		true,
+		NULL
 	);
 
 	if (task_creation_result != UD3TN_OK) {
