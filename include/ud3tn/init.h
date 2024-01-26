@@ -5,6 +5,7 @@
 #include "platform/hal_types.h"
 
 #include "ud3tn/cmdline.h"
+#include "ud3tn/result.h"
 
 #include <stdint.h>
 
@@ -20,6 +21,6 @@
  */
 void init(int argc, char *argv[]);
 void start_tasks(const struct ud3tn_cmdline_options *opt);
-int start_os(void);
+enum ud3tn_result start_os(void);
 
 #endif /* INIT_H_INCLUDED */

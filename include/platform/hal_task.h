@@ -11,6 +11,7 @@
 #define HAL_TASK_H_INCLUDED
 
 #include "ud3tn/common.h"
+#include "ud3tn/result.h"
 
 #include "platform/hal_types.h"
 
@@ -38,7 +39,7 @@ enum ud3tn_result hal_task_create(
  * @brief hal_task_start_scheduler Starts the task scheduler of the underlying
  *                                 OS infrastructure (if necessary).
  */
-void hal_task_start_scheduler(void);
+enum ud3tn_result hal_task_start_scheduler(void);
 
 /**
  * @brief hal_task_delay Blocks the calling task for the specified time.

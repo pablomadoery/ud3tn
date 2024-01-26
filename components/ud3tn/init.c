@@ -4,6 +4,7 @@
 #include "ud3tn/cmdline.h"
 #include "ud3tn/common.h"
 #include "ud3tn/init.h"
+#include "ud3tn/result.h"
 #include "ud3tn/router.h"
 
 #include "aap2/aap2_agent.h"
@@ -153,10 +154,7 @@ void start_tasks(const struct ud3tn_cmdline_options *const opt)
 	}
 }
 
-__attribute__((noreturn))
-int start_os(void)
+enum ud3tn_result start_os(void)
 {
-	hal_task_start_scheduler();
-	/* Should never get here! */
-	abort();
+	return hal_task_start_scheduler();
 }
