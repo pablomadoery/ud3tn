@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
 #include "ud3tn/init.h"
 #include "ud3tn/cmdline.h"
+#include "ud3tn/result.h"
 
 #include "platform/hal_io.h"
 #include "platform/hal_platform.h"
@@ -8,6 +9,7 @@
 
 #include "testud3tn_unity.h"
 
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -42,7 +44,7 @@ int main(void)
 
 	init(1, argv);
 
-	hal_task_create(test_task, NULL);
+	hal_task_create(test_task, NULL, true, NULL);
 
-	return start_os();
+	return start_os() == UD3TN_OK ? 0 : 1;
 }

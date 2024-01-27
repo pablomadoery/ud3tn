@@ -226,7 +226,9 @@ static void launch_connection_management_task(
 
 	const enum ud3tn_result task_creation_result = hal_task_create(
 		mtcp_link_management_task,
-		contact_params
+		contact_params,
+		true,
+		NULL
 	);
 
 	if (task_creation_result != UD3TN_OK) {
@@ -283,8 +285,17 @@ static enum ud3tn_result mtcp_launch(struct cla_config *const config)
 {
 	return hal_task_create(
 		mtcp_listener_task,
-		config
+		config,
+		true,
+		NULL
 	);
+}
+
+static enum ud3tn_result mtcp_terminate(struct cla_config *const config)
+{
+	(void)config;
+	LOG_DEBUG("MTCP: Terminated gracefully");
+	return UD3TN_OK;
 }
 
 static const char *mtcp_name_get(void)
@@ -560,10 +571,13 @@ void mtcp_send_packet_data(
 
 const struct cla_vtable mtcp_vtable = {
 	.cla_name_get = mtcp_name_get,
-	.cla_launch = mtcp_launch,
-	.cla_mbs_get = mtcp_mbs_get,
 
+	.cla_launch = mtcp_launch,
+	.cla_terminate = mtcp_terminate,
+
+	.cla_mbs_get = mtcp_mbs_get,
 	.cla_get_tx_queue = mtcp_get_tx_queue,
+
 	.cla_start_scheduled_contact = mtcp_start_scheduled_contact,
 	.cla_end_scheduled_contact = mtcp_end_scheduled_contact,
 

@@ -8,12 +8,15 @@
  */
 
 #include "ud3tn/common.h"
+#include "ud3tn/result.h"
 
 #include "platform/hal_io.h"
 #include "platform/hal_task.h"
 #include "platform/hal_time.h"
+#include "platform/hal_types.h"
 
 #include <errno.h>
+#include <stdbool.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <pthread.h>
@@ -40,10 +43,11 @@ static void *execute_pthread_compat(void *task_description)
 
 enum ud3tn_result hal_task_create(
 	void (*task_function)(void *),
-	void *task_parameters)
+	void *task_parameters,
+	bool detach,
+	TaskIdentifier_t *task_id)
 {
-	pthread_t thread;
-
+	pthread_t thread_id;
 	pthread_attr_t tattr;
 	int error_code;
 	struct task_description *desc = malloc(sizeof(*desc));
@@ -61,15 +65,20 @@ enum ud3tn_result hal_task_create(
 	}
 
 	/* Create thread in detached state, so that no cleanup is necessary */
-	if (pthread_attr_setdetachstate(&tattr, PTHREAD_CREATE_DETACHED)) {
-		LOG_ERROR("Setting detached state failed!");
+	if (detach) {
+		if (pthread_attr_setdetachstate(&tattr, PTHREAD_CREATE_DETACHED)) {
+			LOG_ERROR("Setting detached state failed!");
+			goto fail_attr;
+		}
+	} else if (!task_id) {
+		LOG_ERROR("Caller must handle task ID when creating non-detached tasks but it is set to NULL");
 		goto fail_attr;
 	}
 
 	desc->task_function = task_function;
 	desc->task_parameter = task_parameters;
 
-	error_code = pthread_create(&thread, &tattr,
+	error_code = pthread_create(&thread_id, &tattr,
 				    execute_pthread_compat, desc);
 
 	if (error_code) {
@@ -79,6 +88,15 @@ enum ud3tn_result hal_task_create(
 
 	/* destroy the attr-object */
 	pthread_attr_destroy(&tattr);
+
+	if (task_id) {
+		/* Set the task_id to thread_id to return a handle for a non-detached thread */
+		if (!detach)
+			*task_id = (TaskIdentifier_t)thread_id;
+		/* Set the task_id to NULL for detached thread */
+		else
+			*task_id = (TaskIdentifier_t)NULL;
+	}
 
 	return UD3TN_OK;
 
@@ -91,14 +109,60 @@ fail:
 	return UD3TN_FAIL;
 }
 
-
-__attribute__((noreturn))
-void hal_task_start_scheduler(void)
+enum ud3tn_result hal_task_start_scheduler(void)
 {
-	/* Put the calling thread (in this case the main thread) to */
-	/* sleep indefinitely */
-	for (;;)
-		pause();
+	int sig;
+	sigset_t signal_set;
+
+	// Ignore SIGPIPE so uD3TN does not crash if a connection is closed
+	// during sending data. The event will be reported to us by the result
+	// of the send(...) call.
+	signal(SIGPIPE, SIG_IGN);
+	// Ignore user defined signals (SIGUSER1, SIGUSR2)
+	signal(SIGUSR1, SIG_IGN);
+	signal(SIGUSR2, SIG_IGN);
+
+	if (sigemptyset(&signal_set) == -1) {
+		LOG_ERRNO("HAL", "sigemptyset()", errno);
+		return UD3TN_FAIL;
+	}
+	if (sigaddset(&signal_set, SIGINT) == -1) {
+		LOG_ERRNO("HAL", "sigaddset(SIGINT)", errno);
+		return UD3TN_FAIL;
+	}
+	if (sigaddset(&signal_set, SIGTERM) == -1) {
+		LOG_ERRNO("HAL", "sigaddset(SIGTERM)", errno);
+		return UD3TN_FAIL;
+	}
+	if (sigaddset(&signal_set, SIGHUP) == -1) {
+		LOG_ERRNO("HAL", "sigaddset(SIGHUP)", errno);
+		return UD3TN_FAIL;
+	}
+	if (sigaddset(&signal_set, SIGALRM) == -1) {
+		LOG_ERRNO("HAL", "sigaddset(SIGALRM)", errno);
+		return UD3TN_FAIL;
+	}
+
+	if (pthread_sigmask(SIG_BLOCK, &signal_set, NULL) == -1) {
+		LOG_ERRNO("HAL", "pthread_sigmask()", errno);
+		return UD3TN_FAIL;
+	}
+
+	if (sigwait(&signal_set, &sig) == -1) {
+		LOG_ERRNO("HAL", "sigwait()", errno);
+		return UD3TN_FAIL;
+	}
+
+	if (sig == SIGHUP)
+		LOG_INFO("SIGHUP detected, terminating");
+	if (sig == SIGINT)
+		LOG_INFO("SIGINT detected, terminating");
+	if (sig == SIGTERM)
+		LOG_INFO("SIGTERM detected, terminating");
+	if (sig == SIGALRM)
+		LOG_INFO("SIGALRM detected, terminating");
+
+	return UD3TN_OK;
 }
 
 

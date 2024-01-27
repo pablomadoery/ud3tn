@@ -4,6 +4,7 @@
 #include "ud3tn/cmdline.h"
 #include "ud3tn/common.h"
 #include "ud3tn/init.h"
+#include "ud3tn/result.h"
 #include "ud3tn/router.h"
 
 #include "aap2/aap2_agent.h"
@@ -18,6 +19,7 @@
 #include "platform/hal_queue.h"
 #include "platform/hal_task.h"
 
+#include <stdbool.h>
 #include <stdlib.h>
 #include <stdint.h>
 #include <string.h>
@@ -93,7 +95,9 @@ void start_tasks(const struct ud3tn_cmdline_options *const opt)
 
 	const enum ud3tn_result bp_task_result = hal_task_create(
 		bundle_processor_task,
-		bundle_processor_task_params
+		bundle_processor_task_params,
+		true,
+		NULL
 	);
 
 	if (bp_task_result != UD3TN_OK) {
@@ -150,10 +154,9 @@ void start_tasks(const struct ud3tn_cmdline_options *const opt)
 	}
 }
 
-__attribute__((noreturn))
-int start_os(void)
+enum ud3tn_result start_os(void)
 {
-	hal_task_start_scheduler();
-	/* Should never get here! */
-	abort();
+	enum ud3tn_result result = hal_task_start_scheduler();
+	cla_terminate_all();
+	return result;
 }

@@ -14,7 +14,6 @@
 
 #include <errno.h>
 #include <inttypes.h>
-#include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -23,55 +22,10 @@
 
 static char **restart_args;
 
-static void exit_handler(int signal)
-{
-	if (signal == SIGHUP)
-		fprintf(stderr, "SIGHUP detected, terminating\n");
-	if (signal == SIGINT)
-		fprintf(stderr, "SIGINT detected, terminating\n");
-	if (signal == SIGTERM)
-		fprintf(stderr, "SIGTERM detected, terminating\n");
-
-	exit(EXIT_SUCCESS);
-}
-
-static void setup_exit_handler(void)
-{
-	struct sigaction sa;
-
-	/* Setup the SIGHUP/SIGINT/SIGTERM handler */
-	sa.sa_handler = &exit_handler;
-
-	/* Restart the system call, if at all possible */
-	sa.sa_flags = SA_RESTART;
-
-	/* Block every signal during the handler */
-	sigfillset(&sa.sa_mask);
-
-	/* Intercept SIGHUP with this handler */
-	if (sigaction(SIGHUP, &sa, NULL) == -1)
-		LOG_ERRNO("HAL", "Error: cannot handle SIGHUP", errno);
-
-	/* Intercept SIGINT with this handler */
-	if (sigaction(SIGINT, &sa, NULL) == -1)
-		LOG_ERRNO("HAL", "Error: cannot handle SIGINT", errno);
-
-	/* Intercept SIGTERM with this handler	 */
-	if (sigaction(SIGTERM, &sa, NULL) == -1)
-		LOG_ERRNO("HAL", "Error: cannot handle SIGTERM", errno);
-
-	// Ignore SIGPIPE so uD3TN does not crash if a connection is closed
-	// during sending data. The event will be reported to us by the result
-	// of the send(...) call.
-	signal(SIGPIPE, SIG_IGN);
-}
-
 void hal_time_init(void); // not declared in public header
 
 void hal_platform_init(int argc, char *argv[])
 {
-	setup_exit_handler();
-
 	hal_io_init();
 	hal_time_init(); // required for logging
 	restart_args = malloc(sizeof(char *) * argc);

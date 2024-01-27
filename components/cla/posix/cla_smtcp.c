@@ -45,8 +45,17 @@ static enum ud3tn_result smtcp_launch(struct cla_config *const config)
 {
 	return hal_task_create(
 		smtcp_link_creation_task,
-		config
+		config,
+		true,
+		NULL
 	);
+}
+
+static enum ud3tn_result smtcp_terminate(struct cla_config *const config)
+{
+	(void)config;
+	LOG_DEBUG("SMTCP: Terminated gracefully");
+	return UD3TN_OK;
 }
 
 static const char *smtcp_name_get(void)
@@ -56,7 +65,9 @@ static const char *smtcp_name_get(void)
 
 const struct cla_vtable smtcp_vtable = {
 	.cla_name_get = smtcp_name_get,
+
 	.cla_launch = smtcp_launch,
+	.cla_terminate = smtcp_terminate,
 
 	.cla_mbs_get = mtcp_mbs_get,
 

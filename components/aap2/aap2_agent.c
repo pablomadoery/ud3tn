@@ -175,7 +175,9 @@ static void aap2_agent_listener_task(void *const param)
 
 		const enum ud3tn_result task_creation_result = hal_task_create(
 			aap2_agent_comm_task,
-			child_config
+			child_config,
+			true,
+			NULL
 		);
 
 		if (task_creation_result != UD3TN_OK) {
@@ -963,7 +965,9 @@ struct aap2_agent_config *aap2_agent_setup(
 
 	const enum ud3tn_result task_creation_result = hal_task_create(
 		aap2_agent_listener_task,
-		config
+		config,
+		true,
+		NULL
 	);
 
 	if (task_creation_result != UD3TN_OK) {

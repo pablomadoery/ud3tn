@@ -16,6 +16,7 @@
 #include "ud3tn/eid.h"
 
 #include <signal.h>
+#include <stdbool.h>
 #include <stdlib.h>
 #include <errno.h>
 
@@ -485,7 +486,9 @@ enum ud3tn_result cla_launch_contact_rx_task(struct cla_link *link)
 
 	const enum ud3tn_result res = hal_task_create(
 		cla_contact_rx_task,
-		link
+		link,
+		true,
+		NULL
 	);
 
 	// Not launched, no need to wait for exit.

@@ -257,7 +257,9 @@ static void launch_connection_management_task(
 
 	const enum ud3tn_result task_creation_result = hal_task_create(
 		bibe_link_management_task,
-		contact_params
+		contact_params,
+		true,
+		NULL
 	);
 
 	if (task_creation_result != UD3TN_OK) {
@@ -288,6 +290,13 @@ static enum ud3tn_result bibe_launch(struct cla_config *const config)
 	 * It could however be used to establish a "standard connection"
 	 * if there's a predefined partner node.
 	 */
+	return UD3TN_OK;
+}
+
+static enum ud3tn_result bibe_terminate(struct cla_config *const config)
+{
+	(void)config;
+	LOG_DEBUG("BIBE: Terminated gracefully");
 	return UD3TN_OK;
 }
 
@@ -584,10 +593,13 @@ void bibe_send_packet_data(
 
 const struct cla_vtable bibe_vtable = {
 	.cla_name_get = bibe_name_get,
-	.cla_launch = bibe_launch,
-	.cla_mbs_get = bibe_mbs_get,
 
+	.cla_launch = bibe_launch,
+	.cla_terminate = bibe_terminate,
+
+	.cla_mbs_get = bibe_mbs_get,
 	.cla_get_tx_queue = bibe_get_tx_queue,
+
 	.cla_start_scheduled_contact = bibe_start_scheduled_contact,
 	.cla_end_scheduled_contact = bibe_end_scheduled_contact,
 
