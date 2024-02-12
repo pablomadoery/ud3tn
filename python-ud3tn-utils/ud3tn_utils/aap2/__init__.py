@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
 from .aap2_client import (
-    AAP2Client,
+    AAP2AsyncTCPClient,
+    AAP2AsyncUnixClient,
     AAP2TCPClient,
     AAP2UnixClient,
     AAP2Error,
@@ -28,7 +29,8 @@ from .generated.aap2_pb2 import (
 )
 
 __all__ = [
-    "AAP2Client",
+    "AAP2AsyncTCPClient",
+    "AAP2AsyncUnixClient",
     "AAP2TCPClient",
     "AAP2UnixClient",
     "AAP2Error",
