@@ -225,7 +225,7 @@ class AAP2Client(abc.ABC):
         while i < count:
             rv = self.socket.recv_into(mv[i:], count - i)
             if rv <= 0:
-                return None
+                raise AAP2CommunicationError("Connection broke on `recv()`")
             i += rv
         return bytes(buf)
 
