@@ -1,0 +1,1142 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# encoding: utf-8
+
+"""Minimal Bundle Dispatcher service with static routing for uD3TN-NG."""
+
+import argparse
+import asyncio
+import dataclasses
+import re
+import time
+
+from typing import Any, Dict, List, Optional, Set, Tuple
+
+from google.protobuf.internal import encoder as proto_encoder
+
+from ud3tn_utils.aap2 import (
+    AAP2AsyncClient,
+    AAP2AsyncUnixClient,
+    AAP2AsyncTCPClient,
+    AAPMessage,
+    AAPResponse,
+    AuthType,
+    Bundle,
+    BundleADU,
+    BundleDispatchInfo,
+    DispatchReason,
+    DispatchRequest,
+    DispatchResult,
+    Link,
+    LinkStatus,
+    ResponseStatus,
+)
+from ud3tn_utils.config import (
+    UNIX_TO_DTN_OFFSET,
+)
+from ud3tn_utils.storage_agent import (
+    CompoundBundleId,
+    StorageCall,
+    StorageOperation,
+)
+from helpers import (
+    add_common_parser_arguments,
+    initialize_logger,
+    DEFAULT_CONFIG_AGENT_ID_DTN,
+    DEFAULT_CONFIG_AGENT_ID_IPN,
+)
+
+CONFIG_PARSE_REGEX = re.compile(
+    r"^([1-3])\(([^\)]+)\)(\:(\(([^\)]+)\))?"
+    r"(\:(\[(\(([^\)]+)\),?)*\])?"
+    r"(\:(\[(\{[0-9]+,[0-9]+,[0-9]+(,\[(\([^\)]+\),?)+\])?\},?)*\])?)?)?)?;$"
+)
+EID_LIST_PARSE_REGEX = re.compile(
+    r"^[\[,]\(([^\)]+)\)(,\(.+\))?\]?$"
+)
+CONTACT_LIST_PARSE_REGEX = re.compile(
+    r"^[\[,]\{([0-9]+),([0-9]+),([0-9]+)"
+    r"(,(\[(\([^\)]+\),?)+\]))?\}(,\{.+\})?\]?$"
+)
+
+# uD3TN config protocol operations
+OP_ADD = 1
+OP_REPLACE = 2
+OP_DELETE = 3
+
+# Which DispatchReason values we accept for new bundles to be scheduled
+# (in other cases they are dropped).
+VALID_SCHEDULE_DISPATCH_REASONS = (
+    DispatchReason.DISPATCH_REASON_NO_FIB_ENTRY,
+)
+
+
+@dataclasses.dataclass(frozen=True)
+class ContactDefinition:
+    """Represents a planned contact"""
+    start: int
+    end: int
+    next_hop_node_id: str
+    next_hop_cla_addr: str
+    data_rate: int
+    # All following fields are not part of the ID
+    reachable_eids: Set[str] = dataclasses.field(compare=False)
+
+
+@dataclasses.dataclass(frozen=True)
+class BundleIDType:
+    """Represents a bundle scheduled in the BDM"""
+    src_eid: str
+    creation_timestamp: int
+    sequence_number: int
+    fragment_offset: int
+    payload_length: int
+    # All following fields are not part of the ID
+    dst_eid: str = dataclasses.field(compare=False)
+
+    def to_proto(self):
+        return CompoundBundleId(
+            source_eid=self.src_eid,
+            destination_eid=self.dst_eid,  # TODO: remove
+            creation_timestamp=self.creation_timestamp,
+            sequence_number=self.sequence_number,
+            fragment_offset=self.fragment_offset,
+            payload_length=self.payload_length,
+        )
+
+
+SchedDBType = Dict[
+    ContactDefinition,
+    Tuple[
+        asyncio.Queue,
+        Dict[BundleIDType, Tuple[int, int, int]],
+        asyncio.Task,
+    ],
+]
+
+FragmentDispatchTupleType = Tuple[ContactDefinition, int, int, int]
+FragmentDispatchSetType = Set[FragmentDispatchTupleType]
+SchedDictType = Dict[
+    BundleIDType,
+    FragmentDispatchSetType,
+]
+
+
+class ScheduleException(Exception):
+    pass
+
+
+# TODO: Move to `pyd3tn` and check if it is equivalent to `eid.c:get_node_id()`
+def get_node_eid(eid: str) -> str:
+    if eid[0:6] == "dtn://":
+        split_eid = eid.split("/")
+        return (
+            "dtn://" +
+            (eid[6:] if len(split_eid) < 2 else split_eid[2]) +
+            "/"
+        )
+    elif eid[0:4] == "ipn:":
+        return eid.split(".")[0] + ".0"
+    else:
+        raise ValueError("Cannot determine the node prefix for the given EID.")
+
+
+class FIBLinkStatusManager:
+
+    def __init__(self):
+        self.known_links: Dict[str, asyncio.Event] = {}
+
+    def update_link_info(self, next_hop: str, is_active: bool = False):
+        # NOTE: ATM `next_hop` is a CLA addr; uD3TN does not always report EIDs
+        if next_hop not in self.known_links:
+            ev = asyncio.Event()
+            self.known_links[next_hop] = ev
+        else:
+            ev = self.known_links[next_hop]
+        if is_active:
+            ev.set()
+        else:
+            ev.clear()
+
+    def is_active(self, next_hop: str) -> bool:
+        if next_hop not in self.known_links:
+            return False
+        return self.known_links[next_hop].is_set()
+
+    async def wait_until_active(self, next_hop: str):
+        if next_hop not in self.known_links:
+            ev = asyncio.Event()
+            self.known_links[next_hop] = ev
+        else:
+            ev = self.known_links[next_hop]
+        await ev.wait()
+
+
+def _parse_eid_list(eid_list: str) -> Set[str]:
+    if eid_list is None:
+        return set()
+    match_obj = EID_LIST_PARSE_REGEX.match(eid_list)
+    if match_obj is None:
+        return set()
+    if match_obj.group(2) is None:
+        return {match_obj.group(1)}
+    return {match_obj.group(1)} | _parse_eid_list(match_obj.group(2))
+
+
+def _parse_contact_list(contact_list: str, next_hop_node_id: str,
+                        next_hop_cla_addr: str,
+                        reachable_eids_at_node: Set[str]
+                        ) -> Set[ContactDefinition]:
+    if contact_list is None:
+        return set()
+    match_obj = CONTACT_LIST_PARSE_REGEX.match(contact_list)
+    if match_obj is None:
+        return set()
+    contact = ContactDefinition(
+        start=int(match_obj.group(1)),
+        end=int(match_obj.group(2)),
+        next_hop_node_id=next_hop_node_id,
+        next_hop_cla_addr=next_hop_cla_addr,
+        data_rate=int(match_obj.group(3)),
+        reachable_eids=(
+            reachable_eids_at_node
+            if match_obj.group(5) is None
+            else reachable_eids_at_node | _parse_eid_list(match_obj.group(5))
+        )
+    )
+    if match_obj.group(7) is None:
+        return {contact}
+    return {contact} | _parse_contact_list(
+        match_obj.group(7),
+        next_hop_node_id,
+        next_hop_cla_addr,
+        reachable_eids_at_node,
+    )
+
+
+def _parse_config(config_str: str) -> Tuple[int, str, Set[ContactDefinition]]:
+    match_obj = CONFIG_PARSE_REGEX.match(config_str)
+    if match_obj is None:
+        raise ValueError("invalid config string")
+    return (
+        int(match_obj.group(1)),
+        match_obj.group(2),
+        _parse_contact_list(
+            match_obj.group(11),
+            match_obj.group(2),
+            match_obj.group(5),
+            {match_obj.group(2)} | _parse_eid_list(match_obj.group(7)),
+        ),
+    )
+
+
+def _contact_overlaps(c1: ContactDefinition, c2: ContactDefinition) -> bool:
+    return (
+        c1.start < c2.end and
+        c1.end > c2.start
+    )
+
+
+def _adjust_existing_contacts(global_contact_set: Set[ContactDefinition],
+                              next_hop_node_id: str,
+                              contact_set_to_add: Set[ContactDefinition]):
+    # if any of the contacts to add overlaps, remove (-> replace) the existing
+    # but extend the "reachable EIDs" set in the new contact to add
+    contacts_to_remove = set()
+    for contact in global_contact_set:
+        # the existing contact is with the same next hop as the ones to add
+        if contact.next_hop_node_id == next_hop_node_id:
+            for contact2 in contact_set_to_add:
+                if contact != contact2 and _contact_overlaps(contact,
+                                                             contact2):
+                    contacts_to_remove.add(contact)
+                    contact2.reachable_eids.update(contact.reachable_eids)
+    return contacts_to_remove
+
+
+def _decode_cfg_msg(global_contact_set: Set[ContactDefinition],
+                    adu_msg: Any, payload: bytes
+                    ) -> Tuple[Set[ContactDefinition], Set[ContactDefinition]]:
+    operation, nh_node_id, contact_set = _parse_config(
+        payload.decode("utf-8")
+    )
+    contacts_to_add = set()
+    contacts_to_remove = set()
+    if operation == OP_ADD:
+        contacts_to_remove |= _adjust_existing_contacts(
+            global_contact_set,
+            nh_node_id,
+            contact_set,
+        )
+        # NOTE: does not extend contacts that overlap (ud3tn v0.13 behavior)
+        contacts_to_add |= contact_set
+    elif operation == OP_REPLACE:
+        for contact in global_contact_set:
+            # remove all contacts with the node that is to be replaced
+            if (contact.next_hop_node_id == nh_node_id and
+                    contact not in contact_set):
+                contacts_to_remove.add(contact)
+        contacts_to_add |= contact_set
+    elif operation == OP_DELETE:
+        if len(contact_set) == 0:
+            # delete all
+            for contact in global_contact_set:
+                if contact.next_hop_node_id == nh_node_id:
+                    contacts_to_remove.add(contact)
+        else:
+            # delete specified contacts
+            contacts_to_remove |= contact_set
+    return contacts_to_add, contacts_to_remove
+
+
+def _rebuild_fwd_dict(contact_set: Set[ContactDefinition]
+                      ) -> Dict[str, Set[ContactDefinition]]:
+    fwd_dict: Dict[str, Set[ContactDefinition]] = {}
+    for contact in contact_set:
+        for reachable_node_id in contact.reachable_eids:
+            normalized_node_id = get_node_eid(reachable_node_id)
+            if normalized_node_id not in fwd_dict:
+                fwd_dict[normalized_node_id] = set()
+            fwd_dict[normalized_node_id].add(contact)
+    return fwd_dict
+
+
+def _loop_time_to_contact_time(lt: float) -> int:
+    return round(lt - UNIX_TO_DTN_OFFSET)
+
+
+def _contact_time_to_loop_time(ct: int) -> int:
+    return ct + UNIX_TO_DTN_OFFSET
+
+
+def _get_cur_remaining_contact_capacity(c: ContactDefinition,
+                                        t: float,
+                                        capmap: Dict[ContactDefinition,
+                                                     Dict[BundleIDType, int]]
+                                        ) -> float:
+    ct = _loop_time_to_contact_time(t)
+    if ct >= c.end:
+        return 0
+    if ct > c.start:
+        total_cap = (c.end - ct) * c.data_rate
+    else:
+        total_cap = (c.end - c.start) * c.data_rate
+    try:
+        scheduled_cap = sum(capmap[c].values())
+    except KeyError:
+        scheduled_cap = 0
+    # return max(0, total_cap - scheduled_cap)
+    return total_cap - scheduled_cap
+
+
+# NOTE this function is also used for re-scheduling (only in this case,
+# fragment_offset and fragment_length are set).
+def _calc_bundle_schedule(fwd_dict: Dict[str, Set[ContactDefinition]],
+                          capmap: Dict[ContactDefinition, Dict[BundleIDType,
+                                                               int]],
+                          bdl: Bundle,
+                          bdl_disp_info: BundleDispatchInfo,
+                          fragment_offset: int = 0,
+                          fragment_length: int = 0
+                          ) -> FragmentDispatchSetType:
+    # Main dispatch logic for a new bundle
+    dst_node_id = get_node_eid(bdl.dst_eid)
+    next_hop_contacts = fwd_dict.get(dst_node_id, None)
+    if not next_hop_contacts:
+        raise ScheduleException()
+    # Try to schedule
+    bundle_first_fragment_min_size_bytes = bdl_disp_info.min_frag_size_first
+    bundle_last_fragment_min_size_bytes = bdl_disp_info.min_frag_size_last
+    frag_remaining_payload = (
+        bdl.payload_length if fragment_length == 0 else fragment_length
+    )
+    logger.debug(
+        "Bundle fragmentation parameters: first_frag_min = %d, "
+        "last_frag_min = %d, pl_sz = %d",
+        bundle_first_fragment_min_size_bytes,
+        bundle_last_fragment_min_size_bytes,
+        frag_remaining_payload,
+    )
+    fragment_results: List[FragmentDispatchTupleType] = []
+    for contact in sorted(next_hop_contacts, key=lambda c: c.start):
+        cur_time = time.time()
+        contact_crcap_bytes = _get_cur_remaining_contact_capacity(
+            contact,
+            cur_time,
+            capmap,
+        )
+        bundle_fragment_min_size_bytes = (
+            bundle_first_fragment_min_size_bytes
+            if not fragment_results
+            else bundle_last_fragment_min_size_bytes
+        )
+        bundle_max_bytes = (
+            bundle_fragment_min_size_bytes + frag_remaining_payload
+        )
+        # At least the headers + one byte of the payload must be transferred,
+        # except if the bundle must not be fragmented.
+        bundle_min_size = (
+            bundle_fragment_min_size_bytes + 1
+            if bundle_last_fragment_min_size_bytes != 0
+            else bundle_first_fragment_min_size_bytes
+        )
+        logger.debug(
+            "Considering contact: %s (cap = %d, bms = %d, now = %d)",
+            contact,
+            contact_crcap_bytes,
+            bundle_min_size,
+            _loop_time_to_contact_time(cur_time),
+        )
+        if contact_crcap_bytes < bundle_min_size:
+            continue
+        fragment_size = min(bundle_max_bytes, contact_crcap_bytes)
+        fragment_payload_size = (
+            fragment_size - bundle_fragment_min_size_bytes
+        )
+        logger.debug(
+            "Assigning fragment of size = %d (pl_sz = %d)",
+            fragment_size,
+            fragment_payload_size,
+        )
+        if fragment_payload_size == bdl.payload_length:
+            # push the complete bundle
+            fragment_results.append((
+                contact,
+                0,
+                0,
+                fragment_size,
+            ))
+        else:
+            fragment_results.append((
+                contact,
+                fragment_offset,
+                fragment_payload_size,
+                fragment_size,
+            ))
+        fragment_offset += fragment_payload_size
+        frag_remaining_payload -= fragment_payload_size
+        if frag_remaining_payload <= 0:
+            break
+    if frag_remaining_payload > 0:
+        raise ScheduleException()
+    return set(fragment_results)
+
+
+def _bundle_id(bdl):
+    return BundleIDType(
+        src_eid=bdl.src_eid,
+        creation_timestamp=bdl.creation_timestamp_ms,
+        sequence_number=bdl.sequence_number,
+        fragment_offset=bdl.fragment_offset,
+        payload_length=bdl.payload_length,
+        dst_eid=bdl.dst_eid,
+    )
+
+
+async def sleep_until(simtime: float) -> None:
+    """Sleep using asyncio.sleep until the specified time is reached.
+
+    This function returns immediately if the specified timestamp is in the
+    past. This function may only be called from within asyncio callbacks,
+    tasks, or coroutines.
+    """
+    duration = simtime - time.time()
+    if duration > 0:
+        await asyncio.sleep(duration)
+
+
+def _build_storage_call(op: StorageOperation, bid: BundleIDType) -> bytes:
+    cmd = StorageCall(
+        operation=op,
+        id=bid.to_proto(),
+    )
+    cmd_bytes = cmd.SerializeToString()
+    return proto_encoder._VarintBytes(len(cmd_bytes)) + cmd_bytes
+
+
+async def _send_storage_call(aap2_rpc_client: AAP2AsyncClient,
+                             storage_agent_eid: str,
+                             op: StorageOperation,
+                             bid: BundleIDType):
+    payload = _build_storage_call(
+        op,
+        bid,
+    )
+    assert (
+        (await aap2_rpc_client.send_adu_rpc(
+            BundleADU(
+                dst_eid=storage_agent_eid,
+                payload_length=len(payload),
+            ),
+            payload,
+        )).response_status ==
+        ResponseStatus.RESPONSE_STATUS_SUCCESS
+    )
+
+
+async def _push_bundle_from_storage(aap2_rpc_client: AAP2AsyncClient,
+                                    storage_agent_eid: str,
+                                    bid: BundleIDType):
+    await _send_storage_call(
+        aap2_rpc_client,
+        storage_agent_eid,
+        StorageOperation.STORAGE_OPERATION_PUSH_BUNDLES,
+        bid,
+    )
+
+
+async def _delete_bundle_from_storage(aap2_rpc_client: AAP2AsyncClient,
+                                      storage_agent_eid: str,
+                                      bid: BundleIDType):
+    await _send_storage_call(
+        aap2_rpc_client,
+        storage_agent_eid,
+        StorageOperation.STORAGE_OPERATION_DELETE_BUNDLES,
+        bid,
+    )
+
+
+async def _bundle_transmission(aap2_rpc_client: AAP2AsyncClient,
+                               storage_agent_eid: str,
+                               contact: ContactDefinition,
+                               queue: asyncio.Queue):
+    while True:
+        try:
+            bid = await queue.get()
+        except (asyncio.IncompleteReadError, asyncio.CancelledError):
+            return
+        # NOTE: if the bundle is not in storage anymore, e.g., because it was
+        # dropped or re-scheduled, this just silently fails. In the future we
+        # may want to provide functionality to inform the BDM of that failure
+        # (e.g., by a response sent by the storage agent).
+        try:
+            logger.debug(
+                "Pushing bundle %s during contact %s",
+                bid,
+                contact,
+            )
+            await _push_bundle_from_storage(
+                aap2_rpc_client,
+                storage_agent_eid,
+                bid,
+            )
+        except (asyncio.IncompleteReadError, asyncio.CancelledError):
+            logger.debug(
+                "Re-inserting bundle %s after termination of contact %s",
+                bid,
+                contact,
+            )
+            queue.put_nowait(bid)  # ensure it is re-scheduled
+            return
+        except Exception as e:
+            logger.warning(
+                "Bundle TX terminated with %s: %s",
+                type(e).__name__,
+                e,
+            )
+            raise
+
+
+async def _reschedule_bundles(queue: asyncio.Queue):
+    # 1. get all bundle IDs from the scheduling queue for the contact
+    # Note that every bundle may be scheduled just in part for that contact,
+    # which means that parts (other fragments) are scheduled for other contacts
+    # or were already sent.
+    bid_set = set()
+    try:
+        while True:
+            bid_set.add(queue.get_nowait())
+    except asyncio.QueueEmpty:
+        pass
+    # 2. attempt to schedule each bid again
+    for bid in bid_set:
+        try:
+            # TODO
+            # schedule_contact_set = _schedule_bundle(
+            #     fwd_dict,
+            #     sched_db,
+            #     bdl,
+            #     frag_offset,
+            #     frag_len,
+            # )
+            pass
+        except ScheduleException:
+            # any part failed -> drop it everywhere
+            # TODO: actually drop, also from storage!
+            pass
+
+
+async def _schedule_contact(aap2_rpc_client: AAP2AsyncClient,
+                            storage_agent_eid: str,
+                            active_contacts: Set[ContactDefinition],
+                            contact: ContactDefinition,
+                            contact_queue: asyncio.Queue,
+                            flsm: FIBLinkStatusManager):
+    start_time_loop = _contact_time_to_loop_time(contact.start)
+    end_time_loop = _contact_time_to_loop_time(contact.end)
+    logger.debug(
+        "Contact: %s - sleeping until %d (%d s)",
+        contact,
+        start_time_loop,
+        start_time_loop - time.time()
+    )
+    try:
+        await sleep_until(start_time_loop)
+        logger.debug("Contact started: %s", contact)
+        active_contacts.add(contact)
+        # initiate link via CLA
+        assert (
+            (await aap2_rpc_client.send_rpc(AAPMessage(link=Link(
+                status=LinkStatus.LINK_STATUS_ACTIVE,
+                peer_node_id=contact.next_hop_node_id,
+                peer_cla_addr=contact.next_hop_cla_addr,
+            )))).response_status ==
+            ResponseStatus.RESPONSE_STATUS_SUCCESS
+        )
+        # Wait for link to become active if it is not already...
+        await flsm.wait_until_active(contact.next_hop_cla_addr)
+        try:
+            await asyncio.wait_for(
+                _bundle_transmission(
+                    aap2_rpc_client,
+                    storage_agent_eid,
+                    contact,
+                    contact_queue,
+                ),
+                timeout=(end_time_loop - time.time()),
+            )
+        except asyncio.TimeoutError:
+            pass
+        except Exception as e:
+            logger.warning(
+                "Bundle transmission failed for contact: %s; %s: %s",
+                contact,
+                type(e).__name__,
+                e,
+            )
+            raise
+        else:
+            logger.debug(
+                "Bundle transmission stopped for contact: %s",
+                contact,
+            )
+            await sleep_until(end_time_loop)
+    except asyncio.CancelledError:
+        pass
+    finally:
+        logger.debug("Contact ended or terminated: %s", contact)
+        await _reschedule_bundles(contact_queue)
+        # in any case, attempt to tear down the CLA link
+        assert (
+            (await aap2_rpc_client.send_rpc(AAPMessage(link=Link(
+                status=LinkStatus.LINK_STATUS_TEARDOWN,
+                peer_node_id=contact.next_hop_node_id,
+                peer_cla_addr=contact.next_hop_cla_addr,
+            )))).response_status ==
+            ResponseStatus.RESPONSE_STATUS_SUCCESS
+        )
+        try:
+            active_contacts.remove(contact)
+        except KeyError:
+            pass
+
+
+async def _dispatch_scheduled_bundle(scheduled_bundles: SchedDictType,
+                                     sched_db: SchedDBType,
+                                     active_contacts: Set[ContactDefinition],
+                                     bid: BundleIDType
+                                     ) -> Tuple[DispatchResult,
+                                                FragmentDispatchSetType]:
+    # Extract the set next hop + fragmentation settings from the
+    # active contacts and then dispatch it there...
+    fragment_dispatch_commands = set()
+    for contact, _, _, _ in scheduled_bundles[bid]:
+        if contact in active_contacts:
+            queue, sched_set, task = sched_db[contact]
+            fo, fps, fs = sched_set[bid]
+            fragment_dispatch_commands.add(
+                (contact, fo, fps, fs)
+            )
+    # If the length of the `fragment_dispatch_commands` set is 0,
+    # the bundle should not be forwarded right now (or not anymore,
+    # as rescheduling failed?).
+    # Might be that the fuzzy EID glob called a wrong bundle
+    # from storage. We explicitly drop it from the working
+    # memory (forward to the empty set) as we can just call it
+    # again later.
+    disp_result = DispatchResult(
+        next_hops=[
+            DispatchResult.NextHopEntry(
+                node_id=contact.next_hop_node_id,
+                fragment_offset=fo,
+                fragment_length=fs,
+            )
+            for contact, fo, fs, _ in fragment_dispatch_commands
+        ],
+    )
+    logger.debug(
+        "Scheduling entry found, dispatching result: %s",
+        disp_result,
+    )
+    return disp_result, fragment_dispatch_commands
+
+
+def _schedule_bundle(bdl: Bundle,
+                     bid: BundleIDType,
+                     bdl_disp_info: BundleDispatchInfo,
+                     fwd_dict: Dict[str, Set[ContactDefinition]],
+                     capmap: Dict[ContactDefinition, Dict[BundleIDType, int]],
+                     scheduled_bundles: SchedDictType,
+                     sched_db: SchedDBType,
+                     storage_node_id: str) -> DispatchResult:
+    try:
+        fragment_results = _calc_bundle_schedule(
+            fwd_dict,
+            capmap,
+            bdl,
+            bdl_disp_info,
+            0, 0,
+        )
+        if len(fragment_results) == 0:
+            raise ScheduleException()
+    except ScheduleException:
+        logger.debug(
+            "Could not schedule bundle, issuing empty dispatch",
+        )
+        # Drop bundle if we cannot schedule it (v0.13 behavior)
+        # Dropping means generating the dispatch response worked
+        # (SUCCESS), but we want to dispatch to the empty set.
+        return DispatchResult(next_hops=[])
+    except Exception as e:
+        logger.warning("Scheduling failed: %s", e)
+        raise
+    else:
+        scheduled_bundles[bid] = fragment_results
+        for contact, _, _, fs in fragment_results:
+            if contact not in capmap:
+                capmap[contact] = {}
+            capmap[contact][bid] = fs
+        logger.debug(
+            "Bundle scheduled for: %s",
+            fragment_results,
+        )
+        # Always dispatch to storage when scheduled successfully.
+        return DispatchResult(
+            next_hops=[DispatchResult.NextHopEntry(node_id=storage_node_id)],
+        )
+
+
+async def _dispatch_bundle(bdl: Bundle,
+                           bid: BundleIDType,
+                           active_contacts: Set[ContactDefinition],
+                           scheduled_bundles: SchedDictType,
+                           sched_db: SchedDBType,
+                           stored_bundles: Set[BundleIDType],
+                           aap2_rpc_client: AAP2AsyncClient,
+                           storage_agent_eid: str
+                           ) -> DispatchResult:
+    if bid not in stored_bundles:
+        logger.debug(
+            "Bundle %s not yet stored, ignoring",
+            bid,
+        )
+        return None
+    # If no TX event, it is something we recalled from storage.
+    dispatch_result, frag_dispatched = await _dispatch_scheduled_bundle(
+        scheduled_bundles,
+        sched_db,
+        active_contacts,
+        bid,
+    )
+    # TODO: think about the alternative to treat failed frags
+    # as new bundles that can be added to storage (in case of
+    # reported DISPATCH_REASON_TX_FAILED for example)
+    scheduled_bundles[bid] -= frag_dispatched
+    # Delete the bundle from storage - a copy should be in the BP agent
+    # connection still, until it has been transmitted finally.
+    if len(scheduled_bundles[bid]) == 0:
+        # NOTE: This emulates the v0.13.0 behavior - we always
+        # drop a bundle after *attempting* to send it.
+        logger.debug(
+            "Bundle %s sent, deleting from storage.",
+            str(bid),
+        )
+        await _delete_bundle_from_storage(
+            aap2_rpc_client,
+            storage_agent_eid,
+            bid,
+        )
+        # NOTE for now we keep references of it because we do
+        # not reference-count transmissions and after dispatch
+        # re-dispatch may occur, e.g. because of failed TX.
+        # This also prevents loops.
+        # TODO: Delete these entries on n-th TX success
+        # given n == len(scheduled_bundles[bid]).
+        # Or add a "cleanup task" that removes them after
+        # lifetime expiry.
+        # del scheduled_bundles[bid]
+        # del stored_bundles[bid]
+    return dispatch_result
+
+
+async def _process_dispatch_request(dr: DispatchRequest,
+                                    fwd_dict: Dict[str,
+                                                   Set[ContactDefinition]],
+                                    capmap: Dict[ContactDefinition,
+                                                 Dict[BundleIDType, int]],
+                                    scheduled_bundles: SchedDictType,
+                                    sched_db: SchedDBType,
+                                    stored_bundles: Set[BundleIDType],
+                                    active_contacts: Set[ContactDefinition],
+                                    aap2_rpc_client: AAP2AsyncClient,
+                                    storage_agent_eid: str,
+                                    storage_node_id: str,
+                                    ) -> DispatchResult:
+    bdl = dr.bundle
+    bid = _bundle_id(bdl)
+    reason = dr.reason
+    bdl_disp_info = dr.additional_information
+    logger.debug(
+        "Received dispatch request with reason %s for bundle %s to %s",
+        str(reason),
+        bid,
+        bdl.dst_eid,
+    )
+    if bid in scheduled_bundles:
+        if reason == DispatchReason.DISPATCH_REASON_TX_SUCCEEDED:
+            if bid not in stored_bundles:
+                # This was the initial "TX to storage"
+                fragment_results = scheduled_bundles[bid]
+                for contact, fo, fps, fs in fragment_results:
+                    queue, sched_set, task = sched_db[contact]
+                    queue.put_nowait(bid)
+                    assert bid not in sched_set  # would be a bug
+                    sched_set[bid] = (fo, fps, fs)
+                stored_bundles.add(bid)
+        elif reason == DispatchReason.DISPATCH_REASON_TX_FAILED:
+            # TODO
+            # NOTE: Here we could differentiate between stored and
+            # non-stored bundles.
+            logger.warning(
+                "NOT IMPLEMENTED: TX failed for bundle %s",
+                str(bid),
+            )
+        else:
+            return await _dispatch_bundle(
+                bdl,
+                bid,
+                active_contacts,
+                scheduled_bundles,
+                sched_db,
+                stored_bundles,
+                aap2_rpc_client,
+                storage_agent_eid,
+            )
+    elif reason not in VALID_SCHEDULE_DISPATCH_REASONS:
+        logger.debug(
+            "No scheduling entry found, but dispatch reason is "
+            "%s, thus, ignoring it",
+            str(reason),
+        )
+    else:
+        return _schedule_bundle(
+            bdl,
+            bid,
+            bdl_disp_info,
+            fwd_dict,
+            capmap,
+            scheduled_bundles,
+            sched_db,
+            storage_node_id,
+        )
+    return None
+
+
+def _process_config(adu: BundleADU,
+                    payload: bytes,
+                    contact_set: Set[ContactDefinition],
+                    sched_db: SchedDBType,
+                    active_contacts: Set[ContactDefinition],
+                    flsm: FIBLinkStatusManager,
+                    storage_agent_eid: str,
+                    ) -> Dict[str, Set[ContactDefinition]]:
+    logger.debug(
+        "Processing new configuration message from %s",
+        adu.src_eid,
+    )
+    add_set, rm_set = _decode_cfg_msg(
+        contact_set,
+        adu,
+        payload,
+    )
+    contact_set.difference_update(rm_set)
+    for contact in rm_set:
+        logger.debug("Removing contact: %s", contact)
+        queue, sched_set, task = sched_db[contact]
+        task.cancel()
+        del sched_db[contact]
+    contact_set.update(add_set)
+    for contact in add_set:
+        logger.debug("Adding contact: %s", contact)
+        contact_queue: asyncio.Queue[BundleIDType] = asyncio.Queue()
+        task = asyncio.create_task(_schedule_contact(
+            aap2_rpc_client,
+            storage_agent_eid,
+            active_contacts,
+            contact,
+            contact_queue,
+            flsm,
+        ))
+        assert contact not in sched_db
+        sched_db[contact] = (contact_queue, {}, task)
+    return _rebuild_fwd_dict(contact_set)
+
+
+def _update_link_info(flsm: FIBLinkStatusManager, link: Link):
+    next_hop = link.peer_cla_addr
+    is_now_active = (link.status == LinkStatus.LINK_STATUS_ACTIVE)
+    flsm.update_link_info(next_hop, is_now_active)
+    logger.debug(
+        "Updating link status for link with '%s' via '%s' to %d",
+        link.peer_node_id,
+        link.peer_cla_addr,
+        is_now_active,
+    )
+
+
+async def run_compat_bdm(aap2_sub_client: AAP2AsyncClient,
+                         aap2_rpc_client: AAP2AsyncClient,
+                         storage_agent_eid: str, storage_node_id: str):
+    contact_set: Set[ContactDefinition] = set()
+    active_contacts: Set[ContactDefinition] = set()
+    # scheduled_bundles: Dict[BundleIDType, Set[ContactDefinition]] = {}
+    scheduled_bundles: SchedDictType = {}
+    capmap: Dict[ContactDefinition, Dict[BundleIDType, int]] = {}
+    stored_bundles: Set[BundleIDType] = set()
+    fwd_dict: Dict[str, Set[ContactDefinition]] = {}
+    sched_db: SchedDBType = {}
+    flsm = FIBLinkStatusManager()
+    logger.info("Waiting for dispatch requests...")
+
+    while True:
+        msg = await aap2_sub_client.receive_msg()
+        response_status = ResponseStatus.RESPONSE_STATUS_SUCCESS
+        dispatch_result = None
+        if not msg:
+            return
+        if msg.WhichOneof("msg") == "dispatch_request":
+            dispatch_result = await _process_dispatch_request(
+                msg.dispatch_request,
+                fwd_dict,
+                capmap,
+                scheduled_bundles,
+                sched_db,
+                stored_bundles,
+                active_contacts,
+                aap2_rpc_client,
+                storage_agent_eid,
+                storage_node_id,
+            )
+        elif msg.WhichOneof("msg") == "adu":
+            _, payload = await aap2_sub_client.receive_adu(msg.adu)
+            fwd_dict = _process_config(
+                msg.adu,
+                payload,
+                contact_set,
+                sched_db,
+                active_contacts,
+                flsm,
+                storage_agent_eid,
+            )
+        elif msg.WhichOneof("msg") == "link":
+            _update_link_info(flsm, msg.link)
+        else:
+            logger.debug("Received message with field '%s' set, discarding.",
+                         msg.WhichOneof("msg"))
+        await aap2_sub_client.send(AAPResponse(
+            response_status=response_status,
+            dispatch_result=dispatch_result,
+        ))
+
+
+async def execute_bdm(aap2_sub_client: AAP2AsyncClient,
+                      aap2_rpc_client: AAP2AsyncClient,
+                      agentid: str, secret: str,
+                      storage_agent_eid: Optional[str], storage_node_id: str):
+    async with aap2_sub_client:
+        is_ipn = aap2_sub_client.is_ipn_eid
+        default_config_agent_id = (
+            DEFAULT_CONFIG_AGENT_ID_IPN
+            if is_ipn
+            else DEFAULT_CONFIG_AGENT_ID_DTN
+        )
+        secret = await aap2_sub_client.configure(
+            agentid or default_config_agent_id,
+            subscribe=True,
+            secret=secret,
+            auth_type=AuthType.AUTH_TYPE_FIB_AND_DISPATCH,
+        )
+        async with aap2_rpc_client:
+            await aap2_rpc_client.configure(
+                agentid or default_config_agent_id,
+                subscribe=False,
+                secret=secret,
+                auth_type=AuthType.AUTH_TYPE_FIB_CONTROL,
+            )
+            if storage_agent_eid is None:
+                if aap2_rpc_client.is_ipn_eid:
+                    storage_agent_eid = f"{aap2_rpc_client.eid_prefix}.9003"
+                else:
+                    storage_agent_eid = f"{aap2_rpc_client.eid_prefix}sqlite"
+            logger.info("AAP 2.0 agents registered and configured!")
+            logger.info("Assigned agent secret: '%s'", secret)
+            await run_compat_bdm(
+                aap2_sub_client,
+                aap2_rpc_client,
+                storage_agent_eid,
+                storage_node_id,
+            )
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(
+        description=(
+            "bundle dispatcher module realizing the uD3TN v0.13 forwarding"
+            "approach via the AAP 2.0 BDM interface"
+        ),
+    )
+    add_common_parser_arguments(parser)
+    parser.add_argument(
+        "--storage-agent-eid",
+        default=None,
+        help="the (full) EID of the bundle storage agent",
+    )
+    parser.add_argument(
+        "--storage-node-id",
+        default="dtn:storage",
+        help="the next-hop node ID of the bundle storage system",
+    )
+
+    args = parser.parse_args()
+    logger = initialize_logger(args.verbosity)
+
+    if args.tcp:
+        aap2_sub_client = AAP2AsyncTCPClient(address=args.tcp)
+        aap2_rpc_client = AAP2AsyncTCPClient(address=args.tcp)
+    else:
+        aap2_sub_client = AAP2AsyncUnixClient(address=args.socket)
+        aap2_rpc_client = AAP2AsyncUnixClient(address=args.socket)
+    asyncio.run(execute_bdm(
+        aap2_sub_client,
+        aap2_rpc_client,
+        args.agentid,
+        args.secret,
+        args.storage_agent_eid,
+        args.storage_node_id,
+    ))
+
+
+def test_parse_config():
+    # TODO: update this
+    assert _parse_config(
+        "1(dtn://ud3tn2.dtn/):(mtcp:127.0.0.1:4223)::["
+        "{1401519306972,1401519316972,1200,[(dtn://89326/),(dtn://12349/)]},"
+        "{1401519506972,1401519516972,1200,[(dtn://89326/),(dtn://12349/)]}];"
+    ) == {
+        "operation": 1,
+        "node_id": "dtn://ud3tn2.dtn/",
+        "cla_addr": "mtcp:127.0.0.1:4223",
+        "reachable_eids": [],
+        "contacts": [
+            {
+                "start": 1401519306972,
+                "end": 1401519316972,
+                "data_rate": 1200,
+                "reachable_eids": [
+                    "dtn://89326/",
+                    "dtn://12349/",
+                ],
+            },
+            {
+                "start": 1401519506972,
+                "end": 1401519516972,
+                "data_rate": 1200,
+                "reachable_eids": [
+                    "dtn://89326/",
+                    "dtn://12349/",
+                ],
+            },
+        ],
+    }
+    assert _parse_config(
+        "1(dtn://ud3tn2.dtn/)::[(dtn://18471/),(dtn://81491/)]:"
+        "[{1401519406972,1401819306972,1200}];"
+    ) == {
+        "operation": 1,
+        "node_id": "dtn://ud3tn2.dtn/",
+        "cla_addr": None,
+        "reachable_eids": [
+            "dtn://18471/",
+            "dtn://81491/",
+        ],
+        "contacts": [
+            {
+                "start": 1401519406972,
+                "end": 1401819306972,
+                "data_rate": 1200,
+                "reachable_eids": [],
+            },
+        ],
+    }
+    assert _parse_config(
+        "2(dtn://ud3tn2.dtn/):(mtcp:127.0.0.1:4223):"
+        "[(dtn://89326/),(dtn://12349/)];"
+    ) == {
+        "operation": 2,
+        "node_id": "dtn://ud3tn2.dtn/",
+        "cla_addr": "mtcp:127.0.0.1:4223",
+        "reachable_eids": [
+            "dtn://89326/",
+            "dtn://12349/",
+        ],
+        "contacts": [],
+    }
+    assert _parse_config(
+        "2(dtn://ud3tn2.dtn/)::[]:[];"
+    ) == {
+        "operation": 2,
+        "node_id": "dtn://ud3tn2.dtn/",
+        "cla_addr": None,
+        "reachable_eids": [],
+        "contacts": [],
+    }
+    assert _parse_config(
+        "2(ipn:1.0)::[];"
+    ) == {
+        "operation": 2,
+        "node_id": "ipn:1.0",
+        "cla_addr": None,
+        "reachable_eids": [],
+        "contacts": [],
+    }
+    assert _parse_config(
+        "3(dtn://ud3tn2.dtn/);"
+    ) == {
+        "operation": 3,
+        "node_id": "dtn://ud3tn2.dtn/",
+        "cla_addr": None,
+        "reachable_eids": [],
+        "contacts": [],
+    }
+    assert _parse_config(
+        "1(dtn://13714/):(tcpspp:):[(dtn://18471/),(dtn://81491/)]:;"
+    ) == {
+        "operation": 1,
+        "node_id": "dtn://13714/",
+        "cla_addr": "tcpspp:",
+        "reachable_eids": [
+            "dtn://18471/",
+            "dtn://81491/",
+        ],
+        "contacts": [],
+    }
