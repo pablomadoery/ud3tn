@@ -533,6 +533,13 @@ static void handle_fib_update_request(
 				fib_request->cla_addr
 			);
 		}
+
+		agent_send_fib_info(
+			ctx->agent_manager,
+			entry,
+			fib_request->node_id,
+			ctx
+		);
 	} else if (fib_request->desired_status == FIB_LINK_STATUS_TEARDOWN) {
 		// Link deestablishment requested
 		struct cla_config *cla_config = cla_config_get(
@@ -557,6 +564,13 @@ static void handle_fib_update_request(
 			);
 		}
 
+		agent_send_fib_info(
+			ctx->agent_manager,
+			entry,
+			fib_request->node_id,
+			ctx
+		);
+
 		// Delete already if the CLA has no active connection.
 		if (entry->status != FIB_LINK_STATUS_ACTIVE)
 			fib_remove_cla_addr(
@@ -565,14 +579,6 @@ static void handle_fib_update_request(
 			);
 		fib_remove_node(ctx->fib, fib_request->node_id);
 	}
-
-	// Always inform the agent to send the association!
-	agent_send_fib_info(
-		ctx->agent_manager,
-		entry,
-		fib_request->node_id,
-		ctx
-	);
 
 	free(fib_request->node_id);
 	free(fib_request->cla_addr);
