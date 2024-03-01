@@ -10,6 +10,7 @@ void testud3tn(void)
 	RUN_TEST_GROUP(agent_manager);
 	RUN_TEST_GROUP(crc);
 	RUN_TEST_GROUP(bundle6Create);
+	RUN_TEST_GROUP(bundle6Fragment);
 	RUN_TEST_GROUP(bundle6ParserSerializer);
 	RUN_TEST_GROUP(bundle7Parser);
 	RUN_TEST_GROUP(bundle7Serializer);

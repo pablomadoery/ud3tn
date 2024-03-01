@@ -11,147 +11,117 @@
 #include <string.h>
 
 
-static enum ud3tn_result replicate_blocks(
-	struct bundle *first, struct bundle *second);
-
-
 struct bundle *bundle6_fragment_bundle(
-	struct bundle *working_bundle, uint64_t first_max)
+	struct bundle *const bundle,
+	uint64_t fragment_offset, uint64_t fragment_length)
 {
-	struct bundle *remainder;
-	struct bundle_block_list *cur_block;
-	uint32_t first_payload_length;
-
-
-	/* Determine length of first fragment's payload */
-	first_payload_length = first_max
-		- bundle_get_first_fragment_min_size(working_bundle);
-	/* Don't fragment? */
-	if (first_payload_length >= working_bundle->payload_block->length)
-		return working_bundle;
-	/* Construct second fragment */
-	remainder = bundlefragmenter_create_new_fragment(working_bundle, true);
-	if (remainder == NULL)
+	// Invalid parameters
+	if (fragment_offset + fragment_length > bundle->payload_block->length)
 		return NULL;
-	/* Set total ADU length if not already fragmented */
-	if (!bundle_is_fragmented(working_bundle))
-		working_bundle->total_adu_length =
-			working_bundle->payload_block->length;
-	/* Set the payload block's properties */
-	remainder->payload_block->length =
-		working_bundle->payload_block->length - first_payload_length;
-	remainder->payload_block->data =
-		malloc(remainder->payload_block->length);
-	if (remainder->payload_block->data == NULL) {
-		bundle_free(remainder);
+	// No need for fragmentation
+	else if (fragment_offset == 0 &&
+		 fragment_length >= bundle->payload_block->length)
+		return NULL;
+	// Invalid: Empty fragment
+	else if (fragment_length == 0)
+		return NULL;
+
+	// Create second fragment and initialize payload
+	struct bundle *fragment = bundlefragmenter_create_new_fragment(
+		bundle,
+		true
+	);
+
+	if (fragment == NULL)
+		return NULL;
+
+	// Replicate required extension blocks
+	const uint64_t total_adu_length = (
+		bundle_is_fragmented(bundle)
+		? bundle->total_adu_length
+		: bundle->payload_block->length
+	);
+	const bool is_first = (bundle->fragment_offset + fragment_offset == 0);
+	const bool is_last = (
+		total_adu_length ==
+		bundle->fragment_offset + fragment_offset + fragment_length
+	);
+	bool payload_found = false;
+	struct bundle_block_list *cur_block = bundle->blocks;
+	struct bundle_block_list **block_entry = &fragment->blocks;
+	struct bundle_block_list *const payload_blist = fragment->blocks;
+	struct bundle_block_list *entry = NULL;
+
+	ASSERT(cur_block != NULL); // There has to be at least a payload block.
+	ASSERT(fragment->blocks != NULL);
+	if (bundle->blocks == NULL || fragment->blocks == NULL) {
+		bundle_free(fragment);
+		return NULL;
+	}
+
+	while (cur_block != NULL) {
+		if (cur_block->data->type == BUNDLE_BLOCK_TYPE_PAYLOAD) {
+			payload_found = true; // payload will not be copied here
+			entry = payload_blist;
+		} else if ((is_first && !payload_found) ||
+			   (is_last && payload_found) ||
+			   bundle_block_must_be_replicated(cur_block->data)) {
+			entry = bundle_block_entry_dup(cur_block);
+
+			// Something went south, free all replicated blocks
+			if (entry == NULL) {
+				*block_entry = payload_blist;
+				bundle_free(fragment);
+				return NULL;
+			}
+		} else {
+			cur_block = cur_block->next;
+			continue;
+		}
+
+		// Insert `entry` at the end
+		ASSERT(entry != NULL);
+		*block_entry = entry;
+		block_entry = &entry->next;
+
+		cur_block = cur_block->next;
+	}
+	ASSERT(payload_found);
+	ASSERT(entry != NULL);
+	if (entry == NULL || !payload_found) {
+		bundle_free(fragment);
+		return NULL;
+	}
+	// `entry` is always the last item that was added to the fragment.
+	entry->data->flags |= BUNDLE_V6_BLOCK_FLAG_LAST_BLOCK;
+	ASSERT(entry->next == NULL);
+
+	// Copy fragment of payload block to pre-created payload block
+	fragment->payload_block->length = fragment_length;
+	fragment->payload_block->data = malloc(fragment->payload_block->length);
+	if (fragment->payload_block->data == NULL) {
+		bundle_free(fragment);
 		return NULL;
 	}
 	memcpy(
-		remainder->payload_block->data,
-		working_bundle->payload_block->data + first_payload_length,
-		remainder->payload_block->length
+		fragment->payload_block->data,
+		bundle->payload_block->data + fragment_offset,
+		fragment->payload_block->length
 	);
-	/* Find PL block position in working bundle */
-	/* Add following blocks to remainder */
-	cur_block = working_bundle->blocks;
-	while (cur_block != NULL) {
-		if (cur_block->data == working_bundle->payload_block) {
-			/* PL block of first fragment is now last block */
-			cur_block->data->flags |=
-				BUNDLE_V6_BLOCK_FLAG_LAST_BLOCK;
-			remainder->blocks->next = cur_block->next;
-			cur_block->next = NULL;
-			break;
-		}
-		cur_block = cur_block->next;
+
+	if (bundle_is_fragmented(bundle)) {
+		fragment->fragment_offset = (
+			bundle->fragment_offset + fragment_offset
+		);
+	} else {
+		fragment->fragment_offset = fragment_offset;
 	}
-	/* Shorten first fragment's PL block */
-	working_bundle->payload_block->data = realloc(
-		working_bundle->payload_block->data,
-		first_payload_length
-	);
-	ASSERT(working_bundle->payload_block->data != NULL);
-	/* Set correct lengths and offsets */
-	working_bundle->payload_block->length = first_payload_length;
-	remainder->fragment_offset =
-		working_bundle->fragment_offset + first_payload_length;
-	/* Handle blocks that must be replicated in every fragment */
-	replicate_blocks(working_bundle, remainder);
-	/* Set fragment flag */
-	working_bundle->proc_flags |= BUNDLE_FLAG_IS_FRAGMENT;
-	/* Recalc sizes */
-	if (bundle_recalculate_header_length(working_bundle) == UD3TN_FAIL ||
-	    bundle_recalculate_header_length(remainder) == UD3TN_FAIL)
+
+	// Recalculate primary block sizes
+	if (bundle_recalculate_header_length(fragment) == UD3TN_FAIL) {
+		bundle_free(fragment);
 		return NULL;
-	/* Return created fragment */
-	return remainder;
-}
+	}
 
-/* first and second have to be split @ payload block */
-/* payload block has to be last block of first bundle and first of second */
-static enum ud3tn_result replicate_blocks(
-	struct bundle *first, struct bundle *second)
-{
-	struct bundle_block_list *list = NULL;
-	struct bundle_block_list **item;
-	struct bundle_block_list *entry;
-
-	/* 1) Handle replicated blocks _BEFORE_ payload */
-	list = NULL;
-	item = &list;
-	entry = first->blocks;
-	while (entry != NULL) {
-		if (bundle_block_must_be_replicated(entry->data) &&
-		    entry->data->type != BUNDLE_BLOCK_TYPE_PAYLOAD) {
-			*item = bundle_block_entry_dup(entry);
-			if (*item == NULL) {
-				while (list != NULL)
-					list = bundle_block_entry_free(list);
-				return UD3TN_FAIL;
-			}
-			item = &(*item)->next;
-		}
-		entry = entry->next;
-	}
-	/* Set first entry as PL block of 2nd fragment before we change it */
-	entry = second->blocks; /* PL block is first till now */
-	/* Prepend block list of 2nd fragment with replicated blocks */
-	/* _BEFORE_ payload of 1st fragment */
-	if (list != NULL) {
-		(*item)->next = second->blocks;
-		second->blocks = list;
-	}
-	/* 2) Handle replicated blocks _AFTER_ payload */
-	list = NULL;
-	item = &list;
-	while (entry != NULL) {
-		if (bundle_block_must_be_replicated(entry->data) &&
-		    entry->data->type != BUNDLE_BLOCK_TYPE_PAYLOAD) {
-			*item = bundle_block_entry_dup(entry);
-			if (*item == NULL) {
-				while (list != NULL)
-					list = bundle_block_entry_free(list);
-				return UD3TN_FAIL;
-			}
-			item = &(*item)->next;
-		}
-		entry = entry->next;
-	}
-	/* Append replicated blocks _AFTER_ payload to list of first fragment */
-	if (list != NULL) {
-		/* Go to 1st fragment's last block (payload block) */
-		entry = first->blocks;
-		if (entry == NULL) {
-			while (list != NULL)
-				list = bundle_block_entry_free(list);
-			return UD3TN_FAIL;
-		}
-		while (entry->next != NULL)
-			entry = entry->next;
-		/* Remove "last_block" flag */
-		entry->data->flags &= ~BUNDLE_V6_BLOCK_FLAG_LAST_BLOCK;
-		/* Append */
-		entry->next = list;
-	}
-	return UD3TN_OK;
+	return fragment;
 }
