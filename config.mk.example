@@ -227,7 +227,7 @@
 #CPPFLAGS += -DDEFAULT_BUNDLE_VERSION=7
 
 # The default value for the `--cla` argument.
-#CPPFLAGS += -DDEFAULT_CLA_OPTIONS="\"tcpclv3:*,4556;tcpspp:*,4223,false,1;smtcp:*,4222,false;mtcp:*,4224\""
+#CPPFLAGS += -DDEFAULT_CLA_OPTIONS="\"sqlite:ud3tn.sqlite;tcpclv3:*,4556;tcpspp:*,4223,false,1;smtcp:*,4222,false;mtcp:*,4224\""
 
 # The default value for the `--eid` argument.
 #CPPFLAGS += -DDEFAULT_EID=\"dtn://ud3tn.dtn/\"
