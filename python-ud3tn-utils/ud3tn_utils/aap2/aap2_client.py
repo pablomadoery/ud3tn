@@ -9,7 +9,7 @@ import socket
 import uuid
 
 from google.protobuf.internal.decoder import _DecodeVarint32
-from google.protobuf.internal.encoder import _EncodeVarint
+from google.protobuf.internal.encoder import _VarintBytes
 
 from .generated import aap2_pb2
 
@@ -334,10 +334,7 @@ class AAP2Client(abc.ABC):
 
         """
         msg_bin = msg.SerializeToString()
-        varint_bytes = bytearray()
-        _EncodeVarint(lambda b: varint_bytes.extend(b), len(msg_bin))
-        delimited_msg = varint_bytes
-        delimited_msg.extend(msg_bin)
+        delimited_msg = _VarintBytes(len(msg_bin)) + msg_bin
         self.socket.send(delimited_msg)
 
     def send_adu(self, adu_msg, bundle_data):
