@@ -134,7 +134,7 @@
 #CPPFLAGS += -DBUNDLE_MAX_SIZE=1073741824
 
 # The maximum length of the bundle processor queue until it starts blocking.
-#CPPFLAGS += -DBUNDLE_QUEUE_LENGTH=10
+#CPPFLAGS += -DBUNDLE_QUEUE_LENGTH=4000
 
 # The maximum number of milliseconds the bundle processor blocks when writing
 # into the bundle transmission queue.

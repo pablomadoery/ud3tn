@@ -11,7 +11,7 @@
 
 // Default length of the queue toward the BP.
 #ifndef BUNDLE_QUEUE_LENGTH
-#define BUNDLE_QUEUE_LENGTH 10
+#define BUNDLE_QUEUE_LENGTH 4000
 #endif // BUNDLE_QUEUE_LENGTH
 
 /**
