@@ -146,6 +146,7 @@ def perform_routing_test(connection_obj, serialize_func, validate_func,
         len(serialize_func("dtn://1/", "dtn://2/", b"\x42" * BUNDLE_SIZE)) -
         BUNDLE_SIZE
     )
+    print("Estimated payload size: {}".format(pl_size))
     with connection_obj as conn:
         configure_contacts(conn, serialize_func, CONTACT_LIST)
         try:
