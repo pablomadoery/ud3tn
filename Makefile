@@ -46,6 +46,7 @@ aap2-proto-headers:
 .PHONY: storage-agent-proto-headers
 storage-agent-proto-headers:
 	python3 external/nanopb/generator/nanopb_generator.py -Icomponents --output-dir=generated --error-on-unmatched agents/storage/storage_agent.proto
+	protoc -Icomponents/agents/storage --python_out=python-ud3tn-utils/ud3tn_utils/storage_agent/generated/ storage_agent.proto
 
 ###############################################################################
 # Tests

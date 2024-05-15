@@ -20,6 +20,8 @@ setuptools.setup(
         'ud3tn_utils.aap',
         'ud3tn_utils.aap2',
         'ud3tn_utils.aap2.generated',
+        'ud3tn_utils.storage_agent',
+        'ud3tn_utils.storage_agent.generated',
     ],
     install_requires=['protobuf==4.24.4'],
     python_requires='>=3.8',
