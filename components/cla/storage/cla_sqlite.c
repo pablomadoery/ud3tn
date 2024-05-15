@@ -97,7 +97,7 @@ struct sqlite_config {
 	pthread_t connection_task;
 };
 
-static const char *sqlite_name_get(void)
+const char *sqlite_name_get(void)
 {
 	return CLA_NAME;
 }

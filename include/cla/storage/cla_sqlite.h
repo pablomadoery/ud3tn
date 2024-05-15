@@ -26,6 +26,7 @@ struct cla_sqlite_command {
 	sqlite3_uint64 row_id;
 };
 
+const char *sqlite_name_get(void);
 
 struct cla_config *sqlite_create(
 	const char *const options[],
