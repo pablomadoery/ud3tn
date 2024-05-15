@@ -20,7 +20,9 @@ $(eval $(call addComponentWithRules,components/spp))
 $(eval $(call addComponentWithRules,components/ud3tn))
 
 ifndef DISABLE_SQLITE_STORAGE
+    $(eval $(call addComponentWithRules,components/agents/storage))
     $(eval $(call addComponentWithRules,components/cla/storage))
+    $(eval $(call addComponentWithRules,generated/agents/storage))
 endif
 
 NANOPB_SOURCES := \

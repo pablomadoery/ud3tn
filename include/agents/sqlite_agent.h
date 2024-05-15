@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
+#ifndef SQLITE_AGENT_H_INCLUDED
+#define SQLITE_AGENT_H_INCLUDED
+
+#include "platform/posix/hal_types.h"
+
+#include "ud3tn/bundle_processor.h"
+
+#include <stdint.h>
+
+#include <sqlite3.h>
+
+// Default Agent IDs.
+#ifndef AGENT_ID_SQLITE_DTN
+#define AGENT_ID_SQLITE_DTN "sqlite"
+#endif // AGENT_ID_SQLITE_DTN
+#ifndef AGENT_ID_SQLITE_IPN
+#define AGENT_ID_SQLITE_IPN "9003"
+#endif // AGENT_ID_SQLITE_IPN
+
+int sqlite_agent_setup(
+	const struct bundle_agent_interface *const,
+	sqlite3 *,
+	QueueIdentifier_t
+);
+
+#endif // SQLITE_AGENT_H_INCLUDED

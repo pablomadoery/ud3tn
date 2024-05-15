@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
+#include "agents/sqlite_agent.h"
+
 #include "cla/cla.h"
 #include "cla/cla_contact_tx_task.h"
 #include "cla/storage/cla_sqlite.h"
@@ -552,6 +554,12 @@ static enum ud3tn_result sqlite_init(
 			),
 		}
 	);
+
+	// Initialize the SQLite agent
+	if (sqlite_agent_setup(bundle_agent_interface, db, agent_queue) != 0) {
+		LOG_ERROR("SQLiteCLA: Failed to initialize SQLiteAgent");
+		goto failed_link_free;
+	}
 
 	return UD3TN_OK;
 

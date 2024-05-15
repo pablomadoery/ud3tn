@@ -101,6 +101,12 @@
 # The sink identifier (service no.) of the echo agent for ipn-scheme EIDs.
 #CPPFLAGS += -DAGENT_ID_ECHO_IPN=\"9002\"
 
+# The sink identifier of the sqlite agent for dtn-scheme EIDs.
+#CPPFLAGS += -DAGENT_ID_SQLITE_DTN=\"sqlite\"
+
+# The sink identifier (service no.) of the sqlite agent for ipn-scheme EIDs.
+#CPPFLAGS += -DAGENT_ID_SQLITE_IPN=\"9003\"
+
 # The socket `listen()` backlog length of the Application Agent.
 #CPPFLAGS += -DAPPLICATION_AGENT_BACKLOG=2
 
