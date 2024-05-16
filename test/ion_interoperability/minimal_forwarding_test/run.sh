@@ -62,8 +62,14 @@ exit_handler() {
     echo ">>> uD3TN1 LOGFILE"
     cat "/tmp/ud3tn1.log" || true
     echo
+    echo ">>> uD3TN1 DISP LOGFILE"
+    cat "/tmp/disp_ud3tn1.log" || true
+    echo
     echo ">>> uD3TN2 LOGFILE"
     cat "/tmp/ud3tn2.log" || true
+    echo
+    echo ">>> uD3TN2 DISP LOGFILE"
+    cat "/tmp/disp_ud3tn2.log" || true
     echo
 }
 
@@ -71,12 +77,17 @@ rm -f ion.log
 rm -f /tmp/ion*log /tmp/ud3tn*.log
 
 # Start first uD3TN instance (uD3TN1)
-"$UD3TN_DIR/build/posix/ud3tn" -s "$UD3TN_DIR/ud3tn1.socket" -S "$UD3TN_DIR/ud3tn1.aap2.socket" -c "tcpclv3:127.0.0.1,4555" -b $BP_VERSION -e "$UD3TN1_EID" > /tmp/ud3tn1.log 2>&1 &
+"$UD3TN_DIR/build/posix/ud3tn" -s "$UD3TN_DIR/ud3tn1.socket" -S "$UD3TN_DIR/ud3tn1.aap2.socket" -c "sqlite:ud3tn1.sqlite;tcpclv3:127.0.0.1,4555" -b $BP_VERSION -e "$UD3TN1_EID" > /tmp/ud3tn1.log 2>&1 &
 UD3TN1_PID=$!
 
 # Start second uD3TN instance (uD3TN2)
-"$UD3TN_DIR/build/posix/ud3tn" -s "$UD3TN_DIR/ud3tn2.socket" -S "$UD3TN_DIR/ud3tn2.aap2.socket" -c "tcpclv3:127.0.0.1,4554" -b $BP_VERSION -e "$UD3TN2_EID" > /tmp/ud3tn2.log 2>&1 &
+"$UD3TN_DIR/build/posix/ud3tn" -s "$UD3TN_DIR/ud3tn2.socket" -S "$UD3TN_DIR/ud3tn2.aap2.socket" -c "sqlite:ud3tn2.sqlite;tcpclv3:127.0.0.1,4554" -b $BP_VERSION -e "$UD3TN2_EID" > /tmp/ud3tn2.log 2>&1 &
 UD3TN2_PID=$!
+
+# Start compat. dispatchers for all instances
+python tools/aap2/aap2_bdm_ud3tn_routing.py -vv --socket "$UD3TN_DIR/ud3tn1.aap2.socket" > /tmp/disp_ud3tn1.log 2>&1 &
+python tools/aap2/aap2_bdm_ud3tn_routing.py -vv --socket "$UD3TN_DIR/ud3tn2.aap2.socket" > /tmp/disp_ud3tn2.log 2>&1 &
+sleep 1 # give the dispatchers some time to start
 
 # Start ION instance
 ulimit -n 512 # fix behavior on systems with a huge limit (e.g. if the container runtime does not change the kernel default), see: #121

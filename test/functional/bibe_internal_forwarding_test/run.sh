@@ -30,37 +30,56 @@ exit_handler() {
     echo ">>> LOWER1 LOGFILE"
     cat "/tmp/lower1.log" || true
     echo
+    echo ">>> LOWER1 DISP LOGFILE"
+    cat "/tmp/disp_lower1.log" || true
+    echo
     echo ">>> LOWER2 LOGFILE"
     cat "/tmp/lower2.log" || true
+    echo
+    echo ">>> LOWER2 DISP LOGFILE"
+    cat "/tmp/disp_lower2.log" || true
     echo
     echo ">>> UPPER1 LOGFILE"
     cat "/tmp/upper1.log" || true
     echo
+    echo ">>> UPPER1 DISP LOGFILE"
+    cat "/tmp/disp_upper1.log" || true
+    echo
     echo ">>> UPPER2 LOGFILE"
     cat "/tmp/upper2.log" || true
+    echo
+    echo ">>> UPPER2 DISP LOGFILE"
+    cat "/tmp/disp_upper2.log" || true
     echo
 }
 
 rm -f /tmp/*.log
 
 # Start first uD3TN instance (lower1)
-"$UD3TN_DIR/build/posix/ud3tn" -a localhost -p 4242 -S "$UD3TN_DIR/ud3tn1.aap2.socket" -e "dtn://lower1.dtn/" -c "mtcp:127.0.0.1,4224" > /tmp/lower1.log 2>&1 &
+"$UD3TN_DIR/build/posix/ud3tn" -a localhost -p 4242 -S "$UD3TN_DIR/ud3tn1.aap2.socket" -e "dtn://lower1.dtn/" -c "sqlite:ud3tn1.sqlite;mtcp:127.0.0.1,4224" > /tmp/lower1.log 2>&1 &
 UD3TN1_PID=$!
 sleep 1
 
 # Start second uD3TN instance (upper1)
-"$UD3TN_DIR/build/posix/ud3tn" -a localhost -p 4243 -S "$UD3TN_DIR/ud3tn2.aap2.socket" -e "dtn://upper1.dtn/" -c "bibe:," > /tmp/upper1.log 2>&1 &
+"$UD3TN_DIR/build/posix/ud3tn" -a localhost -p 4243 -S "$UD3TN_DIR/ud3tn2.aap2.socket" -e "dtn://upper1.dtn/" -c "sqlite:ud3tn2.sqlite;bibe:," > /tmp/upper1.log 2>&1 &
 UD3TN2_PID=$!
 sleep 1
 
 # Start third uD3TN instance (lower2)
-"$UD3TN_DIR/build/posix/ud3tn" -a localhost -p 4244 -S "$UD3TN_DIR/ud3tn3.aap2.socket" -e "dtn://lower2.dtn/" -c "mtcp:127.0.0.1,4225" > /tmp/lower2.log 2>&1 &
+"$UD3TN_DIR/build/posix/ud3tn" -a localhost -p 4244 -S "$UD3TN_DIR/ud3tn3.aap2.socket" -e "dtn://lower2.dtn/" -c "sqlite:ud3tn3.sqlite;mtcp:127.0.0.1,4225" > /tmp/lower2.log 2>&1 &
 UD3TN3_PID=$!
 sleep 1
 
 # Start fourth uD3TN instance (upper2)
-"$UD3TN_DIR/build/posix/ud3tn" -a localhost -p 4245 -S "$UD3TN_DIR/ud3tn4.aap2.socket" -e "dtn://upper2.dtn/" -c "bibe:," > /tmp/upper2.log 2>&1 &
+"$UD3TN_DIR/build/posix/ud3tn" -a localhost -p 4245 -S "$UD3TN_DIR/ud3tn4.aap2.socket" -e "dtn://upper2.dtn/" -c "sqlite:ud3tn4.sqlite;bibe:," > /tmp/upper2.log 2>&1 &
 UD3TN4_PID=$!
+
+# Start compat. dispatchers for all instances
+python tools/aap2/aap2_bdm_ud3tn_routing.py -vv --socket "$UD3TN_DIR/ud3tn1.aap2.socket" > /tmp/disp_lower1.log 2>&1 &
+python tools/aap2/aap2_bdm_ud3tn_routing.py -vv --socket "$UD3TN_DIR/ud3tn2.aap2.socket" > /tmp/disp_upper1.log 2>&1 &
+python tools/aap2/aap2_bdm_ud3tn_routing.py -vv --socket "$UD3TN_DIR/ud3tn3.aap2.socket" > /tmp/disp_lower2.log 2>&1 &
+python tools/aap2/aap2_bdm_ud3tn_routing.py -vv --socket "$UD3TN_DIR/ud3tn4.aap2.socket" > /tmp/disp_upper2.log 2>&1 &
+sleep 1 # give the dispatchers some time to start
 
 trap exit_handler EXIT
 
