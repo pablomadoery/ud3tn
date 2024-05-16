@@ -411,6 +411,16 @@ ipv6-compatibility-test:
         - wait $UD3TN1_PID
         - wait $UD3TN2_PID
 
+sqlite-storage-test:
+    stage: functional_test
+    when: always
+    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.8-bookworm
+    script:
+        - bash test/dockerfiles/prepare_for_test.sh . /ud3tn_build sanitize-strict=yes
+        - cd /ud3tn_build
+        - source /ud3tn_venv/bin/activate
+        - bash test/functional/sqlite_storage_test/run.sh
+
 bibe-internal-forwarding-test:
     stage: functional_test
     when: always

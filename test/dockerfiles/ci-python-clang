@@ -6,7 +6,7 @@ FROM $IMAGE
 
 RUN apt-get update && \
     apt-get dist-upgrade -y && \
-    apt-get install -y clang clang-tidy-13 netcat-openbsd cppcheck valgrind && \
+    apt-get install -y clang clang-tidy-13 netcat-openbsd cppcheck valgrind sqlite3 && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
