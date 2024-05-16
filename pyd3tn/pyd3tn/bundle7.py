@@ -826,14 +826,19 @@ class Bundle(object, metaclass=BundleMeta):
 _th_local = threading.local()
 
 
-def next_sequence_number():
+def next_sequence_number(cur_ts=None):
     seqnum = _th_local.__dict__.get("seqnum", 0)
+    last_ts = _th_local.__dict__.get("last_ts", 0)
+    if cur_ts is not None and last_ts != cur_ts:
+        seqnum = 0
+        _th_local.__dict__["last_ts"] = cur_ts
     _th_local.__dict__["seqnum"] = seqnum + 1
     return seqnum
 
 
 def reset_sequence_number():
     _th_local.__dict__["seqnum"] = 0
+    _th_local.__dict__["last_ts"] = 0
 
 
 def create_bundle7(source_eid, destination_eid, payload,
@@ -861,8 +866,9 @@ def create_bundle7(source_eid, destination_eid, payload,
         sequence_number (int, optional): Sequence number that is used for the
             bundle. If the device lacks a precise clock, this is the only
             source of information for differentiating two subsequent bundles.
-            If None, the last thread-local sequence number will be used,
-            incremented by one.
+            If None and the creation timestamp did not change since the last
+            call to this function, the last thread-local sequence number will
+            be used, incremented by one. Otherwise, the field is set to one.
         lifetime (int, optional): Bundle lifetime in seconds
         flags (BlockProcFlag, optional): Bundle processing flags
         fragment_offset (int, optional): If the bundle is fragmented, use this
@@ -908,7 +914,7 @@ def create_bundle7(source_eid, destination_eid, payload,
                 (
                     sequence_number
                     if sequence_number is not None
-                    else next_sequence_number()
+                    else next_sequence_number(creation_timestamp)
                 ),
             ),
             lifetime=lifetime * 1000,
