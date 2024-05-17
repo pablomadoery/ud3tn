@@ -58,7 +58,7 @@ struct bibe_contact_parameters {
 	Semaphore_t param_semphr; // rw access to params struct
 
 	char *cla_sock_addr;
-	const char *partner_eid;
+	char *partner_eid;
 
 	bool in_contact;
 
@@ -186,6 +186,7 @@ static void bibe_link_management_task(void *p)
 
 	aap_parser_reset(&param->link.aap_parser);
 	free(param->cla_sock_addr);
+	free(param->partner_eid);
 
 fail:
 	hal_semaphore_delete(param->param_semphr);
@@ -223,7 +224,7 @@ static void launch_connection_management_task(
 		eid_delimiter[0] = '\0'; // null-terminate after sock address
 
 	contact_params->cla_sock_addr = cla_sock_addr;
-	contact_params->partner_eid = eid;
+	contact_params->partner_eid = strdup(eid);
 	contact_params->socket = -1;
 	contact_params->in_contact = true;
 	contact_params->rl_config.last_connection_attempt_ms = 0;
@@ -463,8 +464,6 @@ static struct cla_tx_queue bibe_get_tx_queue(
 static enum ud3tn_result bibe_start_scheduled_contact(
 	struct cla_config *config, const char *eid, const char *cla_addr)
 {
-	(void)eid;
-
 	struct bibe_config *const bibe_config = (struct bibe_config *)config;
 
 	hal_semaphore_take_blocking(bibe_config->param_htab_sem);
