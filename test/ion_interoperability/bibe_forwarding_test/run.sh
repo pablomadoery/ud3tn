@@ -91,13 +91,13 @@ trap exit_handler EXIT
 # Configure contacts
 sleep 3.5
 HOST="$(hostname)"
-python "$UD3TN_DIR/tools/aap/aap_config.py" --tcp localhost 4243 --dest_eid dtn://upper1.dtn/ --schedule 1 3600 100000 -r dtn://upper2.dtn/ dtn://lower1.dtn/ bibe:localhost:4242#dtn://$HOST/
+python "$UD3TN_DIR/tools/aap/aap_config.py" --tcp localhost 4243 --dest_eid dtn://upper1.dtn/ --schedule 1 3600 100000 dtn://upper2.dtn/ "bibe:localhost:4242#dtn://$HOST/"
 sleep 1.5
 python "$UD3TN_DIR/tools/aap/aap_config.py" --tcp localhost 4242 --schedule 1 3600 10000 --reaches "dtn://$HOST/" dtn://ion.dtn/ tcpclv3:127.0.0.1:4556
 sleep 1.5
 python "$UD3TN_DIR/tools/aap/aap_config.py" --tcp localhost 4244 --dest_eid dtn://lower2.dtn/ --schedule 1 3600 10000 dtn://ion.dtn/ tcpclv3:127.0.0.1:4556
 sleep 1.5
-python "$UD3TN_DIR/tools/aap/aap_config.py" --tcp localhost 4245 --dest_eid dtn://upper2.dtn/ --schedule 1 3600 100000 -r dtn://upper2.dtn/ dtn://lower2.dtn/ bibe:localhost:4244
+python "$UD3TN_DIR/tools/aap/aap_config.py" --tcp localhost 4245 --dest_eid dtn://upper2.dtn/ --schedule 1 3600 100000 dtn://upper2.dtn/ bibe:localhost:4244
 sleep 1.5
 # Send a BIBE bundle to lower1
 PAYLOAD="THISISTHEBUNDLEPAYLOAD"

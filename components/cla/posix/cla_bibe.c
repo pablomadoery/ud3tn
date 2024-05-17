@@ -57,7 +57,8 @@ struct bibe_contact_parameters {
 
 	Semaphore_t param_semphr; // rw access to params struct
 
-	char *cla_sock_addr;
+	char *cla_addr; // the address with eid <node>:<service>#<lower-eid>
+	char *cla_sock_addr; // <node>:<service> for the AAP connection only
 	char *partner_eid;
 
 	bool in_contact;
@@ -73,7 +74,7 @@ static enum ud3tn_result handle_established_connection(
 	struct bibe_config *const bibe_config = param->config;
 
 	if (cla_tcp_link_init(&param->link.base, param->socket,
-			      &bibe_config->base, param->cla_sock_addr,
+			      &bibe_config->base, param->cla_addr,
 			      true)
 			!= UD3TN_OK) {
 		LOG_ERROR("BIBE: Error initializing CLA link!");
@@ -100,12 +101,6 @@ static enum ud3tn_result handle_established_connection(
 static void bibe_link_management_task(void *p)
 {
 	struct bibe_contact_parameters *const param = p;
-
-	ASSERT(param->cla_sock_addr != NULL);
-	if (!param->cla_sock_addr) {
-		LOG_WARN("BIBE: Empty CLA address, cannot launch management task");
-		goto fail;
-	}
 
 	// NOTE: This loop always has to run at least once (opport. contacts)
 	do {
@@ -185,10 +180,9 @@ static void bibe_link_management_task(void *p)
 	hal_semaphore_take_blocking(param->param_semphr);
 
 	aap_parser_reset(&param->link.aap_parser);
+	free(param->cla_addr);
 	free(param->cla_sock_addr);
 	free(param->partner_eid);
-
-fail:
 	hal_semaphore_delete(param->param_semphr);
 	free(param);
 }
@@ -223,6 +217,7 @@ static void launch_connection_management_task(
 	if (eid_delimiter)
 		eid_delimiter[0] = '\0'; // null-terminate after sock address
 
+	contact_params->cla_addr = cla_get_connect_addr(cla_addr, CLA_NAME);
 	contact_params->cla_sock_addr = cla_sock_addr;
 	contact_params->partner_eid = strdup(eid);
 	contact_params->socket = -1;
@@ -230,8 +225,8 @@ static void launch_connection_management_task(
 	contact_params->rl_config.last_connection_attempt_ms = 0;
 	contact_params->rl_config.last_connection_attempt_no = 1;
 
-	if (!contact_params->cla_sock_addr) {
-		LOG_ERROR("BIBE: Failed to obtain CLA address!");
+	if (!contact_params->cla_addr || !contact_params->partner_eid) {
+		LOG_ERROR("BIBE: Failed to copy CLA address or EID!");
 		goto fail;
 	}
 
@@ -281,7 +276,9 @@ static void launch_connection_management_task(
 fail_sem:
 	hal_semaphore_delete(contact_params->param_semphr);
 fail:
+	free(contact_params->cla_addr);
 	free(contact_params->cla_sock_addr);
+	free(contact_params->partner_eid);
 	free(contact_params);
 }
 
@@ -455,6 +452,9 @@ static struct cla_tx_queue bibe_get_tx_queue(
 			.tx_queue_handle = cla_link->tx_queue_handle,
 			.tx_queue_sem = cla_link->tx_queue_sem,
 		};
+	} else if (param && !dest_eid_is_valid) {
+		LOGF_WARN("BIBE: Requested queue for endpoint '%s' with unknown destination EID for the outer bundle, rejecting",
+			  cla_addr);
 	}
 
 	hal_semaphore_release(bibe_config->param_htab_sem);
@@ -507,7 +507,7 @@ static enum ud3tn_result bibe_start_scheduled_contact(
 		// NOTE this calls htab_remove earlier than the connection
 		// management task but the 2nd call invoked by the latter
 		// is no issue - it will not find the entry and return.
-		htab_remove(&bibe_config->param_htab, cla_addr);
+		htab_remove(&bibe_config->param_htab, param->cla_sock_addr);
 	}
 
 	launch_connection_management_task(bibe_config, cla_addr, eid);
