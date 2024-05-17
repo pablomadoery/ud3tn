@@ -761,7 +761,7 @@ static size_t tcpclv3_forward_to_specific_parser(struct cla_link *link,
  * TX
  */
 
-static void tcpclv3_begin_packet(struct cla_link *link,
+static enum cla_begin_packet_result tcpclv3_begin_packet(struct cla_link *link,
 				 const struct bundle *const bundle,
 				 size_t length,
 				 char *cla_addr)
@@ -789,10 +789,13 @@ static void tcpclv3_begin_packet(struct cla_link *link,
 			 header_buffer, sdnv_len + 1) == -1) {
 		LOG_ERRNO("TCPCLv3", "send(segment_header)", errno);
 		link->config->vtable->cla_disconnect_handler(link);
+		return CLA_BEGIN_PACKET_FAIL;
 	}
+
+	return CLA_BEGIN_PACKET_OK;
 }
 
-static void tcpclv3_end_packet(struct cla_link *link)
+static enum ud3tn_result tcpclv3_end_packet(struct cla_link *link)
 {
 	struct tcpclv3_contact_parameters *const param =
 		(struct tcpclv3_contact_parameters *)link;
@@ -800,9 +803,11 @@ static void tcpclv3_end_packet(struct cla_link *link)
 	ASSERT(param->state == TCPCLV3_ESTABLISHED);
 	// STUB
 	(void)param;
+
+	return UD3TN_OK;
 }
 
-static void tcpclv3_send_packet_data(
+static enum ud3tn_result tcpclv3_send_packet_data(
 	struct cla_link *link, const void *data, const size_t length)
 {
 	struct tcpclv3_contact_parameters *const param =
@@ -813,7 +818,10 @@ static void tcpclv3_send_packet_data(
 	if (tcp_send_all(param->link.connection_socket, data, length) == -1) {
 		LOG_ERRNO("TCPCLv3", "send()", errno);
 		link->config->vtable->cla_disconnect_handler(link);
+		return UD3TN_FAIL;
 	}
+
+	return UD3TN_OK;
 }
 
 /*

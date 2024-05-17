@@ -13,6 +13,7 @@
 #include "ud3tn/bundle.h"
 #include "ud3tn/bundle_processor.h"
 #include "ud3tn/common.h"
+#include "ud3tn/result.h"
 
 #include <stdbool.h>
 #include <stdlib.h>
@@ -73,7 +74,9 @@ static void cla_contact_tx_task(void *param)
 	struct cla_link *link = param;
 	struct cla_contact_tx_task_command cmd;
 
-	enum ud3tn_result s;
+	enum ud3tn_result s = UD3TN_FAIL;
+	enum cla_begin_packet_result begin_packet_result;
+
 	void const *cla_send_packet_data =
 		link->config->vtable->cla_send_packet_data;
 	QueueIdentifier_t signaling_queue =
@@ -98,20 +101,24 @@ static void cla_contact_tx_task(void *param)
 				b,
 				link->config->vtable->cla_name_get()
 			);
-			link->config->vtable->cla_begin_packet(
+			begin_packet_result = link->config->vtable->cla_begin_packet(
 				link,
 				b,
 				bundle_get_serialized_size(b),
 				cmd.cla_address
 			);
-			s = bundle_serialize(
-				b,
-				cla_send_packet_data,
-				(void *)link
-			);
-			link->config->vtable->cla_end_packet(link);
 
-			if (s == UD3TN_OK) {
+			if (begin_packet_result == CLA_BEGIN_PACKET_OK)
+				s = bundle_serialize(
+					b,
+					cla_send_packet_data,
+					(void *)link
+				);
+
+			if (s == UD3TN_OK)
+				s = link->config->vtable->cla_end_packet(link);
+
+			if (begin_packet_result == CLA_BEGIN_PACKET_DONE || s == UD3TN_OK) {
 				bp_inform_tx(
 					signaling_queue,
 					b,

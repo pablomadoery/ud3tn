@@ -320,7 +320,7 @@ size_t tcpspp_forward_to_specific_parser(struct cla_link *link,
  * TX
  */
 
-static void tcpspp_begin_packet(struct cla_link *link,
+static enum cla_begin_packet_result tcpspp_begin_packet(struct cla_link *link,
 				const struct bundle *const bundle,
 				size_t length,
 				char *cla_addr)
@@ -370,10 +370,13 @@ static void tcpspp_begin_packet(struct cla_link *link,
 			 header_end - &header_buf[0]) == -1) {
 		LOG_WARN("tcpspp: Error during sending. Data discarded.");
 		link->config->vtable->cla_disconnect_handler(link);
+		return CLA_BEGIN_PACKET_FAIL;
 	}
+
+	return CLA_BEGIN_PACKET_OK;
 }
 
-static void tcpspp_end_packet(struct cla_link *link)
+static enum ud3tn_result tcpspp_end_packet(struct cla_link *link)
 {
 	struct cla_tcp_link *tcp_link = (struct cla_tcp_link *)link;
 	struct tcpspp_config *tcpspp_config_ =
@@ -389,11 +392,14 @@ static void tcpspp_end_packet(struct cla_link *link)
 				== -1) {
 			LOG_WARN("tcpspp: Error during sending. Data discarded.");
 			link->config->vtable->cla_disconnect_handler(link);
+			return UD3TN_FAIL;
 		}
 	}
+
+	return UD3TN_OK;
 }
 
-static void tcpspp_send_packet_data(
+static enum ud3tn_result tcpspp_send_packet_data(
 	struct cla_link *link, const void *data, const size_t length)
 {
 	struct cla_tcp_link *const tcp_link = (struct cla_tcp_link *)link;
@@ -403,10 +409,13 @@ static void tcpspp_send_packet_data(
 	if (tcp_send_all(tcp_link->connection_socket, data, length) == -1) {
 		LOG_WARN("tcpspp: Error during sending. Data discarded.");
 		link->config->vtable->cla_disconnect_handler(link);
+		return UD3TN_FAIL;
 	}
 
 	if (CLA_TCPSPP_USE_CRC)
 		crc_feed_bytes(&tcpspp_config_->crc16, data, length);
+
+	return UD3TN_OK;
 }
 
 // Public API for Initialization

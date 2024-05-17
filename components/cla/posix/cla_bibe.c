@@ -551,7 +551,7 @@ static enum ud3tn_result bibe_end_scheduled_contact(
 	return UD3TN_OK;
 }
 
-void bibe_begin_packet(struct cla_link *link,
+enum cla_begin_packet_result bibe_begin_packet(struct cla_link *link,
 		       const struct bundle *const bundle,
 		       size_t length,
 		       char *cla_addr)
@@ -575,18 +575,23 @@ void bibe_begin_packet(struct cla_link *link,
 			 hdr.data, hdr.hdr_len) == -1) {
 		LOG_ERROR("BIBE: Error during sending. Data discarded.");
 		link->config->vtable->cla_disconnect_handler(link);
+		return CLA_BEGIN_PACKET_FAIL;
 	}
 
 	free(hdr.data);
+
+	return CLA_BEGIN_PACKET_OK;
 }
 
-void bibe_end_packet(struct cla_link *link)
+enum ud3tn_result bibe_end_packet(struct cla_link *link)
 {
 	// STUB
 	(void)link;
+
+	return UD3TN_OK;
 }
 
-void bibe_send_packet_data(
+enum ud3tn_result bibe_send_packet_data(
 	struct cla_link *link, const void *data, const size_t length)
 {
 	struct cla_tcp_link *const tcp_link = (struct cla_tcp_link *)link;
@@ -594,7 +599,10 @@ void bibe_send_packet_data(
 	if (tcp_send_all(tcp_link->connection_socket, data, length) == -1) {
 		LOG_ERROR("BIBE: Error during sending. Data discarded.");
 		link->config->vtable->cla_disconnect_handler(link);
+		return UD3TN_FAIL;
 	}
+
+	return UD3TN_OK;
 }
 
 const struct cla_vtable bibe_vtable = {
