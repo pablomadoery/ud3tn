@@ -270,7 +270,7 @@ aap2-test:
         - while ! [ -r ./ud3tn.aap2.socket ]; do sleep 0.1; done
         - python tools/aap2/aap2_ping.py dtn://ud3tn.dtn/echo -t 1 -c 1
         - python tools/aap2/aap2_ping.py dtn://ud3tn.dtn/1 -a 1 -t 1 -c 1
-        - (sleep 1 && python tools/aap2/aap2_send.py -a 1 -s secret dtn://ud3tn.dtn/1 hello) & timeout 3 python tools/aap2/aap2_receive.py -a 1 -s secret -c 1 --verify-pl hello
+        - (sleep 1 && python tools/aap2/aap2_send.py -a 1 -s secret dtn://ud3tn.dtn/1 hello) & timeout -v 3 python tools/aap2/aap2_receive.py -a 1 -s secret -c 1 --verify-pl hello
         - kill -TERM $UD3TN1_PID
         - echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
         - wait $UD3TN1_PID

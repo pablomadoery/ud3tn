@@ -10,15 +10,10 @@ cd "$UD3TN_DIR"
 exit_handler() {
     cd "$UD3TN_DIR"
 
-    kill -TERM $UD3TN1_PID
-    kill -TERM $UD3TN2_PID
-    kill -TERM $UD3TN3_PID
-    kill -TERM $UD3TN4_PID
-    echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
-    wait $UD3TN1_PID
-    wait $UD3TN2_PID
-    wait $UD3TN3_PID
-    wait $UD3TN4_PID
+    kill -TERM $UD3TN1_PID || true
+    kill -TERM $UD3TN2_PID || true
+    kill -TERM $UD3TN3_PID || true
+    kill -TERM $UD3TN4_PID || true
 
     echo "Terminating ION (timeout 20s)..."
     (ionstop || true) &
@@ -52,25 +47,31 @@ exit_handler() {
     echo ">>> UPPER2 DISP LOGFILE"
     cat "/tmp/disp_upper2.log" || true
     echo
+
+    echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
+    wait $UD3TN1_PID
+    wait $UD3TN2_PID
+    wait $UD3TN3_PID
+    wait $UD3TN4_PID
 }
 
 rm -f ion.log
 rm -f /tmp/ion*log /tmp/ud3tn*.log
 
 # Start first uD3TN instance (lower1)
-"$UD3TN_DIR/build/posix/ud3tn" -a localhost -p 4242 -S "$UD3TN_DIR/ud3tn1.aap2.socket" -e dtn://lower1.dtn/ -c "sqlite:ud3tn1.sqlite;tcpclv3:127.0.0.1,4555;mtcp:127.0.0.1,4224" > /tmp/lower1.log 2>&1 &
+"$UD3TN_DIR/build/posix/ud3tn" -a localhost -p 4242 -S "$UD3TN_DIR/ud3tn1.aap2.socket" -e dtn://lower1.dtn/ -c "sqlite:ud3tn1.sqlite;tcpclv3:127.0.0.1,4555;mtcp:127.0.0.1,4224" -L 4 > /tmp/lower1.log 2>&1 &
 UD3TN1_PID=$!
 
 # Start second uD3TN instance (upper1)
-"$UD3TN_DIR/build/posix/ud3tn" -a localhost -p 4243 -S "$UD3TN_DIR/ud3tn2.aap2.socket" -e dtn://upper1.dtn/ -c "sqlite:ud3tn2.sqlite;bibe:," > /tmp/upper1.log 2>&1 &
+"$UD3TN_DIR/build/posix/ud3tn" -a localhost -p 4243 -S "$UD3TN_DIR/ud3tn2.aap2.socket" -e dtn://upper1.dtn/ -c "sqlite:ud3tn2.sqlite;bibe:," -L 4 > /tmp/upper1.log 2>&1 &
 UD3TN2_PID=$!
 
 # Start third uD3TN instance (lower2)
-"$UD3TN_DIR/build/posix/ud3tn" -a localhost -p 4244 -S "$UD3TN_DIR/ud3tn3.aap2.socket" -e dtn://lower2.dtn/ -c "sqlite:ud3tn3.sqlite;tcpclv3:127.0.0.1,4554" > /tmp/lower2.log 2>&1 &
+"$UD3TN_DIR/build/posix/ud3tn" -a localhost -p 4244 -S "$UD3TN_DIR/ud3tn3.aap2.socket" -e dtn://lower2.dtn/ -c "sqlite:ud3tn3.sqlite;tcpclv3:127.0.0.1,4554" -L 4 > /tmp/lower2.log 2>&1 &
 UD3TN3_PID=$!
 
 # Start fourth uD3TN instance (upper2)
-"$UD3TN_DIR/build/posix/ud3tn" -a localhost -p 4245 -S "$UD3TN_DIR/ud3tn4.aap2.socket" -e dtn://upper2.dtn/ -c "sqlite:ud3tn4.sqlite;bibe:," > /tmp/upper2.log 2>&1 &
+"$UD3TN_DIR/build/posix/ud3tn" -a localhost -p 4245 -S "$UD3TN_DIR/ud3tn4.aap2.socket" -e dtn://upper2.dtn/ -c "sqlite:ud3tn4.sqlite;bibe:," -L 4 > /tmp/upper2.log 2>&1 &
 UD3TN4_PID=$!
 
 # Start compat. dispatchers for all instances
@@ -102,4 +103,4 @@ sleep 1.5
 PAYLOAD="THISISTHEBUNDLEPAYLOAD"
 python "$UD3TN_DIR/tools/cla/bibe_over_mtcp_test.py" -l localhost -p 4224 --payload "$PAYLOAD" -i "dtn://upper2.dtn/bundlesink" -o "dtn://lower1.dtn/" --compatibility &
 
-timeout 10 stdbuf -oL python "$UD3TN_DIR/tools/aap/aap_receive.py" --tcp localhost 4245 -a bundlesink --count 1 --verify-pl "$PAYLOAD" --newline -vv
+timeout -v 10 stdbuf -oL python "$UD3TN_DIR/tools/aap/aap_receive.py" --tcp localhost 4245 -a bundlesink --count 1 --verify-pl "$PAYLOAD" --newline -vv

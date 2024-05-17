@@ -8,11 +8,8 @@ export TEST_DIR="$(mktemp -d)"
 exit_handler() {
     cd "$UD3TN_DIR"
 
-    kill -TERM $UD3TN1_PID
-    kill -TERM $UD3TN2_PID
-    echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
-    wait $UD3TN1_PID
-    wait $UD3TN2_PID
+    kill -TERM $UD3TN1_PID || true
+    kill -TERM $UD3TN2_PID || true
 
     sleep 1
     echo ">>> UD3TN1 LOGFILE"
@@ -22,6 +19,10 @@ exit_handler() {
     cat "$TEST_DIR/ud3tn2.log" || true
 
     echo
+
+    echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
+    wait $UD3TN1_PID
+    wait $UD3TN2_PID
 }
 
 # Start first uD3TN instance (u3dtn1)
