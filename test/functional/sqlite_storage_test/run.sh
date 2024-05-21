@@ -34,7 +34,7 @@ rm -rf $TEST_DIR
 mkdir -p $TEST_DIR
 
 # Start first uD3TN instance (u3dtn1)
-"$UD3TN_DIR/build/posix/ud3tn" -e "dtn://ud3tn1.dtn/" -c "sqlite:$TEST_DIR/test.sqlite;mtcp:127.0.0.1,4224" > "$TEST_DIR/ud3tn1.log" 2>&1 &
+"$UD3TN_DIR/build/posix/ud3tn" -L 4 -e "dtn://ud3tn1.dtn/" -c "sqlite:$TEST_DIR/test.sqlite;mtcp:127.0.0.1,4224" > "$TEST_DIR/ud3tn1.log" 2>&1 &
 UD3TN1_PID=$!
 sleep 1
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
 #include "agents/sqlite_agent.h"
+#include "agents/storage/storage_agent.pb.h"
 
 #include "cla/cla.h"
 #include "cla/cla_contact_tx_task.h"
@@ -20,6 +21,8 @@
 #include <stdlib.h>
 #include <stdint.h>
 #include <unistd.h>
+
+#include <pb_decode.h>
 
 #include <sqlite3.h>
 
@@ -90,6 +93,7 @@ struct sqlite_link {
 	QueueIdentifier_t agent_queue;
 	struct sqlite_bundle_blob read_bundle_blob;
 	struct sqlite_bundle_blob send_bundle_blob;
+	sqlite3_stmt *select_stmt;
 };
 
 struct sqlite_config {
@@ -417,6 +421,118 @@ static size_t sqlite_forward_to_specific_parser(
 	return result;
 }
 
+static enum ud3tn_result begin_select_transation(
+	struct sqlite_link *link,
+	struct cla_sqlite_command *cmd)
+{
+	const char *sql = "SELECT rowid from bundles WHERE destination GLOB ?";
+	const char *eid_glob = cmd->bundle_filter.eid_glob;
+	sqlite3 *db = link->rx_db;
+	sqlite3_stmt *stmt = link->select_stmt;
+
+	if (sqlite3_exec(db, "BEGIN TRANSACTION;", NULL, NULL, NULL) != SQLITE_OK) {
+		LOGF_ERROR("SQLiteCLA: Failed to BEGIN TRANSACTION: %s", sqlite3_errmsg(db));
+		return UD3TN_FAIL;
+	}
+
+	if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) != SQLITE_OK) {
+		LOGF_ERROR("SQLiteAgent: Failed to prepare SQL statement: %s", sqlite3_errmsg(db));
+		return UD3TN_FAIL;
+	}
+
+	// "The SQLITE_TRANSIENT value means that the content will likely change in the near future
+	// and that SQLite should make its own private copy of the content before returning."
+	// https://www.sqlite.org/c3ref/c_static.html
+	if (sqlite3_bind_text(
+		stmt, 1, eid_glob, strlen(eid_glob), SQLITE_TRANSIENT
+	) != SQLITE_OK) {
+		LOGF_ERROR(
+			"SQLiteAgent: Failed to bind destination column: %s",
+			sqlite3_errmsg(db)
+		);
+		sqlite3_clear_bindings(stmt);
+		return UD3TN_FAIL;
+	}
+
+	link->select_stmt = stmt;
+
+	return UD3TN_OK;
+}
+
+static enum ud3tn_result rollback_select_transaction(struct sqlite_link *link)
+{
+	LOG_WARN("SQLiteCLA: ROLLBACK TRANSACTION");
+
+	sqlite3 *db = link->rx_db;
+
+	if (sqlite3_exec(db, "ROLLBACK TRANSACTION;", NULL, NULL, NULL) != SQLITE_OK) {
+		LOGF_ERROR("SQLiteCLA: Failed to ROLLBACK TRANSACTION: %s", sqlite3_errmsg(db));
+		return UD3TN_FAIL;
+	}
+
+	link->select_stmt = NULL;
+
+	return UD3TN_OK;
+}
+
+static enum ud3tn_result end_select_transaction(
+	struct sqlite_link *link)
+{
+	sqlite3 *db = link->rx_db;
+
+	if (sqlite3_finalize(link->select_stmt) != SQLITE_OK) {
+		LOGF_ERROR(
+			"SQLiteAgent: Failed to finalize SELECT statement: %s",
+			sqlite3_errmsg(db)
+		);
+		rollback_select_transaction(link);
+		return UD3TN_FAIL;
+	}
+
+	if (sqlite3_exec(db, "END TRANSACTION;", NULL, NULL, NULL) != SQLITE_OK) {
+		LOGF_ERROR("SQLiteCLA: Failed to END TRANSACTION: %s", sqlite3_errmsg(db));
+		rollback_select_transaction(link);
+		return UD3TN_FAIL;
+	}
+
+	link->select_stmt = NULL;
+
+	return UD3TN_OK;
+}
+
+static enum ud3tn_result agent_queue_receive(struct sqlite_link *link)
+{
+	struct cla_sqlite_command cmd;
+
+	if (hal_queue_receive(link->agent_queue, &cmd, -1) != UD3TN_OK) {
+		LOG_ERROR("SQLiteCLA: Failed to receive bundle from agent_queue");
+		return UD3TN_FAIL;
+	}
+
+	switch (cmd.type) {
+	case SQLITE_COMMAND_SELECT:
+		LOG_DEBUG("SQLiteCLA: Received SQLITE_COMMAND_SELECT");
+
+		if (begin_select_transation(link, &cmd) != UD3TN_OK)
+			return UD3TN_FAIL;
+
+		// Free BundleFilter
+		pb_release(BundleFilter_fields, &cmd.bundle_filter);
+
+		return UD3TN_OK;
+
+	case SQLITE_COMMAND_FINALIZE:
+		LOG_DEBUG("SQLiteCLA: Received SQLITE_COMMAND_FINALIZE: Terminate");
+		return UD3TN_FAIL;
+
+	case SQLITE_COMMAND_UNDEFINED:
+		LOG_DEBUG("SQLiteCLA: Received SQLITE_COMMAND_UNDEFINED");
+		return UD3TN_FAIL;
+	}
+
+	return UD3TN_OK;
+}
+
 
 static enum ud3tn_result sqlite_read(
 	struct cla_link *link,
@@ -427,38 +543,24 @@ static enum ud3tn_result sqlite_read(
 	struct sqlite_link *sqlite_link = (struct sqlite_link *)link;
 	sqlite3 *db = sqlite_link->rx_db;
 	struct sqlite_bundle_blob *read_bundle_blob = &sqlite_link->read_bundle_blob;
-	QueueIdentifier_t agent_queue = sqlite_link->agent_queue;
 
-	// Check queue for new bundles if no one is in progress.
-	if (!read_bundle_blob->blob) {
-		struct cla_sqlite_command cmd;
-		if (hal_queue_receive(agent_queue, &cmd, -1) == UD3TN_FAIL) {
-			LOG_ERROR("SQLiteCLA: Failed to receive bundle from agent_queue");
+	// Check queue for new commands if no SELECT statement is in progress.
+	if (!sqlite_link->select_stmt)
+		if (agent_queue_receive(sqlite_link) != UD3TN_OK)
 			return UD3TN_FAIL;
-		}
-		switch (cmd.type) {
-		case SQLITE_COMMAND_SELECT:
-			LOGF_DEBUG(
-				"SQLiteCLA: Received SQLITE_COMMAND_SELECT (row_id = %u)",
-				cmd.row_id
-			);
-			if (sqlite3_exec(db, "BEGIN TRANSACTION;", NULL, NULL, NULL) != SQLITE_OK) {
-				LOGF_ERROR("SQLiteCLA: Failed to BEGIN TRANSACTION: %s", sqlite3_errmsg(db));
-				return UD3TN_FAIL;
-			}
-			if (sqlite_bundle_blob_open(
-				db,
-				cmd.row_id,
-				read_bundle_blob
-			) != UD3TN_OK) {
-				goto rollback;
-			}
-			break;
-		case SQLITE_COMMAND_FINALIZE:
-			LOG_DEBUG("SQLiteCLA: Received SQLITE_COMMAND_FINALIZE: Terminate");
-			return UD3TN_OK;
-		case SQLITE_COMMAND_UNDEFINED:
-			LOG_DEBUG("SQLiteCLA: Received SQLITE_COMMAND_UNDEFINED");
+
+	// If no read operation is in progress, the next row for the current statement is queried
+	if (!read_bundle_blob->blob) {
+		// If there are no more rows for the statement, the transaction is committed
+		if (sqlite3_step(sqlite_link->select_stmt) == SQLITE_DONE)
+			return end_select_transaction(sqlite_link);
+
+		// Open the next Bundle BLOB of the ongoing SELECT statement
+		sqlite3_int64 row_id = sqlite3_column_int64(sqlite_link->select_stmt, 0);
+		if (sqlite_bundle_blob_open(
+			db, row_id, read_bundle_blob
+		) != UD3TN_OK) {
+			rollback_select_transaction(sqlite_link);
 			return UD3TN_FAIL;
 		}
 	}
@@ -473,7 +575,8 @@ static enum ud3tn_result sqlite_read(
 			length, INT_MAX
 		);
 		sqlite_bundle_blob_close(db, read_bundle_blob);
-		goto rollback;
+		rollback_select_transaction(sqlite_link);
+		return UD3TN_FAIL;
 	}
 
 	// Read
@@ -482,36 +585,27 @@ static enum ud3tn_result sqlite_read(
 		buffer,
 		(int)length,
 		read_bundle_blob->offset
-	) == SQLITE_ERROR) {
+	) != SQLITE_OK) {
 		LOGF_ERROR(
 			"SQLiteCLA: Failed to read Bundle BLOB: %s",
 			sqlite3_errmsg(db)
 		);
 		sqlite_bundle_blob_close(db, read_bundle_blob);
-		goto rollback;
+		rollback_select_transaction(sqlite_link);
+		return UD3TN_FAIL;
 	}
 
 	// Update the offset
 	read_bundle_blob->offset += length;
 
 	// The bundle is completely read, reset the buffers to parse the next one.
-	if (read_bundle_blob->offset >= read_bundle_blob->size) {
+	if (read_bundle_blob->offset >= read_bundle_blob->size)
 		sqlite_bundle_blob_close(db, read_bundle_blob);
-		if (sqlite3_exec(db, "END TRANSACTION;", NULL, NULL, NULL) != SQLITE_OK) {
-			LOGF_ERROR("SQLiteCLA: Failed to END TRANSACTION: %s", sqlite3_errmsg(db));
-			goto rollback;
-		}
-	}
 
 	if (bytes_read)
 		*bytes_read = length;
 
 	return UD3TN_OK;
-
-rollback:
-	if (sqlite3_exec(db, "ROLLBACK TRANSACTION;", NULL, NULL, NULL) != SQLITE_OK)
-		LOGF_ERROR("SQLiteCLA: Failed to ROLLBACK TRANSACTION: %s", sqlite3_errmsg(db));
-	return UD3TN_FAIL;
 }
 
 const struct cla_vtable sqlite_vtable = {
@@ -549,6 +643,7 @@ static enum ud3tn_result sqlite_link_init(
 	link->rx_db = rx_db;
 	link->tx_db = tx_db;
 	link->agent_queue = agent_queue;
+	link->select_stmt = NULL;
 	sqlite_bundle_blob_reset(&link->read_bundle_blob);
 	sqlite_bundle_blob_reset(&link->send_bundle_blob);
 

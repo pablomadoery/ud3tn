@@ -67,43 +67,12 @@ static enum ud3tn_result storage_operation_push_bundles(
 	QueueIdentifier_t cla_queue,
 	BundleFilter *filter)
 {
-	sqlite3_stmt *stmt;
+	struct cla_sqlite_command sqlite_cmd =  {
+		.type = SQLITE_COMMAND_SELECT,
+		.bundle_filter = *filter,
+	};
 
-	const char *sql = "SELECT rowid from bundles WHERE destination GLOB ?";
-
-	if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) != SQLITE_OK) {
-		LOGF_ERROR("SQLiteAgent: Failed to prepare SQL statement: %s", sqlite3_errmsg(db));
-		return UD3TN_FAIL;
-	}
-
-	if (sqlite3_bind_text(
-		stmt, 1, filter->eid_glob, strlen(filter->eid_glob), NULL
-	) != SQLITE_OK) {
-		LOGF_ERROR(
-			"SQLiteAgent: Failed to bind destination column: %s",
-			sqlite3_errmsg(db)
-		);
-		return UD3TN_FAIL;
-	}
-
-	while (sqlite3_step(stmt) != SQLITE_DONE) {
-		struct cla_sqlite_command cmd =  {
-			.type = SQLITE_COMMAND_SELECT,
-			.row_id = sqlite3_column_int64(stmt, 0),
-		};
-
-		LOGF_DEBUG("SQLiteAgent: Send SQLITE_COMMAND_SELECT (row_id = %u)", cmd.row_id);
-
-		hal_queue_push_to_back(cla_queue, &cmd);
-	}
-
-	if (sqlite3_finalize(stmt) != SQLITE_OK) {
-		LOGF_ERROR(
-			"SQLiteAgent: Failed to finalize delete statement: %s",
-			sqlite3_errmsg(db)
-		);
-		return UD3TN_FAIL;
-	}
+	hal_queue_push_to_back(cla_queue, &sqlite_cmd);
 
 	return UD3TN_OK;
 }
@@ -165,8 +134,9 @@ static void sqlite_agent_callback(struct bundle_adu data, void *p, const void *b
 	}
 
 	// Free allocated data
-	pb_release(StorageCall_fields, &cmd);
 	bundle_adu_free_members(data);
+	// BundleFilter is freed in SQLiteCLA
+	//pb_release(StorageCall_fields, &cmd);
 }
 
 int sqlite_agent_setup(

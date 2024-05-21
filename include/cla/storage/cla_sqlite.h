@@ -2,6 +2,8 @@
 #ifndef CLA_SQLITE_H
 #define CLA_SQLITE_H
 
+#include "agents/storage/storage_agent.pb.h"
+
 #include "cla/cla.h"
 
 #include "ud3tn/bundle_processor.h"
@@ -23,7 +25,7 @@ enum cla_sqlite_command_type {
 
 struct cla_sqlite_command {
 	enum cla_sqlite_command_type type;
-	sqlite3_uint64 row_id;
+	BundleFilter bundle_filter;
 };
 
 const char *sqlite_name_get(void);
