@@ -109,6 +109,14 @@ fail:
 	return UD3TN_FAIL;
 }
 
+enum ud3tn_result hal_task_wait(TaskIdentifier_t task_id)
+{
+	void *result;
+	int rv = pthread_join(task_id, &result);
+
+	return rv ? UD3TN_FAIL : UD3TN_OK;
+}
+
 enum ud3tn_result hal_task_start_scheduler(void)
 {
 	int sig;
