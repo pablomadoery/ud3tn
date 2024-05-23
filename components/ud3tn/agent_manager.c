@@ -383,7 +383,7 @@ agent_no_t agent_forward(struct agent_manager *am, const char *sink_identifier,
 	);
 
 	if (ag_ptr == NULL) {
-		LOGF_WARN(
+		LOGF_INFO(
 			"AgentManager: No agent registered for identifier \"%s\"!",
 			sink_identifier
 		);
@@ -392,7 +392,7 @@ agent_no_t agent_forward(struct agent_manager *am, const char *sink_identifier,
 	}
 
 	if (ag_ptr->trx_callback == NULL) {
-		LOGF_ERROR(
+		LOGF_WARN(
 			"AgentManager: Agent \"%s\" registered, but invalid (null) TRX callback function!",
 			sink_identifier
 		);
@@ -411,7 +411,7 @@ int agent_send_fib_info(struct agent_manager *am,
 	struct agent_list *al = am->fib_sub_entry_node;
 
 	if (!al) {
-		LOG_WARN("AgentManager: No agent registered to send FIB infos!");
+		LOG_INFO("AgentManager: No agent registered to send FIB infos!");
 		return -1;
 	}
 
@@ -427,7 +427,7 @@ int agent_send_fib_info(struct agent_manager *am,
 				bp_context
 			);
 		else
-			LOGF_ERROR(
+			LOGF_WARN(
 				"AgentManager: Agent no. %llu registered, but invalid (null) FIB callback function!",
 				al->agent_data.agent_no
 			);
@@ -444,7 +444,7 @@ int agent_handover_to_dispatch(struct agent_manager *am,
 			       const void *bp_context)
 {
 	if (!am->bdm_sub_entry_node) {
-		LOG_WARN("AgentManager: No agent registered to dispatch!");
+		LOG_INFO("AgentManager: No agent registered to dispatch!");
 		return -1;
 	}
 
@@ -463,7 +463,7 @@ int agent_handover_to_dispatch(struct agent_manager *am,
 			) ? 0 : -1
 		);
 
-	LOGF_ERROR(
+	LOGF_WARN(
 		"AgentManager: Agent no. %llu registered, but invalid (null) FIB callback function!",
 		ag_ptr->agent_no
 	);

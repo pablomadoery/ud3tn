@@ -384,21 +384,21 @@ int cla_tcp_rate_limit_connection_attempts(
 
 	if (config->last_connection_attempt_ms + rt_limit_ms > now_ms) {
 		if (rt_max_attempts <= 0) {
-			LOGF_WARN(
+			LOGF_INFO(
 				"TCP: Last connection attempt was less than %llu ms ago, delaying next attempt.",
 				rt_limit_ms
 			);
 		} else {
 			if (config->last_connection_attempt_no >=
 					rt_max_attempts) {
-				LOGF_WARN(
+				LOGF_INFO(
 					"TCP: Final retry %d of %d failed.",
 					config->last_connection_attempt_no,
 					rt_max_attempts
 				);
 				return -1;
 			}
-			LOGF_WARN(
+			LOGF_INFO(
 				"TCP: Last connection attempt %d of %d was less than %llu ms ago, delaying next attempt.",
 				config->last_connection_attempt_no,
 				rt_max_attempts,
