@@ -23,11 +23,11 @@ async def test_aap2_async_adu():
     async with rpc_client:
         async with sub_client:
             s = await rpc_client.configure(
-                AAP2_AGENT_ID + "-b8",
+                AAP2_AGENT_ID + "-a1",
                 subscribe=False,
             )
             await sub_client.configure(
-                AAP2_AGENT_ID + "-b8",
+                AAP2_AGENT_ID + "-a1",
                 subscribe=True,
                 secret=s,
             )

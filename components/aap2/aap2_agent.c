@@ -52,6 +52,17 @@ struct aap2_agent_config {
 	uint64_t lifetime_ms;
 
 	int listen_socket;
+
+	TaskIdentifier_t listener_task;
+
+	struct aap2_agent_connection_list {
+		struct aap2_agent_comm_config *config;
+		Semaphore_t agent_conn_mutex;
+		struct aap2_agent_connection_list *next;
+	} *conn_list;
+	Semaphore_t conn_list_mutex;
+	bool termination_flag; // indicates the listener itself cleans up
+	Semaphore_t termination_flag_mutex;
 };
 
 struct aap2_agent_comm_config {
@@ -59,9 +70,7 @@ struct aap2_agent_comm_config {
 	int socket_fd;
 	pb_istream_t pb_istream;
 
-	int bundle_pipe_fd[2];
-	int dispatch_pipe_fd[2];
-	int fib_pipe_fd[2];
+	QueueIdentifier_t agent_queue;
 
 	bool is_configured;
 	bool dispatch_auth;
@@ -73,6 +82,8 @@ struct aap2_agent_comm_config {
 	char *secret;
 	int keepalive_timeout_ms;
 
+	Semaphore_t agent_conn_mutex;
+
 	// TODO: Move to common multiplexer/demux state in BP. For now, allow
 	// only one sender per ID.
 	uint64_t last_bundle_timestamp_ms;
@@ -82,6 +93,23 @@ struct aap2_agent_comm_config {
 struct dispatch_info {
 	struct bundle *bundle;
 	enum bundle_dispatch_reason reason;
+};
+
+enum aap2_agent_command_type {
+	AAP2_ACMD_INVALID = 0,
+	AAP2_ACMD_ADU,
+	AAP2_ACMD_FIB,
+	AAP2_ACMD_DISPATCH,
+	AAP2_ACMD_FINALIZE,
+};
+
+struct aap2_agent_command {
+	enum aap2_agent_command_type type;
+	union {
+		struct bundle_adu bundle_adu;
+		struct fib_association fib_assoc;
+		struct dispatch_info disp_info;
+	};
 };
 
 // forward declaration
@@ -104,6 +132,104 @@ static bool pb_recv_callback(pb_istream_t *stream, uint8_t *buf, size_t count)
 	return (size_t)recvd == count;
 }
 
+static int spawn_conn_task(struct aap2_agent_config *const config,
+			   const int conn_fd)
+{
+	struct aap2_agent_comm_config *child_config = malloc(
+		sizeof(struct aap2_agent_comm_config)
+	);
+	struct aap2_agent_connection_list *conn_entry = malloc(
+		sizeof(struct aap2_agent_connection_list)
+	);
+	if (!child_config || !conn_entry) {
+		LOG_ERROR("AAP2Agent: Error allocating memory for config!");
+		goto fail_alloc;
+	}
+
+	child_config->parent = config;
+	child_config->socket_fd = conn_fd;
+	child_config->last_bundle_timestamp_ms = 0;
+	child_config->last_bundle_sequence_number = 0;
+	child_config->is_configured = false;
+	child_config->dispatch_auth = false;
+	child_config->fib_auth = false;
+	child_config->is_subscriber = false;
+	child_config->registered_eid = NULL;
+	child_config->registered_agent_no = AGENT_NO_INVALID;
+	child_config->secret = NULL;
+	child_config->keepalive_timeout_ms = -1; // infinite
+
+	child_config->pb_istream = (pb_istream_t){
+		&pb_recv_callback,
+		(void *)(intptr_t)conn_fd,
+		SIZE_MAX,
+		NULL,
+	};
+
+	child_config->agent_queue = hal_queue_create(
+		AAP2_AGENT_QUEUE_LENGTH,
+		sizeof(struct aap2_agent_command)
+	);
+	if (!child_config->agent_queue) {
+		LOG_ERROR("AAP2Agent: Cannot create queue");
+		goto fail_queue;
+	}
+
+	conn_entry->agent_conn_mutex = hal_semaphore_init_binary();
+	conn_entry->next = NULL;
+
+	if (!conn_entry->agent_conn_mutex) {
+		LOG_ERROR("AAP2Agent: Cannot create mutex");
+		goto fail_mutex;
+	}
+
+	child_config->agent_conn_mutex = conn_entry->agent_conn_mutex;
+	conn_entry->config = child_config;
+
+	const enum ud3tn_result task_creation_result = hal_task_create(
+		aap2_agent_comm_task,
+		child_config,
+		true,
+		NULL
+	);
+
+	if (task_creation_result != UD3TN_OK) {
+		LOG_ERROR("AAP2Agent: Error starting comm. task!");
+		goto fail_task;
+	}
+
+	// Prepend to list
+	hal_semaphore_take_blocking(config->conn_list_mutex);
+	conn_entry->next = config->conn_list;
+	config->conn_list = conn_entry;
+	hal_semaphore_release(config->conn_list_mutex);
+
+	return 0;
+
+fail_task:
+	hal_semaphore_delete(conn_entry->agent_conn_mutex);
+fail_mutex:
+	hal_queue_delete(child_config->agent_queue);
+fail_queue:
+fail_alloc:
+	free(child_config);
+	free(conn_entry);
+	return -1;
+}
+
+static void clean_up_comm_task_resources(
+	struct aap2_agent_connection_list *const entry)
+{
+	hal_queue_delete(entry->config->agent_queue);
+#ifndef __APPLE__
+	// Done earlier on Apple systems.
+	close(entry->config->socket_fd);
+#endif // __APPLE__
+	free(entry->config);
+	hal_semaphore_delete(entry->agent_conn_mutex);
+	free(entry);
+}
+
 static void aap2_agent_listener_task(void *const param)
 {
 	struct aap2_agent_config *const config = (
@@ -122,8 +248,11 @@ static void aap2_agent_listener_task(void *const param)
 		);
 
 		if (conn_fd == -1) {
-			LOG_ERRNO("AAP2Agent", "accept()", errno);
-			continue;
+			if (errno == EINVAL)
+				LOG_DEBUG("AAP2Agent: accept() reported invalid value, assuming socket was closed, requesting termination.");
+			else
+				LOG_ERRNO_WARN("AAP2Agent", "accept()", errno);
+			break;
 		}
 
 		switch (incoming.ss_family) {
@@ -156,80 +285,36 @@ static void aap2_agent_listener_task(void *const param)
 			continue;
 		}
 
-		struct aap2_agent_comm_config *child_config = malloc(
-			sizeof(struct aap2_agent_comm_config)
-		);
-		if (!child_config) {
-			LOG_ERROR("AAP2Agent: Error allocating memory for config!");
+		if (spawn_conn_task(config, conn_fd) < 0)
 			close(conn_fd);
-			continue;
-		}
-		child_config->parent = config;
-		child_config->socket_fd = conn_fd;
-		child_config->last_bundle_timestamp_ms = 0;
-		child_config->last_bundle_sequence_number = 0;
-		child_config->is_configured = false;
-		child_config->dispatch_auth = false;
-		child_config->fib_auth = false;
-		child_config->is_subscriber = false;
-		child_config->registered_eid = NULL;
-		child_config->registered_agent_no = AGENT_NO_INVALID;
-		child_config->secret = NULL;
-		child_config->keepalive_timeout_ms = -1; // infinite
-
-		child_config->pb_istream = (pb_istream_t){
-			&pb_recv_callback,
-			(void *)(intptr_t)conn_fd,
-			SIZE_MAX,
-			NULL,
-		};
-
-		if (pipe(child_config->bundle_pipe_fd) == -1) {
-			LOG_ERRNO("AAP2Agent", "pipe()", errno);
-			close(conn_fd);
-			free(child_config);
-			continue;
-		}
-
-		if (pipe(child_config->dispatch_pipe_fd) == -1) {
-			LOG_ERRNO("AAP2Agent", "pipe()", errno);
-			close(conn_fd);
-			close(child_config->bundle_pipe_fd[0]);
-			close(child_config->bundle_pipe_fd[1]);
-			free(child_config);
-			continue;
-		}
-
-		if (pipe(child_config->fib_pipe_fd) == -1) {
-			LOG_ERRNO("AAP2Agent", "pipe()", errno);
-			close(conn_fd);
-			close(child_config->bundle_pipe_fd[0]);
-			close(child_config->bundle_pipe_fd[1]);
-			close(child_config->dispatch_pipe_fd[0]);
-			close(child_config->dispatch_pipe_fd[1]);
-			free(child_config);
-			continue;
-		}
-
-		const enum ud3tn_result task_creation_result = hal_task_create(
-			aap2_agent_comm_task,
-			child_config,
-			true,
-			NULL
-		);
-
-		if (task_creation_result != UD3TN_OK) {
-			LOG_ERROR("AAP2Agent: Error starting comm. task!");
-			close(conn_fd);
-			close(child_config->bundle_pipe_fd[0]);
-			close(child_config->bundle_pipe_fd[1]);
-			close(child_config->dispatch_pipe_fd[0]);
-			close(child_config->dispatch_pipe_fd[1]);
-			close(child_config->fib_pipe_fd[0]);
-			close(child_config->fib_pipe_fd[1]);
-			free(child_config);
-		}
 	}
+
+	// Await all children to terminate.
+	LOG_DEBUG("AAP2Agent: Terminating all children cleanly...");
+	hal_semaphore_take_blocking(config->termination_flag_mutex);
+	config->termination_flag = true;
+	hal_semaphore_take_blocking(config->conn_list_mutex);
+	hal_semaphore_release(config->termination_flag_mutex);
+	while (config->conn_list) {
+		struct aap2_agent_connection_list *cur = config->conn_list;
+
+		if (cur->config->is_subscriber) {
+			struct aap2_agent_command cmd = {
+				.type = AAP2_ACMD_FINALIZE,
+			};
+
+			hal_queue_push_to_back(cur->config->agent_queue, &cmd);
+		}
+		shutdown(cur->config->socket_fd, SHUT_RDWR); // signal term
+#ifdef __APPLE__
+		// We have to force it on MacOS.
+		close(cur->config->socket_fd);
+#endif // __APPLE__
+		hal_semaphore_take_blocking(cur->agent_conn_mutex);
+		config->conn_list = cur->next;
+		clean_up_comm_task_resources(cur);
+	}
+	hal_semaphore_take_blocking(config->termination_flag_mutex);
 }
 
 static bool write_callback(pb_ostream_t *stream, const uint8_t *buf, size_t count)
@@ -293,11 +378,12 @@ static void agent_msg_recv(struct bundle_adu data, void *param,
 		data.source
 	);
 
-	if (pipeq_write_all(config->bundle_pipe_fd[1],
-			    &data, sizeof(struct bundle_adu)) <= 0) {
-		LOG_ERRNO("AAP2Agent", "write()", errno);
-		bundle_adu_free_members(data);
-	}
+	struct aap2_agent_command cmd = {
+		.type = AAP2_ACMD_ADU,
+		.bundle_adu = data,
+	};
+
+	hal_queue_push_to_back(config->agent_queue, &cmd);
 }
 
 static bool agent_dispatch(struct bundle *const bundle,
@@ -315,19 +401,15 @@ static bool agent_dispatch(struct bundle *const bundle,
 
 	struct dispatch_info dispatch_info;
 
-	// Force initialize also the alignment gaps in the structure
-	// so we can safely pass it via pipe queue
-	memset(&dispatch_info, 0, sizeof(struct dispatch_info));
-
 	dispatch_info.bundle = bundle;
 	dispatch_info.reason = reason;
 
-	if (pipeq_write_all(config->dispatch_pipe_fd[1],
-			    &dispatch_info,
-			    sizeof(struct dispatch_info)) <= 0) {
-		LOG_ERRNO_INFO("AAP2Agent", "write()", errno);
-		return false;
-	}
+	struct aap2_agent_command cmd = {
+		.type = AAP2_ACMD_DISPATCH,
+		.disp_info = dispatch_info,
+	};
+
+	hal_queue_push_to_back(config->agent_queue, &cmd);
 
 	// NOTE that when this returns `true` the ownership of the bundle lies
 	// within the AAP 2.0 agent comm. task!
@@ -349,10 +431,6 @@ static void agent_fib_update(const struct fib_entry *const entry,
 
 	struct fib_association entry_dup;
 
-	// Force initialize also the alignment gaps in the structure
-	// so we can safely pass it via pipe queue
-	memset(&entry_dup, 0, sizeof(struct fib_association));
-
 	entry_dup.node_id = node_id ? strdup(node_id) : NULL;
 	entry_dup.cla_addr = strdup(entry->cla_addr);
 	entry_dup.desired_status = entry->status;
@@ -369,12 +447,29 @@ static void agent_fib_update(const struct fib_entry *const entry,
 		return;
 	}
 
-	if (pipeq_write_all(config->fib_pipe_fd[1],
-			    &entry_dup, sizeof(struct fib_association)) <= 0) {
-		LOG_ERRNO_INFO("AAP2Agent", "write()", errno);
-		free(entry_dup.cla_addr);
-		free(entry_dup.node_id);
+	struct aap2_agent_command cmd = {
+		.type = AAP2_ACMD_FIB,
+		.fib_assoc = entry_dup,
+	};
+
+	hal_queue_push_to_back(config->agent_queue, &cmd);
+}
+
+static bool agent_liveliness_check(void *param)
+{
+	struct aap2_agent_comm_config *const config = param;
+
+	if (poll_recv_timeout(config->socket_fd, 0) < 0) {
+		struct aap2_agent_command cmd = {
+			.type = AAP2_ACMD_FINALIZE,
+		};
+
+		if (config->is_subscriber)
+			hal_queue_push_to_back(config->agent_queue, &cmd);
+
+		return false;
 	}
+	return true;
 }
 
 static agent_no_t register_sink(const char *sink_identifier, bool is_subscriber,
@@ -403,7 +498,8 @@ static agent_no_t register_sink(const char *sink_identifier, bool is_subscriber,
 				(is_subscriber && auth_bdm)
 				? agent_dispatch : NULL
 			),
-			.param = is_subscriber ? config : NULL,
+			.is_alive_callback = agent_liveliness_check,
+			.param = config,
 		}
 	);
 }
@@ -422,7 +518,9 @@ static void deregister_sink(struct aap2_agent_comm_config *config)
 		agent_id
 	);
 
-	ASSERT(bundle_processor_perform_agent_action(
+	// NOTE: This may return AGENT_NO_INVALID is the agent was auto-removed,
+	// e.g. if the liveliness check failed.
+	bundle_processor_perform_agent_action(
 		config->parent->bundle_agent_interface->bundle_signaling_queue,
 		BP_SIGNAL_AGENT_DEREGISTER,
 		(struct agent){
@@ -433,7 +531,7 @@ static void deregister_sink(struct aap2_agent_comm_config *config)
 			.sink_identifier = agent_id,
 			.agent_no = config->registered_agent_no,
 		}
-	) != AGENT_NO_INVALID);
+	);
 
 	free(config->registered_eid);
 	config->registered_eid = NULL;
@@ -521,6 +619,12 @@ static aap2_ResponseStatus process_configure_msg(
 	msg->secret = NULL; // take over freeing
 
 	config->keepalive_timeout_ms = -1; // infinite by default
+
+	struct timespec recvtimeo_tv = {
+		.tv_sec = 0,
+		.tv_nsec = 0,
+	};
+
 	if (msg->keepalive_seconds != 0) {
 		if (msg->keepalive_seconds >= (INT32_MAX / 1000 / 2)) {
 			LOGF_WARN(
@@ -533,18 +637,33 @@ static aap2_ResponseStatus process_configure_msg(
 			);
 			// For active clients we wait for twice the specified
 			// timeout until we terminate the connection.
-			if (!msg->is_subscriber)
+			if (!msg->is_subscriber) {
 				config->keepalive_timeout_ms *= 2;
+
+				const int to = config->keepalive_timeout_ms;
+
+				recvtimeo_tv.tv_sec = to / 1000;
+				recvtimeo_tv.tv_nsec = (to % 1000) * 1000000;
+			}
 		}
 	}
+
+	setsockopt(
+		config->socket_fd,
+		SOL_SOCKET,
+		SO_RCVTIMEO,
+		(const char *)&recvtimeo_tv,
+		sizeof(recvtimeo_tv)
+	);
 
 	config->is_configured = true;
 	config->fib_auth = auth_fib;
 	config->dispatch_auth = auth_bdm;
 
-	config->is_subscriber = msg->is_subscriber;
-	if (config->is_subscriber)
+	if (msg->is_subscriber) {
 		LOG_INFO("AAP2Agent: Switching control flow!");
+		config->is_subscriber = true;
+	}
 
 	return aap2_ResponseStatus_RESPONSE_STATUS_SUCCESS;
 }
@@ -812,16 +931,9 @@ static uint8_t *receive_payload(pb_istream_t *istream, size_t payload_length)
 	return payload;
 }
 
-static int send_bundle_from_pipe(struct aap2_agent_comm_config *const config)
+static int send_bundle_from_queue(struct aap2_agent_comm_config *const config,
+				  struct bundle_adu data)
 {
-	struct bundle_adu data;
-
-	if (pipeq_read_all(config->bundle_pipe_fd[0],
-			   &data, sizeof(struct bundle_adu)) <= 0) {
-		LOG_ERRNO("AAP2Agent", "read()", errno);
-		return -1;
-	}
-
 	aap2_AAPMessage msg = aap2_AAPMessage_init_default;
 
 	msg.which_msg = aap2_AAPMessage_adu_tag;
@@ -916,31 +1028,6 @@ done:
 	return send_result;
 }
 
-static void shutdown_bundle_pipe(int bundle_pipe_fd[2])
-{
-	struct bundle_adu data;
-
-	// NOTE: It is already ensured that nothing will continue writing into
-	// the pipe when this function is called, as the sink was de-registered
-	// and the BP has confirmed it already.
-	while (poll_recv_timeout(bundle_pipe_fd[0], 0) > 0) {
-		if (pipeq_read_all(bundle_pipe_fd[0],
-				   &data, sizeof(struct bundle_adu)) <= 0) {
-			LOG_ERRNO("AAP2Agent", "read()", errno);
-			break;
-		}
-
-		LOGF_WARN(
-			"AAP2Agent: Dropping unsent bundle from '%s'.",
-			data.source
-		);
-		bundle_adu_free_members(data);
-	}
-
-	close(bundle_pipe_fd[0]);
-	close(bundle_pipe_fd[1]);
-}
-
 static int send_keepalive(struct aap2_agent_comm_config *const config)
 {
 	aap2_AAPMessage msg = aap2_AAPMessage_init_default;
@@ -997,16 +1084,10 @@ done:
 	return send_result;
 }
 
-static int dispatch_from_pipe(struct aap2_agent_comm_config *const config)
+static int dispatch_from_queue(struct aap2_agent_comm_config *const config,
+			       struct dispatch_info data)
 {
-	struct dispatch_info data;
 	struct dispatch_result *dispatch_result;
-
-	if (pipeq_read_all(config->dispatch_pipe_fd[0],
-			   &data, sizeof(struct dispatch_info)) <= 0) {
-		LOG_ERRNO_WARN("AAP2Agent", "read()", errno);
-		return -1;
-	}
 
 	aap2_AAPMessage msg = aap2_AAPMessage_init_default;
 	aap2_DispatchRequest *req = &msg.msg.dispatch_request;
@@ -1176,58 +1257,10 @@ failure:
 	return send_result;
 }
 
-static void shutdown_dispatch_pipe(const struct bundle_agent_interface *bai,
-				   int dispatch_pipe_fd[2])
+static int send_fib_update_from_queue(
+	struct aap2_agent_comm_config *const config,
+	struct fib_association data)
 {
-	struct dispatch_info data;
-	struct dispatch_result *dispatch_result;
-
-	// NOTE: It is already ensured that nothing will continue writing into
-	// the pipe when this function is called, as the sink was de-registered
-	// and the BP has confirmed it already.
-	while (poll_recv_timeout(dispatch_pipe_fd[0], 0) > 0) {
-		if (pipeq_read_all(dispatch_pipe_fd[0],
-				   &data, sizeof(struct bundle_adu)) <= 0) {
-			LOG_ERRNO("AAP2Agent", "read()", errno);
-			break;
-		}
-
-		LOGF_WARN(
-			"AAP2Agent: Rejecting dispatch of bundle %p, agent disconnected.",
-			data.bundle
-		);
-		dispatch_result = malloc(sizeof(struct dispatch_result));
-
-		if (dispatch_result) {
-			dispatch_result->orig_reason = data.reason;
-			dispatch_result->next_hop_count = 0;
-		}
-
-		bundle_processor_inform(
-			bai->bundle_signaling_queue,
-			(struct bundle_processor_signal){
-				.type = BP_SIGNAL_BUNDLE_BDM_DISPATCH,
-				.bundle = data.bundle,
-				.dispatch_result = dispatch_result,
-			}
-		);
-	}
-
-	close(dispatch_pipe_fd[0]);
-	close(dispatch_pipe_fd[1]);
-}
-
-static int send_fib_update_from_pipe(
-	struct aap2_agent_comm_config *const config)
-{
-	struct fib_association data;
-
-	if (pipeq_read_all(config->fib_pipe_fd[0],
-			   &data, sizeof(struct fib_association)) <= 0) {
-		LOG_ERRNO_WARN("AAP2Agent", "read()", errno);
-		return -1;
-	}
-
 	aap2_AAPMessage msg = aap2_AAPMessage_init_default;
 
 	msg.which_msg = aap2_AAPMessage_link_tag;
@@ -1302,40 +1335,64 @@ static int send_fib_update_from_pipe(
 	return send_result;
 }
 
-static void shutdown_fib_pipe(int fib_pipe_fd[2])
+static void shutdown_queue(const struct bundle_agent_interface *bai,
+			   QueueIdentifier_t agent_queue)
 {
-	struct fib_association data;
+	struct aap2_agent_command cmd;
+	struct dispatch_result *dispatch_result;
 
 	// NOTE: It is already ensured that nothing will continue writing into
-	// the pipe when this function is called, as the sink was de-registered
+	// the queue when this function is called, as the sink was de-registered
 	// and the BP has confirmed it already.
-	while (poll_recv_timeout(fib_pipe_fd[0], 0) > 0) {
-		if (pipeq_read_all(fib_pipe_fd[0],
-				   &data, sizeof(struct bundle_adu)) <= 0) {
-			LOG_ERRNO("AAP2Agent", "read()", errno);
+	while (hal_queue_receive(agent_queue, &cmd, 0) == UD3TN_OK) {
+		switch (cmd.type) {
+		default:
+			break;
+		case AAP2_ACMD_ADU:
+			LOGF_WARN(
+				"AAP2Agent: Dropping unsent bundle from '%s'.",
+				cmd.bundle_adu.source
+			);
+			bundle_adu_free_members(cmd.bundle_adu);
+			break;
+		case AAP2_ACMD_FIB:
+			LOGF_WARN(
+				"AAP2Agent: Dropping FIB update for '%s', agent disconnected.",
+				cmd.fib_assoc.node_id
+			);
+			free(cmd.fib_assoc.node_id);
+			free(cmd.fib_assoc.cla_addr);
+			break;
+		case AAP2_ACMD_DISPATCH:
+			LOGF_WARN(
+			"AAP2Agent: Rejecting dispatch of bundle %p, agent disconnected.",
+				cmd.disp_info.bundle
+			);
+			dispatch_result = malloc(
+				sizeof(struct dispatch_result)
+			);
+			if (!dispatch_result)
+				break;
+			dispatch_result->orig_reason = cmd.disp_info.reason;
+			dispatch_result->next_hop_count = 0;
+			bundle_processor_inform(
+				bai->bundle_signaling_queue,
+				(struct bundle_processor_signal){
+					.type = BP_SIGNAL_BUNDLE_BDM_DISPATCH,
+					.bundle = cmd.disp_info.bundle,
+					.dispatch_result = dispatch_result,
+				}
+			);
 			break;
 		}
-
-		LOGF_WARN(
-			"AAP2Agent: Dropping FIB update for '%s', agent disconnected.",
-			data.node_id
-		);
-
-		free(data.node_id);
-		free(data.cla_addr);
 	}
-
-	close(fib_pipe_fd[0]);
-	close(fib_pipe_fd[1]);
 }
 
 static void aap2_agent_comm_task(void *const param)
 {
-	struct aap2_agent_comm_config *const config = (
-		(struct aap2_agent_comm_config *)param
-	);
+	struct aap2_agent_comm_config *const config = param;
 
-	// Send indicator for invalid version.
+	// Send indicator for invalid version so any AAPv1 client notices.
 	const uint8_t aap2_version_indicator = 0x2F;
 
 	if (tcp_send_all(config->socket_fd, &aap2_version_indicator, 1) != 1) {
@@ -1354,77 +1411,40 @@ static void aap2_agent_comm_task(void *const param)
 	// NOTE: We do not "release" msg as there is nothing to deallocate here.
 
 	aap2_AAPMessage request;
-	struct pollfd pollfd[4];
-
-	pollfd[0].events = POLLIN;
-	pollfd[0].fd = config->socket_fd;
-	pollfd[1].events = POLLIN;
-	pollfd[1].fd = config->bundle_pipe_fd[0];
-	pollfd[2].events = POLLIN;
-	pollfd[2].fd = config->dispatch_pipe_fd[0];
-	pollfd[3].events = POLLIN;
-	pollfd[3].fd = config->fib_pipe_fd[0];
+	struct aap2_agent_command cmd;
 
 	for (;;) {
 		if (config->is_subscriber) {
-			const int poll_result = poll(
-				pollfd,
-				ARRAY_LENGTH(pollfd),
+			const enum ud3tn_result rv = hal_queue_receive(
+				config->agent_queue,
+				&cmd,
 				config->keepalive_timeout_ms
 			);
 
-			if (poll_result == -1) {
-				const int err = errno;
-
-				LOG_ERRNO("AAP2Agent", "poll()", err);
-				// Try again if interrupted by a signal.
-				if (err == EINTR)
-					continue;
-				break;
-			}
-			if (poll_result == 0) {
+			if (rv != UD3TN_OK) {
 				if (send_keepalive(config) < 0)
 					break;
 				continue;
 			}
-			if ((pollfd[0].revents & POLLERR) ||
-			    (pollfd[1].revents & POLLERR) ||
-			    (pollfd[2].revents & POLLERR) ||
-			    (pollfd[3].revents & POLLERR)) {
-				LOG_WARN("AAP2Agent: Socket error (e.g. TCP RST) detected.");
+
+			if (cmd.type == AAP2_ACMD_ADU) {
+				if (send_bundle_from_queue(config,
+							   cmd.bundle_adu) < 0)
+					break;
+			} else if (cmd.type == AAP2_ACMD_DISPATCH) {
+				if (dispatch_from_queue(config,
+							cmd.disp_info) < 0)
+					break;
+			} else if (cmd.type == AAP2_ACMD_FIB) {
+				if (send_fib_update_from_queue(config,
+							       cmd.fib_assoc) < 0)
+					break;
+			} else {
+				if (cmd.type != AAP2_ACMD_FINALIZE)
+					LOG_WARN("AAP2Agent: Invalid command received, terminating.");
 				break;
 			}
-			if (pollfd[0].revents & POLLHUP) {
-				LOG_INFO("AAP2Agent: The peer closed the connection.");
-				break;
-			}
-			if (pollfd[0].revents & POLLIN) {
-				LOG_WARN("AAP2Agent: Unexpected data on socket, terminating.");
-				break;
-			}
-			if (pollfd[1].revents & POLLIN)
-				if (send_bundle_from_pipe(config) < 0)
-					break;
-			if (pollfd[2].revents & POLLIN)
-				if (dispatch_from_pipe(config) < 0)
-					break;
-			if (pollfd[3].revents & POLLIN)
-				if (send_fib_update_from_pipe(config) < 0)
-					break;
 		} else {
-			const int poll_result = poll_recv_timeout(
-				config->socket_fd,
-				config->keepalive_timeout_ms
-			);
-
-			if (poll_result == 0) {
-				LOG_WARN("AAP2Agent: Client exceeded keepalive timeout, terminating.");
-				break;
-			} else if (poll_result < 0) {
-				// An error message was already logged here.
-				break;
-			}
-
 			bool success = pb_decode_ex(
 				&config->pb_istream,
 				aap2_AAPMessage_fields,
@@ -1433,8 +1453,8 @@ static void aap2_agent_comm_task(void *const param)
 			);
 
 			if (!success) {
-				LOGF_WARN(
-					"AAP2Agent: Protobuf decode error: %s",
+				LOGF_INFO(
+					"AAP2Agent: Protobuf decode error: %s (-> assuming connection was closed)",
 					PB_GET_ERROR(&config->pb_istream)
 				);
 				break;
@@ -1465,19 +1485,46 @@ static void aap2_agent_comm_task(void *const param)
 	}
 
 done:
+	LOG_DEBUG("AAP2Agent: Comm. task terminating gracefully.");
+	// Cleanly shut down the socket.
+	shutdown(config->socket_fd, SHUT_RDWR);
+#ifdef __APPLE__
+	close(config->socket_fd);
+#endif // __APPLE__
 	// NOTE: This ensures the BP does not send bundles, FIB updates, or
 	// dispatch requests to us after the function has returned.
 	deregister_sink(config);
-	shutdown_bundle_pipe(config->bundle_pipe_fd);
-	shutdown_dispatch_pipe(
+	shutdown_queue(
 		config->parent->bundle_agent_interface,
-		config->dispatch_pipe_fd
+		config->agent_queue
 	);
-	shutdown_fib_pipe(config->fib_pipe_fd);
-	shutdown(config->socket_fd, SHUT_RDWR);
-	close(config->socket_fd);
-	free(config);
-	LOG_INFO("AAP2Agent: Closed connection.");
+	// Clean up tracking information for this task.
+	struct aap2_agent_config *const aacfg = config->parent;
+
+	hal_semaphore_take_blocking(aacfg->termination_flag_mutex);
+	hal_semaphore_release(config->agent_conn_mutex);
+	if (!aacfg->termination_flag) {
+		hal_semaphore_take_blocking(aacfg->conn_list_mutex);
+		struct aap2_agent_connection_list **cur = (
+			&aacfg->conn_list
+		);
+
+		// Search for our entry and clean it up.
+		while (*cur) {
+			if ((*cur)->config == config) {
+				struct aap2_agent_connection_list *e = *cur;
+
+				(*cur) = (*cur)->next;
+				// NOTE: This frees `config`.
+				clean_up_comm_task_resources(e);
+				break;
+			}
+			cur = &(*cur)->next;
+		}
+		hal_semaphore_release(aacfg->conn_list_mutex);
+	}
+	hal_semaphore_release(aacfg->termination_flag_mutex);
+	LOG_DEBUG("AAP2Agent: Comm. task ended.");
 }
 
 struct aap2_agent_config *aap2_agent_setup(
@@ -1503,14 +1550,12 @@ struct aap2_agent_config *aap2_agent_setup(
 			create_unix_domain_socket(socket_path);
 	} else {
 		LOG_ERROR("AAP2Agent: Invalid socket provided!");
-		free(config);
-		return NULL;
+		goto fail_socket;
 	}
 
 	if (config->listen_socket < 0)  {
 		LOG_ERROR("AAP2Agent: Error binding to provided address!");
-		free(config);
-		return NULL;
+		goto fail_socket;
 	}
 
 	if (listen(config->listen_socket, AAP2_AGENT_LISTEN_BACKLOG) < 0) {
@@ -1519,8 +1564,7 @@ struct aap2_agent_config *aap2_agent_setup(
 			"Error listening on provided address!",
 			errno
 		);
-		free(config);
-		return NULL;
+		goto fail_socket;
 	}
 
 	if (node && service)
@@ -1532,18 +1576,59 @@ struct aap2_agent_config *aap2_agent_setup(
 	config->bp_version = bp_version;
 	config->lifetime_ms = lifetime_ms;
 
+	config->conn_list = NULL;
+	config->conn_list_mutex = hal_semaphore_init_binary();
+
+	if (!config->conn_list_mutex) {
+		LOG_ERROR("AAP2Agent: Error creating list mutex!");
+		goto fail_mutex_1;
+	}
+
+	config->termination_flag = false;
+	config->termination_flag_mutex = hal_semaphore_init_binary();
+
+	if (!config->termination_flag_mutex) {
+		LOG_ERROR("AAP2Agent: Error creating list mutex!");
+		goto fail_mutex_2;
+	}
+
 	const enum ud3tn_result task_creation_result = hal_task_create(
 		aap2_agent_listener_task,
 		config,
-		true,
-		NULL
+		false,
+		&config->listener_task
 	);
 
 	if (task_creation_result != UD3TN_OK) {
 		LOG_ERROR("AAP2Agent: Error creating listener task!");
-		free(config);
-		return NULL;
+		goto fail_task;
 	}
 
+	hal_semaphore_release(config->conn_list_mutex);
+	hal_semaphore_release(config->termination_flag_mutex);
+
 	return config;
+
+fail_task:
+	hal_semaphore_delete(config->termination_flag_mutex);
+fail_mutex_2:
+	hal_semaphore_delete(config->conn_list_mutex);
+fail_mutex_1:
+fail_socket:
+	free(config);
+	return NULL;
+}
+
+void aap2_agent_terminate(struct aap2_agent_config *const config)
+{
+	shutdown(config->listen_socket, SHUT_RDWR);
+#ifdef __APPLE__
+	// We have to force it on MacOS.
+	close(config->listen_socket);
+#endif // __APPLE__
+	hal_task_wait(config->listener_task);
+	hal_semaphore_delete(config->conn_list_mutex);
+	hal_semaphore_delete(config->termination_flag_mutex);
+	free(config);
+	LOG_DEBUG("AAP2Agent: Terminated gracefully");
 }

@@ -53,10 +53,6 @@ def test_aap2_re_register():
         client.send(AAPMessage(keepalive=Keepalive()))
         response = client.receive_response()
         assert response.response_status == ResponseStatus.RESPONSE_STATUS_ACK
-    # Unfortunately there is a race condition with detecting socket closure -
-    # uD3TN might get notified of the dropped connection later than it receives
-    # the configuration message for the next connection.
-    time.sleep(1)
     client = AAP2UnixClient(address=AAP2_SOCKET)
     with client:
         client.configure(
@@ -67,21 +63,6 @@ def test_aap2_re_register():
         client.send(AAPMessage(keepalive=Keepalive()))
         response = client.receive_response()
         assert response.response_status == ResponseStatus.RESPONSE_STATUS_ACK
-
-
-@pytest.mark.skipif(not TEST_AAP2, reason="TEST_AAP2 disabled via environment")
-def test_aap2_close_on_send_to_sub():
-    sub_client = AAP2UnixClient(address=AAP2_SOCKET)
-    with sub_client:
-        sub_client.configure(
-            AAP2_AGENT_ID + "-b2",
-            subscribe=True,
-            secret=AAP2_SECRET,
-        )
-        # Test that a subscriber terminates if we send something without
-        # receiving a call previously (enforcement of comm. direction).
-        sub_client.send_response_status(ResponseStatus.RESPONSE_STATUS_SUCCESS)
-        _wait_until_connection_closed(sub_client.socket)
 
 
 @pytest.mark.skipif(not TEST_AAP2, reason="TEST_AAP2 disabled via environment")

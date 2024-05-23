@@ -11,6 +11,11 @@
 #define AAP2_AGENT_LISTEN_BACKLOG 2
 #endif // AAP2_AGENT_LISTEN_BACKLOG
 
+// Maximum number of items waiting in the queue toward an AAP2 agent.
+#ifndef AAP2_AGENT_QUEUE_LENGTH
+#define AAP2_AGENT_QUEUE_LENGTH 10
+#endif // AAP2_AGENT_QUEUE_LENGTH
+
 // Timeout for expecting a response from the Client.
 #ifndef AAP2_AGENT_TIMEOUT_MS
 #define AAP2_AGENT_TIMEOUT_MS 1000
@@ -21,5 +26,7 @@ struct aap2_agent_config *aap2_agent_setup(
 	const char *socket_path,
 	const char *node, const char *service,
 	const uint8_t bp_version, uint64_t lifetime_ms);
+
+void aap2_agent_terminate(struct aap2_agent_config *const config);
 
 #endif /* AAP2_AGENT_H_INCLUDED */

@@ -156,6 +156,7 @@ void start_tasks(const struct ud3tn_cmdline_options *const opt)
 enum ud3tn_result start_os(void)
 {
 	enum ud3tn_result result = hal_task_start_scheduler();
+	aap2_agent_terminate(aa2_cfg);
 	cla_terminate_all();
 	return result;
 }
