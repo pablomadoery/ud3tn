@@ -75,6 +75,8 @@ struct agent {
 	bool (*bdm_callback)(struct bundle *bundle,
 			     enum bundle_dispatch_reason reason,
 			     void *param, const void *bp_context);
+	// A callback function for checking if the agent connection still works.
+	bool (*is_alive_callback)(void *param);
 
 	// A user-defined parameter to be passed to the callback functions.
 	void *param;

@@ -108,6 +108,18 @@ static bool am_test_bdm(struct bundle *bundle,
 	return true;
 }
 
+static bool am_test_alive_true(void *param)
+{
+	(void)param;
+	return true;
+}
+
+static bool am_test_alive_false(void *param)
+{
+	(void)param;
+	return false;
+}
+
 TEST(agent_manager, reg)
 {
 	struct agent testagent1 = {
@@ -137,6 +149,20 @@ TEST(agent_manager, reg)
 	TEST_ASSERT_EQUAL(AGENT_NO_INVALID, rv2);
 	TEST_ASSERT_EQUAL(rv, agent_deregister(am, rv));
 	TEST_ASSERT_EQUAL(AGENT_NO_INVALID, agent_deregister(am, rv)); // twice
+	// test liveliness check
+	testagent1.is_alive_callback = am_test_alive_true;
+	rv = agent_register(am, testagent1); // register valid sink
+	TEST_ASSERT_NOT_EQUAL(AGENT_NO_INVALID, rv);
+	rv2 = agent_register(am, testagent1); // register again
+	TEST_ASSERT_EQUAL(AGENT_NO_INVALID, rv2); // same as above
+	TEST_ASSERT_EQUAL(rv, agent_deregister(am, rv));
+	testagent1.is_alive_callback = am_test_alive_false;
+	rv = agent_register(am, testagent1); // register valid sink
+	TEST_ASSERT_NOT_EQUAL(AGENT_NO_INVALID, rv);
+	rv2 = agent_register(am, testagent1); // register again
+	TEST_ASSERT_NOT_EQUAL(AGENT_NO_INVALID, rv2); // auto-deregistered
+	TEST_ASSERT_EQUAL(rv2, agent_deregister(am, rv2));
+	testagent1.is_alive_callback = NULL;
 	// ipn tests
 	rv = agent_register(am2, testagent1); // invalid sink for ipn
 	TEST_ASSERT_EQUAL(AGENT_NO_INVALID, rv);

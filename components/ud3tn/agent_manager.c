@@ -177,12 +177,26 @@ static int agent_register_trx(struct agent_manager *am, struct agent agent)
 	}
 
 	/* check if agent with that sink_id is already existing */
-	if (agent_search_by_sink(al_ptr, agent.sink_identifier) != NULL) {
-		LOGF_WARN(
-			"AgentManager: Agent with sink_id %s is already registered!",
-			agent.sink_identifier
-		);
-		return -1;
+	struct agent *const ag_conflict = agent_search_by_sink(
+		al_ptr,
+		agent.sink_identifier
+	);
+
+	if (ag_conflict != NULL) {
+		if (ag_conflict->is_alive_callback != NULL &&
+		    !ag_conflict->is_alive_callback(ag_conflict->param)) {
+			LOGF_INFO(
+				"AgentManager: Existing agent with sink_id %s reported a broken connection, dropping it.",
+				agent.sink_identifier
+			);
+			agent_drop_from_list(al_ptr, ag_conflict->agent_no);
+		} else {
+			LOGF_WARN(
+				"AgentManager: Agent with sink_id %s is already registered!",
+				agent.sink_identifier
+			);
+			return -1;
+		}
 	}
 
 	struct agent *const ag_ex = agent_search_by_sink(
@@ -190,9 +204,16 @@ static int agent_register_trx(struct agent_manager *am, struct agent agent)
 		agent.sink_identifier
 	);
 
-	if (ag_ex &&
-	    !agent_has_sink_permission(ag_ex, agent) &&
-	    !agent_has_adm_permission(am, agent, false)) {
+	if (ag_ex && ag_ex->is_alive_callback != NULL &&
+	    !ag_ex->is_alive_callback(ag_ex->param)) {
+		LOGF_INFO(
+			"AgentManager: Existing agent with sink_id %s reported a broken connection, dropping it.",
+			agent.sink_identifier
+		);
+		agent_drop_from_list(al_ptr_other, ag_ex->agent_no);
+	} else if (ag_ex &&
+		   !agent_has_sink_permission(ag_ex, agent) &&
+		   !agent_has_adm_permission(am, agent, false)) {
 		LOGF_WARN(
 			"AgentManager: Invalid secret provided for sink_id %s!",
 			agent.sink_identifier
@@ -200,8 +221,10 @@ static int agent_register_trx(struct agent_manager *am, struct agent agent)
 		return -1;
 	}
 
-	if (agent_list_add_entry(al_ptr, agent)) // adding failed
+	if (agent_list_add_entry(al_ptr, agent)) {
+		LOG_WARN("AgentManager: Error adding agent entry!");
 		return -1;
+	}
 
 	LOGF_INFO(
 		"AgentManager: Agent for %s ADUs registered for sink \"%s\" with no. %llu",
@@ -248,8 +271,23 @@ static int agent_register_bdm(struct agent_manager *am, struct agent agent)
 	}
 
 	if (am->bdm_sub_entry_node) {
-		LOG_WARN("AgentManager: Only one BDM agent is allowed at the moment and one is already registered!");
-		return -1;
+		struct agent *const ag_conflict = (
+			&am->bdm_sub_entry_node->agent_data
+		);
+
+		if (ag_conflict->is_alive_callback != NULL &&
+		    !ag_conflict->is_alive_callback(ag_conflict->param)) {
+			LOG_INFO(
+				"AgentManager: Existing agent for BDM commands reported a broken connection, dropping it."
+			);
+			agent_drop_from_list(
+				&am->bdm_sub_entry_node,
+				ag_conflict->agent_no
+			);
+		} else {
+			LOG_WARN("AgentManager: Only one BDM agent is allowed at the moment and one is already registered!");
+			return -1;
+		}
 	}
 
 	if (agent_list_add_entry(&am->bdm_sub_entry_node, agent)) // adding failed
