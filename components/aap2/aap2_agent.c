@@ -452,7 +452,14 @@ static void agent_fib_update(const struct fib_entry *const entry,
 		.fib_assoc = entry_dup,
 	};
 
+#ifdef __clang_analyzer__
+	// Silence false positive sending things through queue.
+	free(entry_dup.node_id);
+	free(entry_dup.cla_addr);
+#endif
+
 	hal_queue_push_to_back(config->agent_queue, &cmd);
+	// cppcheck-suppress memleak
 }
 
 static bool agent_liveliness_check(void *param)
