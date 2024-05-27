@@ -130,6 +130,9 @@
 # Setting this can help when broken records may be part of the incoming data.
 #CPPFLAGS += -DCLA_RX_READ_TIMEOUT=0
 
+# The length of the command queue between the SQLiteCLA and the SQLiteAgent.
+#CPPFLAGS += -DCLA_SQLITE_AGENT_QUEUE_LENGTH=10
+
 # Whether to abort() uD3TN in case a TCP CLA terminates finally.
 #CPPFLAGS += -DCLA_TCP_ABORT_ON_LINK_TASK_TERMINATION=0
 

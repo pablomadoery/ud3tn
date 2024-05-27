@@ -8,6 +8,25 @@
 
 #include <stddef.h>
 
+#include <sqlite3.h>
+
+// Length of the SQLiteAgent queue.
+#ifndef CLA_SQLITE_AGENT_QUEUE_LENGTH
+#define CLA_SQLITE_AGENT_QUEUE_LENGTH 10
+#endif // CLA_SQLITE_AGENT_QUEUE_LENGTH
+
+enum cla_sqlite_command_type {
+	SQLITE_COMMAND_UNDEFINED, /* 0x00 */
+	SQLITE_COMMAND_SELECT,    /* 0x01 */
+	SQLITE_COMMAND_FINALIZE,  /* 0x02 */
+};
+
+struct cla_sqlite_command {
+	enum cla_sqlite_command_type type;
+	sqlite3_uint64 row_id;
+};
+
+
 struct cla_config *sqlite_create(
 	const char *const options[],
 	const size_t option_count,

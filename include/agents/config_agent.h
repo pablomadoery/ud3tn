@@ -8,7 +8,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define CONFIG_AGENT_QUEUE_SIZE 10
+#define CONFIG_AGENT_QUEUE_SIZE 100
 #define CONFIG_AGENT_TASK_PRIORITY 2
 
 // Default Agent IDs.
