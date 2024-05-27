@@ -26,21 +26,79 @@ struct sqlite_agent_params {
 	QueueIdentifier_t cla_queue;
 };
 
-static enum ud3tn_result storage_operation_delete_bundles(sqlite3 *db, StorageCall *cmd)
+
+static enum ud3tn_result delete_bundles_by_id(sqlite3 *db, CompoundBundleId *id)
 {
 	sqlite3_stmt *stmt;
-	const char *sql = "DELETE FROM bundles WHERE destination GLOB ?";
+	const char *sql = (
+		"DELETE FROM bundles WHERE source=? AND destination=? AND creation_timestamp=? AND sequence_number=? AND fragment_offset=? AND payload_length=?;"
+	);
+
+	if (!id->source_eid || !id->destination_eid) {
+		LOG_ERROR("SQLiteAgent: id.source_eid or id.destination_eid is NULL");
+		return UD3TN_FAIL;
+	}
 
 	if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) != SQLITE_OK) {
 		LOGF_ERROR("SQLiteAgent: Failed to prepare SQL statement: %s", sqlite3_errmsg(db));
 		return UD3TN_FAIL;
 	}
 
-	char *eid_glob = cmd->bundle_filter.metadata.eid_glob;
 	if (sqlite3_bind_text(
-		stmt, 1, eid_glob, strlen(eid_glob), NULL
+		stmt, 1, id->source_eid, strlen(id->source_eid), SQLITE_TRANSIENT
 	) != SQLITE_OK) {
-		LOGF_ERROR("Failed to bind destination column: %s", sqlite3_errmsg(db));
+		LOGF_ERROR(
+			"SQLiteAgent: Failed to bind source column: %s",
+			sqlite3_errmsg(db)
+		);
+		sqlite3_clear_bindings(stmt);
+		return UD3TN_FAIL;
+	}
+
+	if (sqlite3_bind_text(
+		stmt, 2, id->destination_eid, strlen(id->destination_eid), SQLITE_TRANSIENT
+	) != SQLITE_OK) {
+		LOGF_ERROR(
+			"SQLiteAgent: Failed to bind destination column: %s",
+			sqlite3_errmsg(db)
+		);
+		sqlite3_clear_bindings(stmt);
+		return UD3TN_FAIL;
+	}
+
+	if (sqlite3_bind_int64(stmt, 3, id->creation_timestamp) != SQLITE_OK) {
+		LOGF_ERROR(
+			"SQLiteAgent: Failed to bind creation_timestamp column: %llu",
+			sqlite3_errmsg(db)
+		);
+		sqlite3_clear_bindings(stmt);
+		return UD3TN_FAIL;
+	}
+
+	if (sqlite3_bind_int64(stmt, 4, id->sequence_number) != SQLITE_OK) {
+		LOGF_ERROR(
+			"SQLiteAgent: Failed to bind sequence_number column: %llu",
+			sqlite3_errmsg(db)
+		);
+		sqlite3_clear_bindings(stmt);
+		return UD3TN_FAIL;
+	}
+
+	if (sqlite3_bind_int64(stmt, 5, id->fragment_offset) != SQLITE_OK) {
+		LOGF_ERROR(
+			"SQLiteAgent: Failed to bind fragment_offset column: %llu",
+			sqlite3_errmsg(db)
+		);
+		sqlite3_clear_bindings(stmt);
+		return UD3TN_FAIL;
+	}
+
+	if (sqlite3_bind_int64(stmt, 6, id->payload_length) != SQLITE_OK) {
+		LOGF_ERROR(
+			"SQLiteAgent: Failed to bind payload_length column: %llu",
+			sqlite3_errmsg(db)
+		);
+		sqlite3_clear_bindings(stmt);
 		return UD3TN_FAIL;
 	}
 
@@ -59,6 +117,71 @@ static enum ud3tn_result storage_operation_delete_bundles(sqlite3 *db, StorageCa
 		);
 		return UD3TN_FAIL;
 	}
+
+	return UD3TN_OK;
+}
+
+static enum ud3tn_result delete_bundles_by_metadata(sqlite3 *db, BundleMetadataFilter *metadata)
+{
+	sqlite3_stmt *stmt;
+	const char *sql = "DELETE FROM bundles WHERE destination GLOB ?";
+
+	if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) != SQLITE_OK) {
+		LOGF_ERROR("SQLiteAgent: Failed to prepare SQL statement: %s", sqlite3_errmsg(db));
+		return UD3TN_FAIL;
+	}
+
+	char *eid_glob = metadata->eid_glob;
+
+	if (!eid_glob) {
+		LOG_ERROR("SQLiteAgent: metadata.eid_glob is NULL");
+		return UD3TN_FAIL;
+	}
+
+	if (sqlite3_bind_text(stmt, 1, eid_glob, strlen(eid_glob), NULL) != SQLITE_OK) {
+		LOGF_ERROR(
+			"SQLiteAgent: Failed to bind destination column: %s",
+			sqlite3_errmsg(db)
+		);
+		return UD3TN_FAIL;
+	}
+
+	if (sqlite3_step(stmt) != SQLITE_DONE) {
+		LOGF_ERROR(
+			"SQLiteAgent: Failed to execute delete statement: %s",
+			sqlite3_errmsg(db)
+		);
+		return UD3TN_FAIL;
+	}
+
+	if (sqlite3_finalize(stmt) != SQLITE_OK) {
+		LOGF_ERROR(
+			"SQLiteAgent: Failed to finalize delete statement: %s",
+			sqlite3_errmsg(db)
+		);
+		return UD3TN_FAIL;
+	}
+
+	return UD3TN_OK;
+}
+
+static enum ud3tn_result storage_operation_delete_bundles(sqlite3 *db, StorageCall *cmd)
+{
+	switch (cmd->which_bundle_filter) {
+	case StorageCall_id_tag:
+		if (delete_bundles_by_id(db, &cmd->bundle_filter.id) != UD3TN_OK)
+			return UD3TN_FAIL;
+
+		break;
+	case StorageCall_metadata_tag:
+		if (delete_bundles_by_metadata(db, &cmd->bundle_filter.metadata) != UD3TN_OK)
+			return UD3TN_FAIL;
+
+		break;
+	default:
+		LOG_DEBUG("SQLiteAgent: Invalid bundle_filter option");
+		return UD3TN_FAIL;
+	};
 
 	return UD3TN_OK;
 }
@@ -118,6 +241,7 @@ static void sqlite_agent_callback(struct bundle_adu data, void *p, const void *b
 			eid_glob
 		);
 		storage_operation_delete_bundles(db, &storage_call);
+		pb_release(StorageCall_fields, &storage_call);
 		break;
 	case StorageOperation_STORAGE_OPERATION_PUSH_BUNDLES:
 		LOGF_DEBUG(
@@ -125,6 +249,7 @@ static void sqlite_agent_callback(struct bundle_adu data, void *p, const void *b
 			eid_glob
 		);
 		storage_operation_push_bundles(db, cla_queue, &storage_call);
+		// BundleFilter is freed in SQLiteCLA
 		break;
 	case StorageOperation_STORAGE_OPERATION_LIST_BUNDLES:
 		LOGF_DEBUG(
@@ -132,15 +257,16 @@ static void sqlite_agent_callback(struct bundle_adu data, void *p, const void *b
 			eid_glob
 		);
 		storage_operation_list_bundles(db, &storage_call);
+		pb_release(StorageCall_fields, &storage_call);
 		break;
 	default:
 		(void)eid_glob;
 		LOG_WARN("SQLiteAgent: Unsupported StorageOperation");
-		return;
+		pb_release(StorageCall_fields, &storage_call);
+		break;
 	}
 
 	// Free allocated data
-	// BundleFilter is freed in SQLiteCLA
 	bundle_adu_free_members(data);
 }
 
