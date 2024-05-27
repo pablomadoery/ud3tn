@@ -184,6 +184,24 @@ def test_aap2_keepalive():
         _wait_until_connection_closed(sub_client.socket)
         t7 = time.time()
         assert t6 + AAP2_AGENT_TIMEOUT + TIMING_MARGIN >= t7
+    # Test RPC keepalive behavior
+    rpc_client = AAP2UnixClient(address=AAP2_SOCKET)
+    with rpc_client:
+        rpc_client.configure(
+            AAP2_AGENT_ID + "-b72",
+            subscribe=False,
+            keepalive_seconds=1,
+        )
+        rpc_client.send(AAPMessage(keepalive=Keepalive()))
+        response = rpc_client.receive_response()
+        assert response.response_status == ResponseStatus.RESPONSE_STATUS_ACK
+        # Test sending nothing -> uD3TN should close the connection after
+        # *twice* the configured timeout.
+        t8 = time.time()
+        _wait_until_connection_closed(rpc_client.socket)
+        t9 = time.time()
+        assert t8 + AAP2_AGENT_TIMEOUT + TIMING_MARGIN < t9
+        assert t8 + AAP2_AGENT_TIMEOUT * 2 + TIMING_MARGIN >= t9
 
 
 @pytest.mark.skipif(not TEST_AAP2, reason="TEST_AAP2 disabled via environment")
