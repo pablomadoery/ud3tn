@@ -7,6 +7,7 @@
 #include "platform/hal_io.h"
 #include "platform/hal_queue.h"
 #include "platform/posix/hal_types.h"
+#include "platform/hal_task.h"
 
 #include "ud3tn/bundle_processor.h"
 #include "ud3tn/common.h"
@@ -26,7 +27,6 @@ struct sqlite_agent_params {
 	QueueIdentifier_t cla_queue;
 };
 
-
 static enum ud3tn_result delete_bundles_by_id(sqlite3 *db, CompoundBundleId *id)
 {
 	sqlite3_stmt *stmt;
@@ -38,6 +38,9 @@ static enum ud3tn_result delete_bundles_by_id(sqlite3 *db, CompoundBundleId *id)
 		LOG_ERROR("SQLiteAgent: id.source_eid or id.destination_eid is NULL");
 		return UD3TN_FAIL;
 	}
+
+	if (sqlite_begin_exclusive_transaction_retry(db) != UD3TN_OK)
+		return UD3TN_FAIL;
 
 	if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) != SQLITE_OK) {
 		LOGF_ERROR("SQLiteAgent: Failed to prepare SQL statement: %s", sqlite3_errmsg(db));
@@ -102,13 +105,9 @@ static enum ud3tn_result delete_bundles_by_id(sqlite3 *db, CompoundBundleId *id)
 		return UD3TN_FAIL;
 	}
 
-	if (sqlite3_step(stmt) != SQLITE_DONE) {
-		LOGF_ERROR(
-			"SQLiteAgent: Failed to execute delete statement: %s",
-			sqlite3_errmsg(db)
-		);
+	// Retry to execute the delete statement
+	if (sqlite_step_retry(db, stmt) != SQLITE_DONE)
 		return UD3TN_FAIL;
-	}
 
 	if (sqlite3_finalize(stmt) != SQLITE_OK) {
 		LOGF_ERROR(
@@ -118,6 +117,9 @@ static enum ud3tn_result delete_bundles_by_id(sqlite3 *db, CompoundBundleId *id)
 		return UD3TN_FAIL;
 	}
 
+	if (sqlite_end_transaction_retry(db) != UD3TN_OK)
+		return UD3TN_FAIL;
+
 	return UD3TN_OK;
 }
 
@@ -125,6 +127,9 @@ static enum ud3tn_result delete_bundles_by_metadata(sqlite3 *db, BundleMetadataF
 {
 	sqlite3_stmt *stmt;
 	const char *sql = "DELETE FROM bundles WHERE destination GLOB ?";
+
+	if (sqlite_begin_exclusive_transaction_retry(db) != UD3TN_OK)
+		return UD3TN_FAIL;
 
 	if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) != SQLITE_OK) {
 		LOGF_ERROR("SQLiteAgent: Failed to prepare SQL statement: %s", sqlite3_errmsg(db));
@@ -146,13 +151,9 @@ static enum ud3tn_result delete_bundles_by_metadata(sqlite3 *db, BundleMetadataF
 		return UD3TN_FAIL;
 	}
 
-	if (sqlite3_step(stmt) != SQLITE_DONE) {
-		LOGF_ERROR(
-			"SQLiteAgent: Failed to execute delete statement: %s",
-			sqlite3_errmsg(db)
-		);
+	// Retry to execute the delete statement
+	if (sqlite_step_retry(db, stmt) != SQLITE_DONE)
 		return UD3TN_FAIL;
-	}
 
 	if (sqlite3_finalize(stmt) != SQLITE_OK) {
 		LOGF_ERROR(
@@ -161,6 +162,9 @@ static enum ud3tn_result delete_bundles_by_metadata(sqlite3 *db, BundleMetadataF
 		);
 		return UD3TN_FAIL;
 	}
+
+	if (sqlite_end_transaction_retry(db) != UD3TN_OK)
+		return UD3TN_FAIL;
 
 	return UD3TN_OK;
 }

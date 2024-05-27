@@ -28,6 +28,9 @@
 
 static const char *CLA_NAME = "sqlite";
 
+static const uint8_t RETRY_LIMIT = 100;
+static const uint32_t RETRY_DELAY_MS = 100;
+
 static const char *SQL_CREATE_TABLE = (
 	"CREATE TABLE IF NOT EXISTS bundles(source TEXT NOT NULL, destination TEXT, creation_timestamp INTEGER NOT NULL, sequence_number INTEGER NOT NULL, fragment_offset INTEGER NOT NULL, payload_length INTEGER NOT NULL, bundle BLOB, PRIMARY KEY(source, creation_timestamp, sequence_number, fragment_offset, payload_length));"
 );
@@ -48,12 +51,80 @@ struct sqlite_bundle_blob {
 	sqlite3_int64 offset;
 };
 
+enum ud3tn_result sqlite_begin_exclusive_transaction_retry(sqlite3 *db)
+{
+	int sqlite_result;
+	uint8_t retry = RETRY_LIMIT;
+
+	while (retry > 0 && (sqlite_result = sqlite3_exec(
+		db, "BEGIN EXCLUSIVE TRANSACTION;", NULL, NULL, NULL
+	)) != SQLITE_OK) {
+		if (sqlite_result != SQLITE_LOCKED && sqlite_result != SQLITE_BUSY) {
+			LOGF_ERROR(
+				"SQLiteCLA: Failed to BEGIN EXCLUSIVE TRANSACTION: %s",
+				sqlite3_errmsg(db)
+			);
+			return UD3TN_FAIL;
+		};
+		LOGF_DEBUG(
+			"SQLiteCLA: Failed to BEGIN EXCLUSIVE TRANSACTION (retry): %s",
+			sqlite3_errmsg(db)
+		);
+		hal_task_delay(RETRY_DELAY_MS);
+		retry -= 1;
+	}
+
+	return retry <= 0 ? UD3TN_FAIL : UD3TN_OK;
+}
+
+enum ud3tn_result sqlite_end_transaction_retry(sqlite3 *db)
+{
+	int sqlite_result;
+	uint8_t retry = RETRY_LIMIT;
+
+	while (retry > 0 && (sqlite_result = sqlite3_exec(
+		db, "END TRANSACTION;", NULL, NULL, NULL
+	)) != SQLITE_OK) {
+		if (sqlite_result != SQLITE_LOCKED && sqlite_result != SQLITE_BUSY) {
+			LOGF_ERROR("SQLiteCLA: Failed to END TRANSACTION: %s", sqlite3_errmsg(db));
+			return UD3TN_FAIL;
+		};
+		LOGF_DEBUG("SQLiteCLA: Failed to END TRANSACTION (retry): %s", sqlite3_errmsg(db));
+		hal_task_delay(RETRY_DELAY_MS);
+		retry -= 1;
+	}
+
+	return retry <= 0 ? UD3TN_FAIL : UD3TN_OK;
+}
+
+int sqlite_step_retry(sqlite3 *db, sqlite3_stmt *stmt)
+{
+	int sqlite_result;
+	uint8_t retry = RETRY_LIMIT;
+
+	while (retry > 0 && (
+		(sqlite_result = sqlite3_step(stmt)) == SQLITE_LOCKED ||
+		sqlite_result == SQLITE_BUSY
+	)){
+		LOGF_DEBUG(
+			"SQLiteCLA: Failed to execute statement (retry): %s",
+			sqlite3_errmsg(db)
+		);
+		hal_task_delay(RETRY_DELAY_MS);
+		retry -= 1;
+	};
+
+	return sqlite_result;
+}
+
 static enum ud3tn_result sqlite_bundle_blob_open(
 	sqlite3 *db,
 	sqlite3_int64 row_id,
 	struct sqlite_bundle_blob *bundle_blob)
 {
-	if (sqlite3_blob_open(
+	int sqlite_result;
+	uint8_t retry = RETRY_LIMIT;
+	while (retry > 0 && (sqlite_result = sqlite3_blob_open(
 		db,
 		"main",
 		"bundles",
@@ -61,10 +132,18 @@ static enum ud3tn_result sqlite_bundle_blob_open(
 		row_id,
 		1,
 		&bundle_blob->blob
-	) != SQLITE_OK) {
-		LOGF_ERROR("SQLiteCLA: Failed to open BLOB: %s", sqlite3_errmsg(db));
-		return UD3TN_FAIL;
+	)) != SQLITE_OK) {
+		if (sqlite_result != SQLITE_LOCKED && sqlite_result != SQLITE_BUSY) {
+			LOGF_ERROR("SQLiteCLA: Failed to open BLOB: %s", sqlite3_errmsg(db));
+			return UD3TN_FAIL;
+		};
+		LOGF_WARN("SQLiteCLA: Failed to open BLOB (retry): %s", sqlite3_errmsg(db));
+		hal_task_delay(RETRY_DELAY_MS);
+		retry -= 1;
 	}
+
+	if (retry <= 0)
+		return UD3TN_FAIL;
 
 	bundle_blob->size = sqlite3_blob_bytes(bundle_blob->blob);
 	bundle_blob->offset = 0;
@@ -229,10 +308,8 @@ static enum cla_begin_packet_result sqlite_begin_packet(
 	sqlite3 *db = sqlite_link->tx_db;
 	sqlite3_stmt *stmt;
 
-	if (sqlite3_exec(db, "BEGIN TRANSACTION;", NULL, NULL, NULL) != SQLITE_OK) {
-		LOGF_ERROR("SQLiteCLA: Failed to BEGIN TRANSACTION: %s", sqlite3_errmsg(db));
+	if (sqlite_begin_exclusive_transaction_retry(db) != UD3TN_OK)
 		return CLA_BEGIN_PACKET_FAIL;
-	}
 
 	if (sqlite3_prepare_v2(db, SQL_INSERT_INTO, -1, &stmt, 0) != SQLITE_OK) {
 		LOGF_ERROR(
@@ -291,10 +368,8 @@ static enum cla_begin_packet_result sqlite_begin_packet(
 		goto rollback;
 	}
 
-	if (sqlite3_step(stmt) != SQLITE_DONE) {
-		LOGF_ERROR("SQLiteCLA: Failed to execute INSERT statement: %s", sqlite3_errmsg(db));
+	if (sqlite3_step(stmt) != SQLITE_DONE)
 		goto rollback;
-	};
 
 	if (sqlite3_finalize(stmt) != SQLITE_OK) {
 		LOGF_ERROR(
@@ -370,10 +445,8 @@ static enum ud3tn_result sqlite_end_packet(struct cla_link *link)
 		return UD3TN_FAIL;
 	}
 
-	if (sqlite3_exec(db, "END TRANSACTION;", NULL, NULL, NULL) != SQLITE_OK) {
-		LOGF_ERROR("SQLiteCLA: Failed to END TRANSACTION: %s", sqlite3_errmsg(db));
+	if (sqlite_end_transaction_retry(db) != UD3TN_OK)
 		return UD3TN_FAIL;
-	}
 
 	return UD3TN_OK;
 }
@@ -569,10 +642,8 @@ static enum ud3tn_result begin_select_transation(
 {
 	sqlite3 *db = link->rx_db;
 
-	if (sqlite3_exec(db, "BEGIN TRANSACTION;", NULL, NULL, NULL) != SQLITE_OK) {
-		LOGF_ERROR("SQLiteCLA: Failed to BEGIN TRANSACTION: %s", sqlite3_errmsg(db));
+	if (sqlite_begin_exclusive_transaction_retry(db) != UD3TN_OK)
 		return UD3TN_FAIL;
-	}
 
 	switch (cmd->storage_call.which_bundle_filter) {
 	case StorageCall_id_tag:
@@ -607,12 +678,12 @@ static enum ud3tn_result end_select_transaction(
 			sqlite3_errmsg(db)
 		);
 		rollback_select_transaction(link);
+		link->select_stmt = NULL;
 		return UD3TN_FAIL;
 	}
 
-	if (sqlite3_exec(db, "END TRANSACTION;", NULL, NULL, NULL) != SQLITE_OK) {
-		LOGF_ERROR("SQLiteCLA: Failed to END TRANSACTION: %s", sqlite3_errmsg(db));
-		rollback_select_transaction(link);
+	if (sqlite_end_transaction_retry(db) != UD3TN_OK) {
+		link->select_stmt = NULL;
 		return UD3TN_FAIL;
 	}
 
@@ -695,9 +766,15 @@ static enum ud3tn_result sqlite_read(
 
 	// If no read operation is in progress, the next row for the current statement is queried
 	if (!read_bundle_blob->blob) {
-		// If there are no more rows for the statement, the transaction is committed
-		if (sqlite3_step(sqlite_link->select_stmt) == SQLITE_DONE)
+		int sqlite_step_result = sqlite_step_retry(db, sqlite_link->select_stmt);
+
+		if (sqlite_step_result == SQLITE_DONE)
+			// If there are no more rows to read, end transaction and return
 			return end_select_transaction(sqlite_link);
+		else if (sqlite_step_result != SQLITE_ROW) {
+			rollback_select_transaction(sqlite_link);
+			return UD3TN_FAIL;
+		}
 
 		// Open the next Bundle BLOB of the ongoing SELECT statement
 		sqlite3_int64 row_id = sqlite3_column_int64(sqlite_link->select_stmt, 0);

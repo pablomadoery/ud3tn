@@ -7,6 +7,7 @@
 #include "cla/cla.h"
 
 #include "ud3tn/bundle_processor.h"
+#include "ud3tn/result.h"
 
 #include <stddef.h>
 
@@ -27,6 +28,13 @@ struct cla_sqlite_command {
 	enum cla_sqlite_command_type type;
 	StorageCall storage_call;
 };
+
+
+enum ud3tn_result sqlite_begin_exclusive_transaction_retry(sqlite3 *db);
+
+enum ud3tn_result sqlite_end_transaction_retry(sqlite3 *db);
+
+enum ud3tn_result sqlite_step_retry(sqlite3 *db, sqlite3_stmt *stmt);
 
 const char *sqlite_name_get(void);
 
