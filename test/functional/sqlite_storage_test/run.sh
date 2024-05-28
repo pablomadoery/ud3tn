@@ -70,13 +70,19 @@ python $UD3TN_DIR/tools/aap/aap_config.py --schedule 2 10 100000 dtn://ud3tn2.dt
 sleep 1
 
 # Send a PUSH command to the SQLiteAgent to inject the bundles to μD3TN
-python $UD3TN_DIR/tools/aap2/aap2_storage_agent.py --storage-agent-eid "dtn://ud3tn1.dtn/sqlite" push "dtn://ud3tn2.dtn*"
+python $UD3TN_DIR/tools/aap2/aap2_storage_agent.py \
+    --storage-agent-eid "dtn://ud3tn1.dtn/sqlite" \
+    push \
+    --dest-eid-glob "dtn://ud3tn2.dtn*"
 
 # Add a receiver to and verify the incomming bundle payload
 python $UD3TN_DIR/tools/aap2/aap2_receive.py --socket "$UD3TN_DIR/ud3tn2.aap2.socket" --agentid bundlesink -c 1 --verify-pl "$TEST_MSG"
 
 # Send a DELETE command to the SQLiteAgent to delete the bundle from the DB
-python $UD3TN_DIR/tools/aap2/aap2_storage_agent.py --storage-agent-eid "dtn://ud3tn1.dtn/sqlite" delete "dtn://ud3tn2.dtn*"
+python $UD3TN_DIR/tools/aap2/aap2_storage_agent.py \
+    --storage-agent-eid "dtn://ud3tn1.dtn/sqlite" \
+    delete \
+    --dest-eid-glob "dtn://ud3tn2.dtn*"
 
 # Wait a moment until μD3TN has deleted the bundle from the database
 sleep 3

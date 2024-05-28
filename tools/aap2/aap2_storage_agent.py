@@ -37,16 +37,44 @@ def _init_parser():
 
     delete_parser = subparser.add_parser("delete")
     delete_parser.add_argument(
-        "filter",
+        "--dest-eid-glob",
         type=str,
         help="delete bundles that match the specified destination EID glob"
+    )
+    delete_parser.add_argument(
+        "--compound-bundle-id",
+        type=str,
+        nargs=6,
+        metavar=(
+            'SOURCE',
+            'DESTINATION',
+            'CREATION_TIMESTAMP',
+            'SEQUENCE_NUMBER',
+            'FRAGMENT_OFFSET',
+            'PAYLOAD_LENGTH'
+        ),
+        help="delete the bundle that matches the compound bundle id"
     )
 
     push_parser = subparser.add_parser("push")
     push_parser.add_argument(
-        "filter",
+        "--dest-eid-glob",
         type=str,
         help="push bundles that match the specified destination EID glob"
+    )
+    push_parser.add_argument(
+        "--compound-bundle-id",
+        type=str,
+        nargs=6,
+        metavar=(
+            'SOURCE',
+            'DESTINATION',
+            'CREATION_TIMESTAMP',
+            'SEQUENCE_NUMBER',
+            'FRAGMENT_OFFSET',
+            'PAYLOAD_LENGTH'
+        ),
+        help="push the bundle that match the compound bundle id"
     )
 
     return parser
@@ -61,12 +89,24 @@ if __name__ == "__main__":
     cmd = StorageCall()
     if args.cmd == "delete":
         cmd.operation = StorageOperation.STORAGE_OPERATION_DELETE_BUNDLES
-        cmd.metadata.eid_glob = args.filter
     elif args.cmd == "push":
         cmd.operation = StorageOperation.STORAGE_OPERATION_PUSH_BUNDLES
-        cmd.metadata.eid_glob = args.filter
     else:
         logger.error(f"Invalid `cmd` argument: {args.cmd}")
+        parser.print_help()
+        sys.exit(1)
+
+    if args.compound_bundle_id:
+        cmd.id.source_eid = args.compound_bundle_id[0]
+        cmd.id.destination_eid = args.compound_bundle_id[1]
+        cmd.id.creation_timestamp = int(args.compound_bundle_id[2])
+        cmd.id.sequence_number = int(args.compound_bundle_id[3])
+        cmd.id.fragment_offset = int(args.compound_bundle_id[4])
+        cmd.id.payload_length = int(args.compound_bundle_id[5])
+    elif args.dest_eid_glob:
+        cmd.metadata.eid_glob = args.dest_eid_glob
+    else:
+        logger.error("Missing filter")
         parser.print_help()
         sys.exit(1)
 
