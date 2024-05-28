@@ -73,7 +73,10 @@ static enum ud3tn_result storage_operation_push_bundles(
 		.storage_call = *storage_call,
 	};
 
-	hal_queue_push_to_back(cla_queue, &sqlite_cmd);
+	if (hal_queue_try_push_to_back(cla_queue, &sqlite_cmd, 0) != UD3TN_OK) {
+		LOG_ERROR("SQLiteAgent: Failed to push the StorageCall into the agent_queue");
+		return UD3TN_FAIL;
+	}
 
 	return UD3TN_OK;
 }
@@ -137,9 +140,8 @@ static void sqlite_agent_callback(struct bundle_adu data, void *p, const void *b
 	}
 
 	// Free allocated data
-	bundle_adu_free_members(data);
 	// BundleFilter is freed in SQLiteCLA
-	//pb_release(StorageCall_fields, &cmd);
+	bundle_adu_free_members(data);
 }
 
 int sqlite_agent_setup(
