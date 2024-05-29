@@ -107,6 +107,7 @@ struct sqlite_link {
 struct sqlite_config {
 	struct cla_config base;
 	struct sqlite_link *link;
+	struct sqlite_agent_params *agent;
 	pthread_t connection_task;
 };
 
@@ -131,6 +132,16 @@ static enum ud3tn_result sqlite_terminate(struct cla_config *config)
 {
 	struct sqlite_config *sqlite_config = (struct sqlite_config *)config;
 
+	// Deregister SQLiteAgent
+	bundle_processor_perform_agent_action(
+		config->bundle_agent_interface->bundle_signaling_queue,
+		BP_SIGNAL_AGENT_DEREGISTER,
+		(struct agent){
+			.sink_identifier = sqlite_config->agent->sink_identifier,
+		},
+		true
+	);
+
 	// Signal the termination of RX/TX task
 	cla_generic_disconnect_handler((struct cla_link *)sqlite_config->link);
 
@@ -141,6 +152,7 @@ static enum ud3tn_result sqlite_terminate(struct cla_config *config)
 	// Close database connection
 	sqlite3_close(sqlite_config->link->rx_db);
 	sqlite3_close(sqlite_config->link->tx_db);
+	sqlite3_close(sqlite_config->agent->db);
 
 	// Cleanup allocated resources
 	cla_link_wait_cleanup(&sqlite_config->link->base);
@@ -148,6 +160,7 @@ static enum ud3tn_result sqlite_terminate(struct cla_config *config)
 	hal_queue_delete(sqlite_config->link->agent_queue);
 
 	free(sqlite_config->link);
+	free(sqlite_config->agent);
 	free(sqlite_config);
 
 	LOG_INFO("SQLiteCLA: Terminated gracefully");
@@ -904,11 +917,26 @@ static enum ud3tn_result sqlite_init(
 		}
 	);
 
-	// Initialize the SQLite agent
-	if (sqlite_agent_setup(bundle_agent_interface, agent_db, agent_queue) != 0) {
-		LOG_ERROR("SQLiteCLA: Failed to initialize SQLiteAgent");
+	struct sqlite_agent_params *agent_params = malloc(sizeof(struct sqlite_agent_params));
+	if (!agent_params) {
+		LOG_ERROR("SQLiteCLA: Failed to allocate sqlite_agent_params");
 		goto failed_link_free;
 	}
+	agent_params->sink_identifier =
+		get_eid_scheme(bundle_agent_interface->local_eid) == EID_SCHEME_IPN
+			? AGENT_ID_SQLITE_DTN
+			: AGENT_ID_SQLITE_DTN;
+	agent_params->db = agent_db;
+	agent_params->cla_queue = agent_queue;
+
+	// Initialize the SQLite agent
+	if (sqlite_agent_setup(bundle_agent_interface, agent_params) != 0) {
+		LOG_ERROR("SQLiteCLA: Failed to initialize SQLiteAgent");
+		// NOTE: `sqlite_agent_setup` has called `free()` on `agent_params` at this point.
+		goto failed_link_free;
+	}
+
+	config->agent = agent_params;
 
 	return UD3TN_OK;
 

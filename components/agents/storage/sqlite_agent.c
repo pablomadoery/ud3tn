@@ -22,11 +22,6 @@
 
 #include <pb_decode.h>
 
-struct sqlite_agent_params {
-	sqlite3 *db;
-	QueueIdentifier_t cla_queue;
-};
-
 static enum ud3tn_result delete_bundles_by_id(sqlite3 *db, CompoundBundleId *id)
 {
 	sqlite3_stmt *stmt;
@@ -296,29 +291,12 @@ static void sqlite_agent_callback(struct bundle_adu data, void *p, const void *b
 	bundle_adu_free_members(data);
 }
 
-int sqlite_agent_setup(
+enum ud3tn_result sqlite_agent_setup(
 	const struct bundle_agent_interface *const bai,
-	sqlite3 *db,
-	QueueIdentifier_t cla_queue)
+	struct sqlite_agent_params *params)
 {
-	ASSERT(db);
-	ASSERT(cla_queue);
-	ASSERT(sqlite3_threadsafe() != 0);
-
-	struct sqlite_agent_params *params = malloc(
-		sizeof(struct sqlite_agent_params)
-	);
-
-	if (!params)
-		return -1;
-
-	params->db = db;
-	params->cla_queue = cla_queue;
-
-	bool is_ipn = get_eid_scheme(bai->local_eid) == EID_SCHEME_IPN;
-
 	const struct agent agent = {
-		.sink_identifier = is_ipn ? AGENT_ID_SQLITE_IPN : AGENT_ID_SQLITE_DTN,
+		.sink_identifier = params->sink_identifier,
 		.callback = sqlite_agent_callback,
 		.param = params,
 	};
@@ -331,8 +309,8 @@ int sqlite_agent_setup(
 	)) {
 		LOG_ERROR("SQLiteAgent: Failed to register with the bundle processor");
 		free(params);
-		return -1;
+		return UD3TN_FAIL;
 	}
 
-	return 0;
+	return UD3TN_OK;
 }

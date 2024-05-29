@@ -18,10 +18,15 @@
 #define AGENT_ID_SQLITE_IPN "9003"
 #endif // AGENT_ID_SQLITE_IPN
 
+struct sqlite_agent_params {
+	char *sink_identifier;
+	sqlite3 *db;
+	QueueIdentifier_t cla_queue;
+};
+
 int sqlite_agent_setup(
 	const struct bundle_agent_interface *const,
-	sqlite3 *,
-	QueueIdentifier_t
+	struct sqlite_agent_params *params
 );
 
 #endif // SQLITE_AGENT_H_INCLUDED
