@@ -40,7 +40,7 @@ struct sqlite_bundle_blob {
 };
 
 static enum ud3tn_result sqlite_bundle_blob_open(
-	struct sqlite3 *db,
+	sqlite3 *db,
 	sqlite3_int64 row_id,
 	struct sqlite_bundle_blob *bundle_blob)
 {
@@ -71,7 +71,7 @@ static void sqlite_bundle_blob_reset(struct sqlite_bundle_blob *bundle_blob)
 }
 
 static enum ud3tn_result sqlite_bundle_blob_close(
-	struct sqlite3 *db,
+	sqlite3 *db,
 	struct sqlite_bundle_blob *bundle_blob)
 {
 	int32_t res = sqlite3_blob_close(bundle_blob->blob);
@@ -85,7 +85,8 @@ static enum ud3tn_result sqlite_bundle_blob_close(
 
 struct sqlite_link {
 	struct cla_link base;
-	struct sqlite3 *db;
+	sqlite3 *rx_db;
+	sqlite3 *tx_db;
 	QueueIdentifier_t agent_queue;
 	struct sqlite_bundle_blob read_bundle_blob;
 	struct sqlite_bundle_blob send_bundle_blob;
@@ -126,7 +127,8 @@ static enum ud3tn_result sqlite_terminate(struct cla_config *config)
 	hal_queue_push_to_back(sqlite_config->link->agent_queue, &cmd);
 
 	// Close database connection
-	sqlite3_close(sqlite_config->link->db);
+	sqlite3_close(sqlite_config->link->rx_db);
+	sqlite3_close(sqlite_config->link->tx_db);
 
 	// Cleanup allocated resources
 	cla_link_wait_cleanup(&sqlite_config->link->base);
@@ -214,55 +216,74 @@ static enum cla_begin_packet_result sqlite_begin_packet(
 	LOGF_DEBUG("SQLiteCLA: Storing bundle %p with destination %s", bundle, bundle->destination);
 
 	struct sqlite_link *sqlite_link = (struct sqlite_link *)link;
-	sqlite3 *db = sqlite_link->db;
-
+	sqlite3 *db = sqlite_link->tx_db;
 	sqlite3_stmt *stmt;
 
-	if (sqlite3_prepare_v2(db, SQL_INSERT_INTO, -1, &stmt, 0) != SQLITE_OK) {
-		LOGF_ERROR("SQLiteCLA: Failed to prepare INSERT statement: %s", sqlite3_errmsg(db));
+	if (sqlite3_exec(db, "BEGIN TRANSACTION;", NULL, NULL, NULL) != SQLITE_OK) {
+		LOGF_ERROR("SQLiteCLA: Failed to BEGIN TRANSACTION: %s", sqlite3_errmsg(db));
 		return CLA_BEGIN_PACKET_FAIL;
+	}
+
+	if (sqlite3_prepare_v2(db, SQL_INSERT_INTO, -1, &stmt, 0) != SQLITE_OK) {
+		LOGF_ERROR(
+			"SQLiteCLA: Failed to prepare INSERT statement: %s",
+			sqlite3_errmsg(db)
+		);
+		goto rollback;
 	}
 
 	if (sqlite3_bind_text(stmt, 1, bundle->source, strlen(bundle->source), NULL) != SQLITE_OK) {
 		LOGF_ERROR("SQLiteCLA: Failed to bind source column: %s", sqlite3_errmsg(db));
-		return CLA_BEGIN_PACKET_FAIL;
+		goto rollback;
 	}
 
 	if (sqlite3_bind_text(
 		stmt, 2, bundle->destination, strlen(bundle->destination), NULL
 	) != SQLITE_OK) {
 		LOGF_ERROR("SQLiteCLA: Failed to bind destination column: %s", sqlite3_errmsg(db));
-		return CLA_BEGIN_PACKET_FAIL;
+		goto rollback;
 	}
 
 	if (sqlite3_bind_int64(stmt, 3, bundle->creation_timestamp_ms) != SQLITE_OK) {
-		LOGF_ERROR("SQLiteCLA: Failed to bind creation_timestamp column: %s", sqlite3_errmsg(db));
-		return CLA_BEGIN_PACKET_FAIL;
+		LOGF_ERROR(
+			"SQLiteCLA: Failed to bind creation_timestamp column: %s",
+			sqlite3_errmsg(db)
+		);
+		goto rollback;
 	}
 
 	if (sqlite3_bind_int64(stmt, 4, bundle->sequence_number) != SQLITE_OK) {
-		LOGF_ERROR("SQLiteCLA: Failed to bind sequence_number column: %s", sqlite3_errmsg(db));
-		return CLA_BEGIN_PACKET_FAIL;
+		LOGF_ERROR(
+			"SQLiteCLA: Failed to bind sequence_number column: %s",
+			sqlite3_errmsg(db)
+		);
+		goto rollback;
 	}
 
 	if (sqlite3_bind_int64(stmt, 5, bundle->fragment_offset) != SQLITE_OK) {
-		LOGF_ERROR("SQLiteCLA: Failed to bind fragment_offset column: %s", sqlite3_errmsg(db));
-		return CLA_BEGIN_PACKET_FAIL;
+		LOGF_ERROR(
+			"SQLiteCLA: Failed to bind fragment_offset column: %s",
+			sqlite3_errmsg(db)
+		);
+		goto rollback;
 	}
 
 	if (sqlite3_bind_int64(stmt, 6, bundle->payload_block->length) != SQLITE_OK) {
-		LOGF_ERROR("SQLiteCLA: Failed to bind payload_length column: %s", sqlite3_errmsg(db));
-		return CLA_BEGIN_PACKET_FAIL;
+		LOGF_ERROR(
+			"SQLiteCLA: Failed to bind payload_length column: %s",
+			sqlite3_errmsg(db)
+		);
+		goto rollback;
 	}
 
 	if (sqlite3_bind_zeroblob(stmt, 7, length) != SQLITE_OK) {
 		LOGF_ERROR("SQLiteCLA: Failed to bind bundle column: %s", sqlite3_errmsg(db));
-		return CLA_BEGIN_PACKET_FAIL;
+		goto rollback;
 	}
 
 	if (sqlite3_step(stmt) != SQLITE_DONE) {
 		LOGF_ERROR("SQLiteCLA: Failed to execute INSERT statement: %s", sqlite3_errmsg(db));
-		return CLA_BEGIN_PACKET_FAIL;
+		goto rollback;
 	};
 
 	if (sqlite3_finalize(stmt) != SQLITE_OK) {
@@ -270,15 +291,28 @@ static enum cla_begin_packet_result sqlite_begin_packet(
 			"SQLiteCLA: Failed to finalize INSERT statement: %s",
 			sqlite3_errmsg(db)
 		);
-		return CLA_BEGIN_PACKET_FAIL;
+		goto rollback;
 	}
 
 	/* Open the bundle blob to write the data incrementally when the sqlite_send_packet_data
 	 * function is called.
 	 */
-	sqlite_bundle_blob_open(db, sqlite3_last_insert_rowid(db), &sqlite_link->send_bundle_blob);
+	if (sqlite_bundle_blob_open(
+		db,
+		sqlite3_last_insert_rowid(db),
+		&sqlite_link->send_bundle_blob
+	) != UD3TN_OK)
+		goto rollback;
 
 	return CLA_BEGIN_PACKET_OK;
+
+rollback:
+	sqlite3_clear_bindings(stmt);
+	sqlite_bundle_blob_reset(&sqlite_link->send_bundle_blob);
+	if (sqlite3_exec(db, "ROLLBACK TRANSACTION;", NULL, NULL, NULL) != SQLITE_OK)
+		LOGF_ERROR("SQLiteCLA: Failed to ROLLBACK TRANSACTION: %s", sqlite3_errmsg(db));
+
+	return CLA_BEGIN_PACKET_FAIL;
 }
 
 static enum ud3tn_result sqlite_send_packet_data(
@@ -287,7 +321,7 @@ static enum ud3tn_result sqlite_send_packet_data(
 	const size_t length)
 {
 	struct sqlite_link *sqlite_link = (struct sqlite_link *)link;
-	sqlite3 *db = sqlite_link->db;
+	sqlite3 *db = sqlite_link->tx_db;
 	struct sqlite_bundle_blob *send_bundle_blob = &sqlite_link->send_bundle_blob;
 
 	if (sqlite3_blob_write(
@@ -297,6 +331,13 @@ static enum ud3tn_result sqlite_send_packet_data(
 		send_bundle_blob->offset
 	) != SQLITE_OK) {
 		LOGF_ERROR("SQLiteCLA: Failed to write BLOB: %s", sqlite3_errmsg(db));
+		sqlite_bundle_blob_reset(&sqlite_link->send_bundle_blob);
+		if (sqlite3_exec(db, "ROLLBACK TRANSACTION;", NULL, NULL, NULL) != SQLITE_OK)
+			LOGF_ERROR(
+				"SQLiteCLA: Failed to ROLLBACK TRANSACTION: %s",
+				sqlite3_errmsg(db)
+			);
+
 		return UD3TN_FAIL;
 	}
 
@@ -308,8 +349,23 @@ static enum ud3tn_result sqlite_send_packet_data(
 static enum ud3tn_result sqlite_end_packet(struct cla_link *link)
 {
 	struct sqlite_link *sqlite_link = (struct sqlite_link *)link;
+	sqlite3 *db = sqlite_link->tx_db;
 
-	return sqlite_bundle_blob_close(sqlite_link->db, &sqlite_link->send_bundle_blob);
+	if (sqlite_bundle_blob_close(db, &sqlite_link->send_bundle_blob) != UD3TN_OK) {
+		if (sqlite3_exec(db, "ROLLBACK TRANSACTION;", NULL, NULL, NULL) != SQLITE_OK)
+			LOGF_ERROR(
+				"SQLiteCLA: Failed to ROLLBACK TRANSACTION: %s",
+				sqlite3_errmsg(db)
+			);
+		return UD3TN_FAIL;
+	}
+
+	if (sqlite3_exec(db, "END TRANSACTION;", NULL, NULL, NULL) != SQLITE_OK) {
+		LOGF_ERROR("SQLiteCLA: Failed to END TRANSACTION: %s", sqlite3_errmsg(db));
+		return UD3TN_FAIL;
+	}
+
+	return UD3TN_OK;
 }
 
 static void sqlite_reset_parsers(struct cla_link *const link)
@@ -317,11 +373,10 @@ static void sqlite_reset_parsers(struct cla_link *const link)
 	struct sqlite_link *sqlite_link = (struct sqlite_link *)link;
 
 	if (sqlite_link->read_bundle_blob.blob)
-		sqlite_bundle_blob_close(sqlite_link->db, &sqlite_link->read_bundle_blob);
+		sqlite_bundle_blob_close(sqlite_link->rx_db, &sqlite_link->read_bundle_blob);
 
 	rx_task_reset_parsers(&link->rx_task_data);
-	link->rx_task_data.cur_parser =
-		link->rx_task_data.bundle7_parser.basedata;
+	link->rx_task_data.cur_parser = link->rx_task_data.bundle7_parser.basedata;
 }
 
 static size_t sqlite_forward_to_specific_parser(
@@ -370,7 +425,7 @@ static enum ud3tn_result sqlite_read(
 	size_t *bytes_read)
 {
 	struct sqlite_link *sqlite_link = (struct sqlite_link *)link;
-	sqlite3 *db = sqlite_link->db;
+	sqlite3 *db = sqlite_link->rx_db;
 	struct sqlite_bundle_blob *read_bundle_blob = &sqlite_link->read_bundle_blob;
 	QueueIdentifier_t agent_queue = sqlite_link->agent_queue;
 
@@ -387,12 +442,17 @@ static enum ud3tn_result sqlite_read(
 				"SQLiteCLA: Received SQLITE_COMMAND_SELECT (row_id = %u)",
 				cmd.row_id
 			);
+			if (sqlite3_exec(db, "BEGIN TRANSACTION;", NULL, NULL, NULL) != SQLITE_OK) {
+				LOGF_ERROR("SQLiteCLA: Failed to BEGIN TRANSACTION: %s", sqlite3_errmsg(db));
+				return UD3TN_FAIL;
+			}
 			if (sqlite_bundle_blob_open(
 				db,
 				cmd.row_id,
 				read_bundle_blob
-			) == UD3TN_FAIL)
-				return UD3TN_FAIL;
+			) != UD3TN_OK) {
+				goto rollback;
+			}
 			break;
 		case SQLITE_COMMAND_FINALIZE:
 			LOG_DEBUG("SQLiteCLA: Received SQLITE_COMMAND_FINALIZE: Terminate");
@@ -412,7 +472,8 @@ static enum ud3tn_result sqlite_read(
 			"SQLiteCLA: Amount of bytes to be read exceeds the maximum allowed by sqlite3_blob_read: %llu > %i",
 			length, INT_MAX
 		);
-		return UD3TN_FAIL;
+		sqlite_bundle_blob_close(db, read_bundle_blob);
+		goto rollback;
 	}
 
 	// Read
@@ -427,20 +488,30 @@ static enum ud3tn_result sqlite_read(
 			sqlite3_errmsg(db)
 		);
 		sqlite_bundle_blob_close(db, read_bundle_blob);
-		return UD3TN_FAIL;
+		goto rollback;
 	}
 
 	// Update the offset
 	read_bundle_blob->offset += length;
 
 	// The bundle is completely read, reset the buffers to parse the next one.
-	if (read_bundle_blob->offset >= read_bundle_blob->size)
+	if (read_bundle_blob->offset >= read_bundle_blob->size) {
 		sqlite_bundle_blob_close(db, read_bundle_blob);
+		if (sqlite3_exec(db, "END TRANSACTION;", NULL, NULL, NULL) != SQLITE_OK) {
+			LOGF_ERROR("SQLiteCLA: Failed to END TRANSACTION: %s", sqlite3_errmsg(db));
+			goto rollback;
+		}
+	}
 
 	if (bytes_read)
 		*bytes_read = length;
 
 	return UD3TN_OK;
+
+rollback:
+	if (sqlite3_exec(db, "ROLLBACK TRANSACTION;", NULL, NULL, NULL) != SQLITE_OK)
+		LOGF_ERROR("SQLiteCLA: Failed to ROLLBACK TRANSACTION: %s", sqlite3_errmsg(db));
+	return UD3TN_FAIL;
 }
 
 const struct cla_vtable sqlite_vtable = {
@@ -471,10 +542,12 @@ const struct cla_vtable sqlite_vtable = {
 static enum ud3tn_result sqlite_link_init(
 	struct sqlite_link *link,
 	struct cla_config *base,
-	sqlite3 *db,
+	sqlite3 *rx_db,
+	sqlite3 *tx_db,
 	QueueIdentifier_t agent_queue)
 {
-	link->db = db;
+	link->rx_db = rx_db;
+	link->tx_db = tx_db;
 	link->agent_queue = agent_queue;
 	sqlite_bundle_blob_reset(&link->read_bundle_blob);
 	sqlite_bundle_blob_reset(&link->send_bundle_blob);
@@ -515,20 +588,30 @@ static enum ud3tn_result sqlite_init(
 		return UD3TN_FAIL;
 	}
 
-	// Open the database and create the tables
-	sqlite3 *db;
-	if (sqlite3_config(SQLITE_CONFIG_SERIALIZED) != SQLITE_OK) {
+	// Open database connections and create the tables
+	sqlite3 *rx_db;
+	sqlite3 *tx_db;
+	sqlite3 *agent_db;
+	if (sqlite3_config(SQLITE_CONFIG_MULTITHREAD) != SQLITE_OK) {
 		LOG_ERROR(
 			"SQLiteCLA: Failed to set SQLITE_CONFIG_SERIALIZED (SQLite needs to be compiled with the SQLITE_THREADSAFE=1 compile-time option)"
 		);
 		goto failed_queue_delete;
 	}
-	if (sqlite3_open(filename, &db) != SQLITE_OK) {
-		LOGF_ERROR("SQLiteCLA: Failed to open database file: %s", sqlite3_errmsg(db));
+	if (sqlite3_open(filename, &rx_db) != SQLITE_OK) {
+		LOGF_ERROR("SQLiteCLA: Failed to open database file: %s", sqlite3_errmsg(rx_db));
 		goto failed_queue_delete;
 	}
-	if (sqlite3_exec(db, SQL_CREATE_TABLE, 0, 0, NULL) != SQLITE_OK) {
-		LOGF_ERROR("SQLiteCLA: Failed to create table: %s", sqlite3_errmsg(db));
+	if (sqlite3_open(filename, &tx_db) != SQLITE_OK) {
+		LOGF_ERROR("SQLiteCLA: Failed to open database file: %s", sqlite3_errmsg(tx_db));
+		goto failed_queue_delete;
+	}
+	if (sqlite3_open(filename, &agent_db) != SQLITE_OK) {
+		LOGF_ERROR("SQLiteCLA: Failed to open database file: %s", sqlite3_errmsg(agent_db));
+		goto failed_queue_delete;
+	}
+	if (sqlite3_exec(tx_db, SQL_CREATE_TABLE, 0, 0, NULL) != SQLITE_OK) {
+		LOGF_ERROR("SQLiteCLA: Failed to create table: %s", sqlite3_errmsg(tx_db));
 		goto failed_db_close;
 	}
 
@@ -539,7 +622,7 @@ static enum ud3tn_result sqlite_init(
 		LOG_ERROR("SQLiteCLA: Failed to allocate sqlite_link");
 		goto failed_db_close;
 	}
-	if (sqlite_link_init(config->link, &config->base, db, agent_queue) != UD3TN_OK) {
+	if (sqlite_link_init(config->link, &config->base, rx_db, tx_db, agent_queue) != UD3TN_OK) {
 		LOG_ERROR("SQLiteCLA: Failed to initialize sqlite_link");
 		goto failed_link_free;
 	}
@@ -556,7 +639,7 @@ static enum ud3tn_result sqlite_init(
 	);
 
 	// Initialize the SQLite agent
-	if (sqlite_agent_setup(bundle_agent_interface, db, agent_queue) != 0) {
+	if (sqlite_agent_setup(bundle_agent_interface, agent_db, agent_queue) != 0) {
 		LOG_ERROR("SQLiteCLA: Failed to initialize SQLiteAgent");
 		goto failed_link_free;
 	}
@@ -566,7 +649,8 @@ static enum ud3tn_result sqlite_init(
 failed_link_free:
 	free(config->link);
 failed_db_close:
-	sqlite3_close(db);
+	sqlite3_close(rx_db);
+	sqlite3_close(tx_db);
 failed_queue_delete:
 	hal_queue_delete(agent_queue);
 
