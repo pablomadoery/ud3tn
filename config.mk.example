@@ -160,6 +160,8 @@
 # https://www.sqlite.org/c3ref/busy_timeout.html
 #CPPFLAGS += -DCLA_SQLITE_BUSY_TIMEOUT_MS=1
 
+# The node ID that the SQLite CLA will register (create a FIB entry) for.
+#CPPFLAGS += -DCLA_SQLITE_NODE_ID=\"dtn:storage\"
 
 # Whether to abort() uD3TN in case a TCP CLA terminates finally.
 #CPPFLAGS += -DCLA_TCP_ABORT_ON_LINK_TASK_TERMINATION=0

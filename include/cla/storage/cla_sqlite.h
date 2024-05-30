@@ -22,6 +22,10 @@
 #define CLA_SQLITE_BUSY_TIMEOUT_MS 1
 #endif // CLA_SQLITE_BUSY_TIMEOUT
 
+#ifndef CLA_SQLITE_NODE_ID
+#define CLA_SQLITE_NODE_ID "dtn:storage"
+#endif // CLA_SQLITE_NODE_ID
+
 enum cla_sqlite_command_type {
 	SQLITE_COMMAND_UNDEFINED,    /* 0x00 */
 	SQLITE_COMMAND_STORAGE_CALL, /* 0x01 */
