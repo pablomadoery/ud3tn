@@ -69,7 +69,7 @@ TEST(agent_manager, create_free)
 	} else {
 		TEST_ASSERT_NULL(am_test);
 	}
-	TEST_ASSERT_GREATER_OR_EQUAL(1, MINIMUM_PRE_SHARED_SECRET_LENGTH);
+	TEST_ASSERT_GREATER_OR_EQUAL(1, AAP2_MINIMUM_PRE_SHARED_SECRET_LENGTH);
 	am_test = agent_manager_create("ipn:1.0", "a");
 	if (IS_DEBUG_BUILD) {
 		TEST_ASSERT_NOT_NULL(am_test);

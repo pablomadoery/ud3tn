@@ -454,9 +454,16 @@ enum ud3tn_result cla_tcp_single_start_scheduled_contact(
 		hal_semaphore_release(tcp_config->contact_activity_sem);
 	tcp_config->num_active_contacts++;
 
+	bundle_processor_inform(
+		config->bundle_agent_interface->bundle_signaling_queue,
+		(struct bundle_processor_signal) {
+			.type = BP_SIGNAL_NEW_LINK_ESTABLISHED,
+			.peer_cla_addr = strdup(cla_addr),
+		}
+	);
+
 	// UNUSED
 	(void)eid;
-	(void)cla_addr;
 
 	return UD3TN_OK;
 }

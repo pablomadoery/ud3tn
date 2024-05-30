@@ -4,8 +4,6 @@
 #include "ud3tn/cmdline.h"
 #include "ud3tn/common.h"
 #include "ud3tn/init.h"
-#include "ud3tn/result.h"
-#include "ud3tn/router.h"
 
 #include "aap2/aap2_agent.h"
 
@@ -52,15 +50,6 @@ void start_tasks(const struct ud3tn_cmdline_options *const opt)
 	LOGF_INFO("INIT: Configured to use EID \"%s\" and BPv%d",
 	     opt->eid, opt->bundle_version);
 
-	if (opt->mbs) {
-		struct router_config rc = router_get_config();
-
-		if (opt->mbs <= SIZE_MAX)
-			rc.global_mbs = (size_t)opt->mbs;
-
-		router_update_config(rc);
-	}
-
 	bundle_agent_interface.local_eid = opt->eid;
 
 	/* Initialize queues to communicate with the subsystems */
@@ -96,6 +85,7 @@ void start_tasks(const struct ud3tn_cmdline_options *const opt)
 			bundle_agent_interface.bundle_signaling_queue;
 	bundle_processor_task_params->local_eid =
 			bundle_agent_interface.local_eid;
+	bundle_processor_task_params->maximum_bundle_size_bytes = opt->mbs;
 	bundle_processor_task_params->status_reporting =
 			opt->status_reporting;
 	bundle_processor_task_params->allow_remote_configuration =

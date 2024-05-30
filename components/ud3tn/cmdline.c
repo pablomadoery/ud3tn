@@ -2,7 +2,6 @@
 #include "ud3tn/cmdline.h"
 #include "ud3tn/common.h"
 #include "ud3tn/eid.h"
-#include "ud3tn/router.h"
 
 #include "platform/hal_io.h"
 
@@ -295,7 +294,7 @@ static void print_usage_text(void)
 		"    [-s PATH --aap-socket PATH] [-S PATH --aap2-socket PATH]\n"
 		"    [-u, --usage] [-x, --bdm-secret-var]\n";
 
-	hal_io_message_printf(usage_text);
+	hal_io_message_printf("%s", usage_text);
 }
 
 static void print_help_text(void)
@@ -326,11 +325,11 @@ static void print_help_text(void)
 		"  -e " DEFAULT_EID " \\\n"
 		"  -l " STR(DEFAULT_BUNDLE_LIFETIME_S) " \\\n"
 		"  -L " STR(DEFAULT_LOG_LEVEL) " \\\n"
-		"  -m %lu \\\n"
+		"  -m 0 \\\n"
 		"  -s $PWD/" DEFAULT_AAP_SOCKET_FILENAME "\n"
 		"  -S $PWD/" DEFAULT_AAP2_SOCKET_FILENAME "\n"
 		"\n"
 		"Please report bugs to <contact@d3tn.com>.\n";
 
-	hal_io_message_printf(help_text, ROUTER_GLOBAL_MBS);
+	hal_io_message_printf("%s", help_text);
 }

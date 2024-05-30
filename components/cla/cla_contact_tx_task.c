@@ -86,67 +86,58 @@ static void cla_contact_tx_task(void *param)
 		if (hal_queue_receive(link->tx_queue_handle,
 				      &cmd, -1) == UD3TN_FAIL)
 			continue;
-		else if (cmd.type == TX_COMMAND_FINALIZE || !cmd.bundles)
+		else if (cmd.type == TX_COMMAND_FINALIZE || !cmd.bundle)
 			break;
 
-		struct routed_bundle_list *rbl = cmd.bundles;
+		struct bundle *b = cmd.bundle;
 
-		while (rbl) {
-			struct bundle *b = rbl->data;
+		prepare_bundle_for_forwarding(b);
+		LOGF_DEBUG(
+			"TX: Sending bundle %p via CLA %s",
+			b,
+			link->config->vtable->cla_name_get()
+		);
+		begin_packet_result = link->config->vtable->cla_begin_packet(
+			link,
+			b,
+			bundle_get_serialized_size(b),
+			cmd.cla_address
+		);
 
-			prepare_bundle_for_forwarding(b);
-			s = UD3TN_FAIL;
-			LOGF_DEBUG(
-				"TX: Sending bundle %p via CLA %s",
+		s = UD3TN_FAIL;
+
+		if (begin_packet_result == CLA_BEGIN_PACKET_OK)
+			s = bundle_serialize(
 				b,
-				link->config->vtable->cla_name_get()
+				cla_send_packet_data,
+				(void *)link
 			);
-			begin_packet_result = link->config->vtable->cla_begin_packet(
+
+		if (s == UD3TN_OK)
+			s = link->config->vtable->cla_end_packet(link);
+
+		if (begin_packet_result == CLA_BEGIN_PACKET_DONE || s == UD3TN_OK) {
+			bp_inform_tx(
+				signaling_queue,
+				b,
 				link,
-				b,
-				bundle_get_serialized_size(b),
-				cmd.cla_address
+				true
 			);
-
-			if (begin_packet_result == CLA_BEGIN_PACKET_OK)
-				s = bundle_serialize(
-					b,
-					cla_send_packet_data,
-					(void *)link
-				);
-
-			if (s == UD3TN_OK)
-				s = link->config->vtable->cla_end_packet(link);
-
-			if (begin_packet_result == CLA_BEGIN_PACKET_DONE || s == UD3TN_OK) {
-				bp_inform_tx(
-					signaling_queue,
-					b,
-					link,
-					true
-				);
-			} else {
-				bp_inform_tx(
-					signaling_queue,
-					b,
-					link,
-					false
-				);
-			}
-
-			struct routed_bundle_list *tmp = rbl;
-
-			rbl = rbl->next;
-			// Free the bundle list from the command step-by-step.
-			free(tmp);
-
-			if (rate_sleep_time_ms)
-				hal_task_delay(rate_sleep_time_ms);
+		} else {
+			bp_inform_tx(
+				signaling_queue,
+				b,
+				link,
+				false
+			);
 		}
 
+
+		if (rate_sleep_time_ms)
+			hal_task_delay(rate_sleep_time_ms);
+
 		// Free the attached CLA address - a copy is made by the
-		// contact manager because the contact containing the original
-		// copy may be deleted in the meantime.
+		// BPA because the original copy may be deleted in the meantime.
 		free(cmd.cla_address);
 	}
 
@@ -155,25 +146,15 @@ static void cla_contact_tx_task(void *param)
 
 	// Consume the rest of the queue
 	while (hal_queue_receive(link->tx_queue_handle, &cmd, 0) != UD3TN_FAIL) {
-		if (cmd.type == TX_COMMAND_BUNDLES) {
-			struct routed_bundle_list *rbl = cmd.bundles;
+		if (cmd.type == TX_COMMAND_BUNDLE) {
+			struct bundle *b = cmd.bundle;
 
-			while (rbl) {
-				struct bundle *b = rbl->data;
-
-				bp_inform_tx(
-					signaling_queue,
-					b,
-					link,
-					false
-				);
-
-				struct routed_bundle_list *tmp = rbl;
-
-				rbl = rbl->next;
-				free(tmp);
-			}
-
+			bp_inform_tx(
+				signaling_queue,
+				b,
+				link,
+				false
+			);
 			free(cmd.cla_address);
 		}
 	}
@@ -203,7 +184,7 @@ void cla_contact_tx_task_request_exit(QueueIdentifier_t queue)
 {
 	struct cla_contact_tx_task_command command = {
 		.type = TX_COMMAND_FINALIZE,
-		.bundles = NULL,
+		.bundle = NULL,
 		.cla_address = NULL,
 	};
 

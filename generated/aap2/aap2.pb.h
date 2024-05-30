@@ -40,10 +40,15 @@ typedef enum _aap2_DispatchReason {
     aap2_DispatchReason_DISPATCH_REASON_NO_FIB_ENTRY = 1,
     /* The link that should be used is currently not active or unusable. */
     aap2_DispatchReason_DISPATCH_REASON_LINK_INACTIVE = 2,
-    /* The CLA subsystem responded negatively to the next-hop request. */
-    aap2_DispatchReason_DISPATCH_REASON_CLA_LOOKUP_FAILED = 3,
-    /* The transmission was attempted but failed. */
-    aap2_DispatchReason_DISPATCH_REASON_TX_FAILED = 4
+    /* The CLA subsystem responded negatively to the next-hop TX request or no
+ applicable CLA and link could be determined for the given fragment. */
+    aap2_DispatchReason_DISPATCH_REASON_CLA_ENQUEUE_FAILED = 3,
+    /* The transmission was attempted by the CLA, but failed. */
+    aap2_DispatchReason_DISPATCH_REASON_TX_FAILED = 4,
+    /* The CLA transmission succeeded (this is an information to the BDM).
+ Note that this may concern the whole bundle (if determined to be sent
+ completely), or just a single fragment. */
+    aap2_DispatchReason_DISPATCH_REASON_TX_SUCCEEDED = 5
 } aap2_DispatchReason;
 
 /* The intended or currently-recorded status of a Link in the FIB. */
@@ -168,13 +173,40 @@ typedef struct _aap2_Bundle {
     uint64_t lifetime_ms;
 } aap2_Bundle;
 
-/* Message informing a BDM Client about a bundle that needs to be dispatched. */
+/* Message providing more information about the bundle to be dispatched, e.g.,
+ how large its wire representation and minimum fragment size are. */
+typedef struct _aap2_BundleDispatchInfo {
+    /* The amount of bytes that a wire representation of the bundle requires. */
+    uint64_t serialized_size;
+    /* The minimum size, in bytes, of the first bundle fragment, if fragmentation
+ is considered by the BDM. The first fragment contains all extension blocks
+ and, thus, always has a larger minimum size. If the bundle must not be
+ fragmented, this is equal to the serialized size of the bundle. */
+    uint64_t min_frag_size_first;
+    /* The minimum size, in bytes, of other bundle fragments, if fragmentation
+ is considered by the BDM. If the bundle must not be fragmented, this is
+ equal to zero. */
+    uint64_t min_frag_size_last;
+    /* The DTN timestamp at which the dispatch request was generated. */
+    uint64_t request_time_ms;
+    /* The DTN timestamp after which bundle expiration is assumed. */
+    uint64_t expiration_time_ms;
+} aap2_BundleDispatchInfo;
+
+/* Message informing a BDM Client about a bundle that can be dispatched.
+ Note that this may concern a whole bundle or just a single fragment after
+ a BDM has requested fragmentation. Not in all cases dispatching is required
+ (e.g., in the case of the "TX_SUCCEEDED" reason code, it is often not
+ desired to dispatch the bundle again). */
 typedef struct _aap2_DispatchRequest {
     /* The bundle to dispatch. */
     bool has_bundle;
     aap2_Bundle bundle;
     /* Specifies why the BDM was triggered this time. */
     aap2_DispatchReason reason;
+    /* Provides additional information about the dispatch request and the bundle. */
+    bool has_additional_information;
+    aap2_BundleDispatchInfo additional_information;
 } aap2_DispatchRequest;
 
 /* Message for initiating or informing about CLA link status changes. */
@@ -252,8 +284,14 @@ typedef struct _aap2_AAPResponse {
 /* Representation of an entry in the list of next hops of a DispatchResult. */
 typedef struct _aap2_DispatchResult_NextHopEntry {
     /* The next-hop node ID for the bundle. May be an ID such as "ud3tn:storage"
- that resolve to a special CLA. */
+ that resolves to a special CLA. */
     char *node_id;
+    /* The fragment offset for the fragment to be sent, as defined in RFC 9171.
+ Only set if the bundle to be sent is a fragment. */
+    uint64_t fragment_offset;
+    /* The length of the fragment to be sent.
+ Only set if the bundle to be sent is a fragment. */
+    uint64_t fragment_length;
 } aap2_DispatchResult_NextHopEntry;
 
 
@@ -271,8 +309,8 @@ extern "C" {
 #define _aap2_BundleADUFlags_ARRAYSIZE ((aap2_BundleADUFlags)(aap2_BundleADUFlags_BUNDLE_ADU_BPDU+1))
 
 #define _aap2_DispatchReason_MIN aap2_DispatchReason_DISPATCH_REASON_UNSPECIFIED
-#define _aap2_DispatchReason_MAX aap2_DispatchReason_DISPATCH_REASON_TX_FAILED
-#define _aap2_DispatchReason_ARRAYSIZE ((aap2_DispatchReason)(aap2_DispatchReason_DISPATCH_REASON_TX_FAILED+1))
+#define _aap2_DispatchReason_MAX aap2_DispatchReason_DISPATCH_REASON_TX_SUCCEEDED
+#define _aap2_DispatchReason_ARRAYSIZE ((aap2_DispatchReason)(aap2_DispatchReason_DISPATCH_REASON_TX_SUCCEEDED+1))
 
 #define _aap2_LinkStatus_MIN aap2_LinkStatus_LINK_STATUS_UNSPECIFIED
 #define _aap2_LinkStatus_MAX aap2_LinkStatus_LINK_STATUS_TEARDOWN
@@ -287,6 +325,7 @@ extern "C" {
 #define aap2_ConnectionConfig_auth_type_ENUMTYPE aap2_AuthType
 
 #define aap2_BundleADU_adu_flags_ENUMTYPE aap2_BundleADUFlags
+
 
 
 #define aap2_DispatchRequest_reason_ENUMTYPE aap2_DispatchReason
@@ -305,23 +344,25 @@ extern "C" {
 #define aap2_ConnectionConfig_init_default       {0, _aap2_AuthType_MIN, NULL, NULL, 0}
 #define aap2_BundleADU_init_default              {NULL, NULL, 0, 0, 0, _aap2_BundleADUFlags_MIN}
 #define aap2_Bundle_init_default                 {NULL, NULL, 0, 0, 0, 0, 0, 0}
-#define aap2_DispatchRequest_init_default        {false, aap2_Bundle_init_default, _aap2_DispatchReason_MIN}
+#define aap2_BundleDispatchInfo_init_default     {0, 0, 0, 0, 0}
+#define aap2_DispatchRequest_init_default        {false, aap2_Bundle_init_default, _aap2_DispatchReason_MIN, false, aap2_BundleDispatchInfo_init_default}
 #define aap2_Link_init_default                   {_aap2_LinkStatus_MIN, NULL, NULL}
 #define aap2_Keepalive_init_default              {0}
 #define aap2_AAPResponse_init_default            {_aap2_ResponseStatus_MIN, false, aap2_DispatchResult_init_default, false, aap2_Bundle_init_default}
 #define aap2_DispatchResult_init_default         {0, NULL}
-#define aap2_DispatchResult_NextHopEntry_init_default {NULL}
+#define aap2_DispatchResult_NextHopEntry_init_default {NULL, 0, 0}
 #define aap2_AAPMessage_init_zero                {0, {aap2_Welcome_init_zero}}
 #define aap2_Welcome_init_zero                   {NULL}
 #define aap2_ConnectionConfig_init_zero          {0, _aap2_AuthType_MIN, NULL, NULL, 0}
 #define aap2_BundleADU_init_zero                 {NULL, NULL, 0, 0, 0, _aap2_BundleADUFlags_MIN}
 #define aap2_Bundle_init_zero                    {NULL, NULL, 0, 0, 0, 0, 0, 0}
-#define aap2_DispatchRequest_init_zero           {false, aap2_Bundle_init_zero, _aap2_DispatchReason_MIN}
+#define aap2_BundleDispatchInfo_init_zero        {0, 0, 0, 0, 0}
+#define aap2_DispatchRequest_init_zero           {false, aap2_Bundle_init_zero, _aap2_DispatchReason_MIN, false, aap2_BundleDispatchInfo_init_zero}
 #define aap2_Link_init_zero                      {_aap2_LinkStatus_MIN, NULL, NULL}
 #define aap2_Keepalive_init_zero                 {0}
 #define aap2_AAPResponse_init_zero               {_aap2_ResponseStatus_MIN, false, aap2_DispatchResult_init_zero, false, aap2_Bundle_init_zero}
 #define aap2_DispatchResult_init_zero            {0, NULL}
-#define aap2_DispatchResult_NextHopEntry_init_zero {NULL}
+#define aap2_DispatchResult_NextHopEntry_init_zero {NULL, 0, 0}
 
 /* Field tags (for use in manual encoding/decoding) */
 #define aap2_Welcome_node_id_tag                 1
@@ -344,8 +385,14 @@ extern "C" {
 #define aap2_Bundle_fragment_offset_tag          6
 #define aap2_Bundle_total_adu_length_tag         7
 #define aap2_Bundle_lifetime_ms_tag              8
+#define aap2_BundleDispatchInfo_serialized_size_tag 1
+#define aap2_BundleDispatchInfo_min_frag_size_first_tag 2
+#define aap2_BundleDispatchInfo_min_frag_size_last_tag 3
+#define aap2_BundleDispatchInfo_request_time_ms_tag 4
+#define aap2_BundleDispatchInfo_expiration_time_ms_tag 5
 #define aap2_DispatchRequest_bundle_tag          1
 #define aap2_DispatchRequest_reason_tag          2
+#define aap2_DispatchRequest_additional_information_tag 3
 #define aap2_Link_status_tag                     1
 #define aap2_Link_peer_node_id_tag               2
 #define aap2_Link_peer_cla_addr_tag              3
@@ -360,6 +407,8 @@ extern "C" {
 #define aap2_AAPResponse_dispatch_result_tag     2
 #define aap2_AAPResponse_bundle_headers_tag      3
 #define aap2_DispatchResult_NextHopEntry_node_id_tag 1
+#define aap2_DispatchResult_NextHopEntry_fragment_offset_tag 2
+#define aap2_DispatchResult_NextHopEntry_fragment_length_tag 3
 
 /* Struct field encoding specification for nanopb */
 #define aap2_AAPMessage_FIELDLIST(X, a) \
@@ -414,12 +463,23 @@ X(a, STATIC,   SINGULAR, UINT64,   lifetime_ms,       8)
 #define aap2_Bundle_CALLBACK NULL
 #define aap2_Bundle_DEFAULT NULL
 
+#define aap2_BundleDispatchInfo_FIELDLIST(X, a) \
+X(a, STATIC,   SINGULAR, UINT64,   serialized_size,   1) \
+X(a, STATIC,   SINGULAR, UINT64,   min_frag_size_first,   2) \
+X(a, STATIC,   SINGULAR, UINT64,   min_frag_size_last,   3) \
+X(a, STATIC,   SINGULAR, UINT64,   request_time_ms,   4) \
+X(a, STATIC,   SINGULAR, UINT64,   expiration_time_ms,   5)
+#define aap2_BundleDispatchInfo_CALLBACK NULL
+#define aap2_BundleDispatchInfo_DEFAULT NULL
+
 #define aap2_DispatchRequest_FIELDLIST(X, a) \
 X(a, STATIC,   OPTIONAL, MESSAGE,  bundle,            1) \
-X(a, STATIC,   SINGULAR, UENUM,    reason,            2)
+X(a, STATIC,   SINGULAR, UENUM,    reason,            2) \
+X(a, STATIC,   OPTIONAL, MESSAGE,  additional_information,   3)
 #define aap2_DispatchRequest_CALLBACK NULL
 #define aap2_DispatchRequest_DEFAULT NULL
 #define aap2_DispatchRequest_bundle_MSGTYPE aap2_Bundle
+#define aap2_DispatchRequest_additional_information_MSGTYPE aap2_BundleDispatchInfo
 
 #define aap2_Link_FIELDLIST(X, a) \
 X(a, STATIC,   SINGULAR, UENUM,    status,            1) \
@@ -449,7 +509,9 @@ X(a, POINTER,  REPEATED, MESSAGE,  next_hops,         1)
 #define aap2_DispatchResult_next_hops_MSGTYPE aap2_DispatchResult_NextHopEntry
 
 #define aap2_DispatchResult_NextHopEntry_FIELDLIST(X, a) \
-X(a, POINTER,  SINGULAR, STRING,   node_id,           1)
+X(a, POINTER,  SINGULAR, STRING,   node_id,           1) \
+X(a, STATIC,   SINGULAR, UINT64,   fragment_offset,   2) \
+X(a, STATIC,   SINGULAR, UINT64,   fragment_length,   3)
 #define aap2_DispatchResult_NextHopEntry_CALLBACK NULL
 #define aap2_DispatchResult_NextHopEntry_DEFAULT NULL
 
@@ -458,6 +520,7 @@ extern const pb_msgdesc_t aap2_Welcome_msg;
 extern const pb_msgdesc_t aap2_ConnectionConfig_msg;
 extern const pb_msgdesc_t aap2_BundleADU_msg;
 extern const pb_msgdesc_t aap2_Bundle_msg;
+extern const pb_msgdesc_t aap2_BundleDispatchInfo_msg;
 extern const pb_msgdesc_t aap2_DispatchRequest_msg;
 extern const pb_msgdesc_t aap2_Link_msg;
 extern const pb_msgdesc_t aap2_Keepalive_msg;
@@ -471,6 +534,7 @@ extern const pb_msgdesc_t aap2_DispatchResult_NextHopEntry_msg;
 #define aap2_ConnectionConfig_fields &aap2_ConnectionConfig_msg
 #define aap2_BundleADU_fields &aap2_BundleADU_msg
 #define aap2_Bundle_fields &aap2_Bundle_msg
+#define aap2_BundleDispatchInfo_fields &aap2_BundleDispatchInfo_msg
 #define aap2_DispatchRequest_fields &aap2_DispatchRequest_msg
 #define aap2_Link_fields &aap2_Link_msg
 #define aap2_Keepalive_fields &aap2_Keepalive_msg
@@ -489,6 +553,8 @@ extern const pb_msgdesc_t aap2_DispatchResult_NextHopEntry_msg;
 /* aap2_AAPResponse_size depends on runtime parameters */
 /* aap2_DispatchResult_size depends on runtime parameters */
 /* aap2_DispatchResult_NextHopEntry_size depends on runtime parameters */
+#define AAP2_AAP2_AAP2_PB_H_MAX_SIZE             aap2_BundleDispatchInfo_size
+#define aap2_BundleDispatchInfo_size             55
 #define aap2_Keepalive_size                      0
 
 #ifdef __cplusplus

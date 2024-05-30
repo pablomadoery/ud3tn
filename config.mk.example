@@ -96,6 +96,12 @@
 # AAPMessage that it sends to a Client (before closing the connection).
 #CPPFLAGS += -DAAP2_AGENT_TIMEOUT_MS=1000
 
+# The minimum number of characters the pre-shared administrative secret for
+# FIB and BDM operations is allowed to have. In debug builds, not providing
+# a secret or providing a secret that is too short will only trigger a warning,
+# while in release builds the program will abort.
+#CPPFLAGS += -DAAP2_MINIMUM_PRE_SHARED_SECRET_LENGTH=16
+
 # The sink identifier of the config agent for dtn-scheme EIDs.
 #CPPFLAGS += -DAGENT_ID_CONFIG_DTN=\"config\"
 
@@ -129,6 +135,10 @@
 
 # The maximum length of the bundle processor queue until it starts blocking.
 #CPPFLAGS += -DBUNDLE_QUEUE_LENGTH=10
+
+# The maximum number of milliseconds the bundle processor blocks when writing
+# into the bundle transmission queue.
+#CPPFLAGS += -DBUNDLE_SEND_TIMEOUT_MS=10
 
 # Whether or not to close an active connection after the end of a contact.
 # Note that closure by the other peer may often not be recognized and, thus,

@@ -11,20 +11,29 @@
 
 // The minimum length of the pre-shared administrative secret in case it is
 // enabled. (In release builds this is enforced.)
-#define MINIMUM_PRE_SHARED_SECRET_LENGTH 16
+#ifndef AAP2_MINIMUM_PRE_SHARED_SECRET_LENGTH
+#define AAP2_MINIMUM_PRE_SHARED_SECRET_LENGTH 16
+#endif // AAP2_MINIMUM_PRE_SHARED_SECRET_LENGTH
 
 // See AAP 2.0 proto
 enum bundle_dispatch_reason {
 	DISPATCH_REASON_NO_FIB_ENTRY = 1,
 	DISPATCH_REASON_LINK_INACTIVE = 2,
-	DISPATCH_REASON_CLA_LOOKUP_FAILED = 3,
+	DISPATCH_REASON_CLA_ENQUEUE_FAILED = 3,
 	DISPATCH_REASON_TX_FAILED = 4,
+	DISPATCH_REASON_TX_SUCCEEDED = 5,
+};
+
+struct dispatch_next_hop {
+	char *node_id;
+	uint64_t fragment_offset;
+	uint64_t fragment_length;
 };
 
 struct dispatch_result {
 	enum bundle_dispatch_reason orig_reason;
 	int next_hop_count;
-	char *next_hops[];
+	struct dispatch_next_hop next_hops[];
 };
 
 /**

@@ -42,6 +42,10 @@ message AAPMessage {
     // NOTE: FUTURE EXTENSION: Message for informing a FIB-authorized Client
     // of the FIB contents in a "bulk manner".
     // FIBInfo fib_info = 7;
+
+    // NOTE: FUTURE EXTENSION: Request system info such as active CLAs, max.
+    // bundle sizes, bundle perf. counters, ... (special auth.)
+    // SystemInfoRequest sys_info_request = 8;
   }
 }
 
@@ -179,6 +183,8 @@ message Bundle {
 
   // NOTE: FUTURE EXTENSION: Further bundle metadata fields, potentially
   // extension blocks.
+  // NOTE: FUTURE EXTENSION: Option to make this only contain the minimal
+  // amount of information needed to uniquely identify the bundle.
 }
 
 // The reason why a DispatchRequest was sent.
@@ -192,20 +198,57 @@ enum DispatchReason {
   // The link that should be used is currently not active or unusable.
   DISPATCH_REASON_LINK_INACTIVE = 2;
 
-  // The CLA subsystem responded negatively to the next-hop request.
-  DISPATCH_REASON_CLA_LOOKUP_FAILED = 3;
+  // The CLA subsystem responded negatively to the next-hop TX request or no
+  // applicable CLA and link could be determined for the given fragment.
+  DISPATCH_REASON_CLA_ENQUEUE_FAILED = 3;
 
-  // The transmission was attempted but failed.
+  // The transmission was attempted by the CLA, but failed.
   DISPATCH_REASON_TX_FAILED = 4;
+
+  // The CLA transmission succeeded (this is an information to the BDM).
+  // Note that this may concern the whole bundle (if determined to be sent
+  // completely), or just a single fragment.
+  DISPATCH_REASON_TX_SUCCEEDED = 5;
 }
 
-// Message informing a BDM Client about a bundle that needs to be dispatched.
+// Message providing more information about the bundle to be dispatched, e.g.,
+// how large its wire representation and minimum fragment size are.
+message BundleDispatchInfo {
+  // The amount of bytes that a wire representation of the bundle requires.
+  uint64 serialized_size = 1;
+
+  // The minimum size, in bytes, of the first bundle fragment, if fragmentation
+  // is considered by the BDM. The first fragment contains all extension blocks
+  // and, thus, always has a larger minimum size. If the bundle must not be
+  // fragmented, this is equal to the serialized size of the bundle.
+  uint64 min_frag_size_first = 2;
+
+  // The minimum size, in bytes, of other bundle fragments, if fragmentation
+  // is considered by the BDM. If the bundle must not be fragmented, this is
+  // equal to zero.
+  uint64 min_frag_size_last = 3;
+
+  // The DTN timestamp at which the dispatch request was generated.
+  uint64 request_time_ms = 4;
+
+  // The DTN timestamp after which bundle expiration is assumed.
+  uint64 expiration_time_ms = 5;
+}
+
+// Message informing a BDM Client about a bundle that can be dispatched.
+// Note that this may concern a whole bundle or just a single fragment after
+// a BDM has requested fragmentation. Not in all cases dispatching is required
+// (e.g., in the case of the "TX_SUCCEEDED" reason code, it is often not
+// desired to dispatch the bundle again).
 message DispatchRequest {
   // The bundle to dispatch.
   Bundle bundle = 1;
 
   // Specifies why the BDM was triggered this time.
   DispatchReason reason = 2;
+
+  // Provides additional information about the dispatch request and the bundle.
+  BundleDispatchInfo additional_information = 3;
 }
 
 // The intended or currently-recorded status of a Link in the FIB.
@@ -325,8 +368,14 @@ message DispatchResult {
   // Representation of an entry in the list of next hops of a DispatchResult.
   message NextHopEntry {
     // The next-hop node ID for the bundle. May be an ID such as "ud3tn:storage"
-    // that resolve to a special CLA.
+    // that resolves to a special CLA.
     string node_id = 1;
+    // The fragment offset for the fragment to be sent, as defined in RFC 9171.
+    // Only set if the bundle to be sent is a fragment.
+    uint64 fragment_offset = 2;
+    // The length of the fragment to be sent.
+    // Only set if the bundle to be sent is a fragment.
+    uint64 fragment_length = 3;
   }
 
   // The next hop node for the bundle, which must be directly connected.

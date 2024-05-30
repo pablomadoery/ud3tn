@@ -3,7 +3,6 @@
 #define BUNDLEFRAGMENTER_H_INCLUDED
 
 #include "ud3tn/bundle.h"
-#include "ud3tn/node.h"
 
 #include <stdbool.h>
 #include <stdint.h>

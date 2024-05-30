@@ -4,7 +4,6 @@
 #include "bundle6/parser.h"
 
 #include "ud3tn/bundle.h"
-#include "ud3tn/node.h"
 
 #include "platform/hal_time.h"
 

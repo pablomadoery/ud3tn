@@ -21,6 +21,9 @@ PB_BIND(aap2_BundleADU, aap2_BundleADU, AUTO)
 PB_BIND(aap2_Bundle, aap2_Bundle, AUTO)
 
 
+PB_BIND(aap2_BundleDispatchInfo, aap2_BundleDispatchInfo, AUTO)
+
+
 PB_BIND(aap2_DispatchRequest, aap2_DispatchRequest, AUTO)
 
 

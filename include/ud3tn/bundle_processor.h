@@ -4,24 +4,17 @@
 
 #include "ud3tn/agent_manager.h"
 #include "ud3tn/bundle.h"
-#include "ud3tn/node.h"
-#include "ud3tn/router.h"
+#include "ud3tn/fib.h"
 
 #include "platform/hal_types.h"
 
 #include <stdbool.h>
 #include <stdint.h>
 
-// Contact dropping / failed forwarding policy
-enum failed_forwarding_policy {
-	POLICY_DROP,
-	POLICY_TRY_RE_SCHEDULE
-};
-
-// Default policy for re-scheduling bundles on dropped contacts, etc.
-#ifndef FAILED_FORWARD_POLICY
-#define FAILED_FORWARD_POLICY POLICY_DROP
-#endif // FAILED_FORWARD_POLICY
+// Blocks the BP if bundle cannot be enqueued -> 10 ms in worst case by default.
+#ifndef BUNDLE_SEND_TIMEOUT_MS
+#define BUNDLE_SEND_TIMEOUT_MS 10
+#endif // BUNDLE_SEND_TIMEOUT_MS
 
 // Interface to the bundle agent, provided to other agents and the CLA.
 struct bundle_agent_interface {
@@ -38,9 +31,10 @@ enum bundle_processor_signal_type {
 	BP_SIGNAL_AGENT_DEREGISTER,
 	BP_SIGNAL_NEW_LINK_ESTABLISHED,
 	BP_SIGNAL_LINK_DOWN,
-	BP_SIGNAL_CONTACT_OVER,
 	BP_SIGNAL_AGENT_REGISTER_RPC,
 	BP_SIGNAL_AGENT_DEREGISTER_RPC,
+	BP_SIGNAL_BUNDLE_BDM_DISPATCH,
+	BP_SIGNAL_FIB_UPDATE_REQUEST,
 };
 
 // for performing (de)register operations
@@ -49,20 +43,27 @@ struct agent_manager_parameters {
 	struct agent agent;
 };
 
+struct fib_association {
+	char *node_id;
+	char *cla_addr;
+	enum fib_link_status desired_status;
+};
+
 struct bundle_processor_signal {
 	enum bundle_processor_signal_type type;
 	enum bundle_status_report_reason reason;
 	struct bundle *bundle;
 	char *peer_cla_addr;
 	struct agent_manager_parameters *agent_manager_params;
-	struct contact *contact;
-	struct router_command *router_cmd;
+	struct dispatch_result *dispatch_result;
+	struct fib_association *fib_request;
 };
 
 struct bundle_processor_task_parameters {
 	QueueIdentifier_t signaling_queue;
 	struct agent_manager *agent_manager;
 	const char *local_eid;
+	uint64_t maximum_bundle_size_bytes;
 	bool status_reporting;
 	bool allow_remote_configuration;
 };
@@ -122,18 +123,6 @@ struct bp_context;
  */
 enum ud3tn_result bundle_processor_bundle_dispatch(
 	void *bp_context, struct bundle *bundle);
-
-/**
- * Process a router command. Note that this must only be executed from the BP
- * thread.
- *
- * @param bp_context The bundle processor state; needs to be passed-through.
- * @param cmd The router command to be executed.
- *
- * @note Only to be used by agents from the BP task (not thread safe).
- */
-void bundle_processor_handle_router_command(
-	void *bp_context, struct router_command *cmd);
 
 /**
  * The main function of the BP task.

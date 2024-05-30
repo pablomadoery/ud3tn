@@ -4,9 +4,6 @@
 #include "ud3tn/common.h"
 #include "ud3tn/eid.h"
 
-#include "agents/config_agent.h"
-#include "agents/application_agent.h"
-
 #include "platform/hal_io.h"
 
 #include <stdbool.h>
@@ -66,9 +63,9 @@ struct agent_manager *agent_manager_create(const char *const local_nid,
 			LOG_ERROR("AgentManager: Insecure configuration, abort!");
 			return NULL;
 		}
-	} else if (strlen(adm_secret) < MINIMUM_PRE_SHARED_SECRET_LENGTH) {
+	} else if (strlen(adm_secret) < AAP2_MINIMUM_PRE_SHARED_SECRET_LENGTH) {
 		LOGF_WARN("AgentManager: AAP 2.0 secret shorter than %d characters - may be insecure!",
-			  MINIMUM_PRE_SHARED_SECRET_LENGTH);
+			  AAP2_MINIMUM_PRE_SHARED_SECRET_LENGTH);
 		if (!IS_DEBUG_BUILD) {
 			LOG_ERROR("AgentManager: Insecure configuration, abort!");
 			return NULL;
