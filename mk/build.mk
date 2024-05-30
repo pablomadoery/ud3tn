@@ -19,6 +19,10 @@ $(eval $(call addComponentWithRules,components/platform/$(PLATFORM)))
 $(eval $(call addComponentWithRules,components/spp))
 $(eval $(call addComponentWithRules,components/ud3tn))
 
+ifndef DISABLE_SQLITE_STORAGE
+    $(eval $(call addComponentWithRules,components/cla/storage))
+endif
+
 NANOPB_SOURCES := \
 	pb_common.c \
 	pb_encode.c \

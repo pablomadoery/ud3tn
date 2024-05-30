@@ -97,6 +97,7 @@ Use the `--recursive` option if you `git clone` the project or run
 
 1. Install or unpack the build toolchain
    - Install GNU `make`, `gcc` and `binutils`.
+   - Install the `sqlite` development package (including `sqlite3.h` and `libsqlite3.so`).
    - For building with Clang, additionally install a recent version of `clang` and `llvm`.
 
 2. Configure the local build toolchain in `config.mk` (optional for most systems)
