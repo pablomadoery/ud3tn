@@ -852,33 +852,33 @@ static enum ud3tn_result sqlite_init(
 	}
 
 	// Open database connections and create the tables
-	sqlite3 *rx_db;
-	sqlite3 *tx_db;
-	sqlite3 *agent_db;
+	sqlite3 *rx_db = NULL;
+	sqlite3 *tx_db = NULL;
+	sqlite3 *agent_db = NULL;
 
 	if (sqlite3_config(SQLITE_CONFIG_MULTITHREAD) != SQLITE_OK) {
 		LOG_ERROR(
 			"SQLiteCLA: Failed to set SQLITE_CONFIG_SERIALIZED (SQLite needs to be compiled with the SQLITE_THREADSAFE=1 compile-time option)"
 		);
-		goto failed_queue_delete;
+		goto failed;
 	}
 
 	if (sqlite3_open(filename, &tx_db) != SQLITE_OK) {
 		LOGF_ERROR("SQLiteCLA: Failed to open database file: %s", sqlite3_errmsg(tx_db));
-		goto failed_queue_delete;
+		goto failed;
 	}
 	if (sqlite3_open_v2(filename, &rx_db, SQLITE_OPEN_READONLY, NULL) != SQLITE_OK) {
 		LOGF_ERROR("SQLiteCLA: Failed to open database file: %s", sqlite3_errmsg(rx_db));
-		goto failed_queue_delete;
+		goto failed;
 	}
 	if (sqlite3_open(filename, &agent_db) != SQLITE_OK) {
 		LOGF_ERROR("SQLiteCLA: Failed to open database file: %s", sqlite3_errmsg(agent_db));
-		goto failed_queue_delete;
+		goto failed;
 	}
 
 	if (sqlite3_exec(tx_db, SQL_CREATE_TABLE, 0, 0, NULL) != SQLITE_OK) {
 		LOGF_ERROR("SQLiteCLA: Failed to create table: %s", sqlite3_errmsg(tx_db));
-		goto failed_db_close;
+		goto failed;
 	}
 
 	// Enable WAL jounral mode to prevent SQLITE_BUSY
@@ -889,38 +889,16 @@ static enum ud3tn_result sqlite_init(
 			"SQLiteCLA: Failed to enable WAL journal mode: %s",
 			sqlite3_errmsg(tx_db)
 		);
-		goto failed_db_close;
+		goto failed;
 	}
 	sqlite3_busy_timeout(rx_db, CLA_SQLITE_BUSY_TIMEOUT_MS);
 	sqlite3_busy_timeout(tx_db, CLA_SQLITE_BUSY_TIMEOUT_MS);
 	sqlite3_busy_timeout(agent_db, CLA_SQLITE_BUSY_TIMEOUT_MS);
 
-	// Initialize the link configuration
-	config->link = malloc(sizeof(struct sqlite_link));
-	if (!config->link) {
-		LOG_ERROR("SQLiteCLA: Failed to allocate sqlite_link");
-		goto failed_db_close;
-	}
-	if (sqlite_link_init(config->link, &config->base, rx_db, tx_db, agent_queue) != UD3TN_OK) {
-		LOG_ERROR("SQLiteCLA: Failed to initialize sqlite_link");
-		goto failed_link_free;
-	}
-
-	// Register the CLA
-	bundle_processor_inform(
-		bundle_agent_interface->bundle_signaling_queue,
-		(struct bundle_processor_signal) {
-			.type = BP_SIGNAL_NEW_LINK_ESTABLISHED,
-			.peer_cla_addr = cla_get_cla_addr_from_link(
-				&config->link->base
-			),
-		}
-	);
-
 	struct sqlite_agent_params *agent_params = malloc(sizeof(struct sqlite_agent_params));
 	if (!agent_params) {
 		LOG_ERROR("SQLiteCLA: Failed to allocate sqlite_agent_params");
-		goto failed_link_free;
+		goto failed;
 	}
 	agent_params->sink_identifier =
 		get_eid_scheme(bundle_agent_interface->local_eid) == EID_SCHEME_IPN
@@ -928,24 +906,32 @@ static enum ud3tn_result sqlite_init(
 			: AGENT_ID_SQLITE_DTN;
 	agent_params->db = agent_db;
 	agent_params->cla_queue = agent_queue;
-
 	// Initialize the SQLite agent
 	if (sqlite_agent_setup(bundle_agent_interface, agent_params) != 0) {
 		LOG_ERROR("SQLiteCLA: Failed to initialize SQLiteAgent");
 		// NOTE: `sqlite_agent_setup` has called `free()` on `agent_params` at this point.
-		goto failed_link_free;
+		goto failed;
 	}
-
 	config->agent = agent_params;
+
+	// Initialize the link configuration
+	config->link = malloc(sizeof(struct sqlite_link));
+	if (!config->link) {
+		LOG_ERROR("SQLiteCLA: Failed to allocate sqlite_link");
+		goto failed;
+	}
+	if (sqlite_link_init(config->link, &config->base, rx_db, tx_db, agent_queue) != UD3TN_OK) {
+		LOG_ERROR("SQLiteCLA: Failed to initialize sqlite_link");
+		goto failed;
+	}
 
 	return UD3TN_OK;
 
-failed_link_free:
+failed:
 	free(config->link);
-failed_db_close:
 	sqlite3_close(rx_db);
 	sqlite3_close(tx_db);
-failed_queue_delete:
+	sqlite3_close(agent_db);
 	hal_queue_delete(agent_queue);
 
 	return UD3TN_FAIL;
