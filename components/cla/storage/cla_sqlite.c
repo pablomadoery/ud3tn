@@ -36,6 +36,12 @@ static const char *SQL_INSERT_INTO = (
 	"INSERT INTO bundles(source, destination, creation_timestamp, sequence_number, fragment_offset, payload_length, bundle) VALUES (?, ?, ?, ?, ?, ?, ?);"
 );
 
+const char *SQL_SELECT_BY_PK = (
+	"SELECT rowid from bundles WHERE source=? AND destination=? AND creation_timestamp=? AND sequence_number=? AND fragment_offset=? AND payload_length=?;"
+);
+
+const char *SQL_SELECT_BY_DESTINATION = "SELECT rowid from bundles WHERE destination GLOB ?";
+
 struct sqlite_bundle_blob {
 	sqlite3_blob *blob;
 	sqlite3_int64 size;
@@ -421,22 +427,104 @@ static size_t sqlite_forward_to_specific_parser(
 	return result;
 }
 
-static enum ud3tn_result begin_select_transation(
+static enum ud3tn_result prepare_id_filter_statement(
 	struct sqlite_link *link,
 	struct cla_sqlite_command *cmd)
 {
-	const char *sql = "SELECT rowid from bundles WHERE destination GLOB ?";
-	const char *eid_glob = cmd->storage_call.bundle_filter.metadata.eid_glob;
 	sqlite3 *db = link->rx_db;
 	sqlite3_stmt *stmt = link->select_stmt;
+	CompoundBundleId id = cmd->storage_call.bundle_filter.id;
 
-	if (sqlite3_exec(db, "BEGIN TRANSACTION;", NULL, NULL, NULL) != SQLITE_OK) {
-		LOGF_ERROR("SQLiteCLA: Failed to BEGIN TRANSACTION: %s", sqlite3_errmsg(db));
+	if (!id.source_eid || !id.destination_eid) {
+		LOG_ERROR("SQLiteCLA: id.source_eid or id.destination_eid is NULL");
 		return UD3TN_FAIL;
 	}
 
-	if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) != SQLITE_OK) {
-		LOGF_ERROR("SQLiteAgent: Failed to prepare SQL statement: %s", sqlite3_errmsg(db));
+	if (sqlite3_prepare_v2(db, SQL_SELECT_BY_PK, -1, &stmt, NULL) != SQLITE_OK) {
+		LOGF_ERROR("SQLiteCLA: Failed to prepare SQL statement: %s", sqlite3_errmsg(db));
+		return UD3TN_FAIL;
+	}
+
+	if (sqlite3_bind_text(
+		stmt, 1, id.source_eid, strlen(id.source_eid), SQLITE_TRANSIENT
+	) != SQLITE_OK) {
+		LOGF_ERROR(
+			"SQLiteCLA: Failed to bind source column: %s",
+			sqlite3_errmsg(db)
+		);
+		sqlite3_clear_bindings(stmt);
+		return UD3TN_FAIL;
+	}
+
+	if (sqlite3_bind_text(
+		stmt, 2, id.destination_eid, strlen(id.destination_eid), SQLITE_TRANSIENT
+	) != SQLITE_OK) {
+		LOGF_ERROR(
+			"SQLiteCLA: Failed to bind destination column: %s",
+			sqlite3_errmsg(db)
+		);
+		sqlite3_clear_bindings(stmt);
+		return UD3TN_FAIL;
+	}
+
+	if (sqlite3_bind_int64(stmt, 3, id.creation_timestamp) != SQLITE_OK) {
+		LOGF_ERROR(
+			"SQLiteCLA: Failed to bind creation_timestamp column: %llu",
+			sqlite3_errmsg(db)
+		);
+		sqlite3_clear_bindings(stmt);
+		return UD3TN_FAIL;
+	}
+
+	if (sqlite3_bind_int64(stmt, 4, id.sequence_number) != SQLITE_OK) {
+		LOGF_ERROR(
+			"SQLiteCLA: Failed to bind sequence_number column: %llu",
+			sqlite3_errmsg(db)
+		);
+		sqlite3_clear_bindings(stmt);
+		return UD3TN_FAIL;
+	}
+
+	if (sqlite3_bind_int64(stmt, 5, id.fragment_offset) != SQLITE_OK) {
+		LOGF_ERROR(
+			"SQLiteCLA: Failed to bind fragment_offset column: %llu",
+			sqlite3_errmsg(db)
+		);
+		sqlite3_clear_bindings(stmt);
+		return UD3TN_FAIL;
+	}
+
+	if (sqlite3_bind_int64(stmt, 6, id.payload_length) != SQLITE_OK) {
+		LOGF_ERROR(
+			"SQLiteCLA: Failed to bind payload_length column: %llu",
+			sqlite3_errmsg(db)
+		);
+		sqlite3_clear_bindings(stmt);
+		return UD3TN_FAIL;
+	}
+
+	link->select_stmt = stmt;
+
+	return UD3TN_OK;
+}
+
+static enum ud3tn_result prepare_metadata_filter_statement(
+	struct sqlite_link *link,
+	struct cla_sqlite_command *cmd)
+{
+	sqlite3 *db = link->rx_db;
+	sqlite3_stmt *stmt = link->select_stmt;
+	BundleMetadataFilter metadata = cmd->storage_call.bundle_filter.metadata;
+
+	if (!metadata.eid_glob) {
+		LOG_ERROR("SQLiteCLA: metadata.eid_glob is NULL");
+		return UD3TN_FAIL;
+	}
+
+	const char *eid_glob = metadata.eid_glob;
+
+	if (sqlite3_prepare_v2(db, SQL_SELECT_BY_DESTINATION, -1, &stmt, NULL) != SQLITE_OK) {
+		LOGF_ERROR("SQLiteCLA: Failed to prepare SQL statement: %s", sqlite3_errmsg(db));
 		return UD3TN_FAIL;
 	}
 
@@ -447,7 +535,7 @@ static enum ud3tn_result begin_select_transation(
 		stmt, 1, eid_glob, strlen(eid_glob), SQLITE_TRANSIENT
 	) != SQLITE_OK) {
 		LOGF_ERROR(
-			"SQLiteAgent: Failed to bind destination column: %s",
+			"SQLiteCLA: Failed to bind destination column: %s",
 			sqlite3_errmsg(db)
 		);
 		sqlite3_clear_bindings(stmt);
@@ -475,6 +563,39 @@ static enum ud3tn_result rollback_select_transaction(struct sqlite_link *link)
 	return UD3TN_OK;
 }
 
+static enum ud3tn_result begin_select_transation(
+	struct sqlite_link *link,
+	struct cla_sqlite_command *cmd)
+{
+	sqlite3 *db = link->rx_db;
+
+	if (sqlite3_exec(db, "BEGIN TRANSACTION;", NULL, NULL, NULL) != SQLITE_OK) {
+		LOGF_ERROR("SQLiteCLA: Failed to BEGIN TRANSACTION: %s", sqlite3_errmsg(db));
+		return UD3TN_FAIL;
+	}
+
+	switch (cmd->storage_call.which_bundle_filter) {
+	case StorageCall_id_tag:
+		if (prepare_id_filter_statement(link, cmd) != UD3TN_OK) {
+			rollback_select_transaction(link);
+			return UD3TN_FAIL;
+		}
+		break;
+	case StorageCall_metadata_tag:
+		if (prepare_metadata_filter_statement(link, cmd) != UD3TN_OK) {
+			rollback_select_transaction(link);
+			return UD3TN_FAIL;
+		}
+		break;
+	default:
+		LOG_DEBUG("SQLiteCLA: Invalid bundle_filter option");
+		rollback_select_transaction(link);
+		return UD3TN_FAIL;
+	};
+
+	return UD3TN_OK;
+}
+
 static enum ud3tn_result end_select_transaction(
 	struct sqlite_link *link)
 {
@@ -482,7 +603,7 @@ static enum ud3tn_result end_select_transaction(
 
 	if (sqlite3_finalize(link->select_stmt) != SQLITE_OK) {
 		LOGF_ERROR(
-			"SQLiteAgent: Failed to finalize SELECT statement: %s",
+			"SQLiteCLA: Failed to finalize SELECT statement: %s",
 			sqlite3_errmsg(db)
 		);
 		rollback_select_transaction(link);
