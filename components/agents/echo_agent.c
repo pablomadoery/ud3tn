@@ -4,6 +4,7 @@
 #include "platform/hal_io.h"
 #include "platform/hal_time.h"
 
+#include "ud3tn/agent_manager.h"
 #include "ud3tn/agent_util.h"
 #include "ud3tn/bundle_processor.h"
 #include "ud3tn/common.h"
@@ -83,22 +84,26 @@ int echo_agent_setup(struct bundle_agent_interface *const bai,
 	params->last_bundle_sequence_number = 0;
 
 	const struct agent agent = {
+		.auth_trx = true,
+		.is_subscriber = true,
 		.sink_identifier = (
 			params->is_ipn
 			? AGENT_ID_ECHO_IPN
 			: AGENT_ID_ECHO_DTN
 		),
-		.callback = callback,
+		.trx_callback = callback,
 		.param = params,
 	};
-	const int rv = bundle_processor_perform_agent_action(
+	const agent_no_t rv = bundle_processor_perform_agent_action(
 		bai->bundle_signaling_queue,
 		BP_SIGNAL_AGENT_REGISTER,
-		agent,
-		false
+		agent
 	);
 
-	if (rv)
+	if (rv == AGENT_NO_INVALID) {
 		free(params);
-	return rv;
+		return -1;
+	}
+
+	return 0;
 }

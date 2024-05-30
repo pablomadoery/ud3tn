@@ -61,6 +61,7 @@ struct ud3tn_cmdline_options {
 	char *aap_node; // e.g.: 127.0.0.1
 	char *aap_service; // e.g.: 4242
 	char *aap2_socket; // e.g.: /tmp/ud3tn.aap2.socket
+	char *aap2_bdm_secret;
 	uint8_t bundle_version;
 	uint8_t log_level;
 	bool status_reporting;

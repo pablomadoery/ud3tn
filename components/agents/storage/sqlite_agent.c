@@ -296,21 +296,26 @@ enum ud3tn_result sqlite_agent_setup(
 	struct sqlite_agent_params *params)
 {
 	const struct agent agent = {
+		.auth_trx = true,
+		.is_subscriber = true,
 		.sink_identifier = params->sink_identifier,
-		.callback = sqlite_agent_callback,
+		.trx_callback = sqlite_agent_callback,
 		.param = params,
 	};
 
-	if (bundle_processor_perform_agent_action(
+	agent_no_t agent_no = bundle_processor_perform_agent_action(
 		bai->bundle_signaling_queue,
 		BP_SIGNAL_AGENT_REGISTER,
-		agent,
-		false
-	)) {
+		agent
+	);
+
+	if (agent_no == AGENT_NO_INVALID) {
 		LOG_ERROR("SQLiteAgent: Failed to register with the bundle processor");
 		free(params);
 		return UD3TN_FAIL;
 	}
+
+	params->registered_agent_no = agent_no;
 
 	return UD3TN_OK;
 }

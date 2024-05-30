@@ -9,6 +9,9 @@
 
 #include "platform/hal_types.h"
 
+#include <stdbool.h>
+#include <stdint.h>
+
 // Contact dropping / failed forwarding policy
 enum failed_forwarding_policy {
 	POLICY_DROP,
@@ -58,48 +61,86 @@ struct bundle_processor_signal {
 
 struct bundle_processor_task_parameters {
 	QueueIdentifier_t signaling_queue;
+	struct agent_manager *agent_manager;
 	const char *local_eid;
 	bool status_reporting;
 	bool allow_remote_configuration;
 };
 
+/**
+ * Send the specified signal to the BP.
+ *
+ * @param bundle_processor_signaling_queue The BP signaling queue.
+ * @param signal The signal to be sent.
+ */
 void bundle_processor_inform(
 	QueueIdentifier_t bundle_processor_signaling_queue,
 	const struct bundle_processor_signal signal);
 
 /**
- * @brief Instruct the BP to interact with the agent manager state
+ * Instruct the BP to interact with the agent manager state.
  *
- * @param bundle_processor_signaling_queue Handle to the signaling queue of
- *	the BP task
- * @param type BP_SIGNAL_AGENT_REGISTER or BP_SIGNAL_AGENT_DRREGISTER
- * @param agent The agent parameters to be passed to the BP
- * @param wait_for_feedback If true, block and wait for the feedback of the BP
+ * @param signaling_queue Handle to the signaling queue of
+ *                        the BP task.
+ * @param type BP_SIGNAL_AGENT_REGISTER or BP_SIGNAL_AGENT_DEREGISTER.
+ * @param agent The agent parameters to be passed to the BP.
+ *
+ * @return The agent number (an internal identifier), or AGENT_NO_INVALID on
+ *         error.
  */
-int bundle_processor_perform_agent_action(
+agent_no_t bundle_processor_perform_agent_action(
 	QueueIdentifier_t signaling_queue,
 	enum bundle_processor_signal_type type,
-	const struct agent agent,
-	bool wait_for_feedback);
+	const struct agent agent);
+
+/**
+ * Instruct the BP to interact with the agent manager state asynchronously.
+ *
+ * @param signaling_queue Handle to the signaling queue of
+ *                        the BP task.
+ * @param type BP_SIGNAL_AGENT_REGISTER or BP_SIGNAL_AGENT_DEREGISTER.
+ * @param agent The agent parameters to be passed to the BP.
+ *
+ * @return 0 when the signal was sent successfully, -1 on error.
+ */
+int bundle_processor_perform_agent_action_async(
+	QueueIdentifier_t signaling_queue,
+	enum bundle_processor_signal_type type,
+	const struct agent agent);
 
 // Forward declaration of internal opaque struct. Only to be used by agents
 // from the BP task (not thread safe).
 struct bp_context;
 
 /**
- * @brief Dispatch a bundle - only to be executed from the BP thread.
+ * Dispatch a bundle. Note that this must only be executed from the BP thread.
+ *
+ * @param bp_context The bundle processor state; needs to be passed-through.
+ * @param bundle The bundle to be dispatched.
+ *
  * @note Only to be used by agents from the BP task (not thread safe).
  */
 enum ud3tn_result bundle_processor_bundle_dispatch(
 	void *bp_context, struct bundle *bundle);
 
 /**
- * @brief Process a router command - only to be executed by the config agent.
+ * Process a router command. Note that this must only be executed from the BP
+ * thread.
+ *
+ * @param bp_context The bundle processor state; needs to be passed-through.
+ * @param cmd The router command to be executed.
+ *
  * @note Only to be used by agents from the BP task (not thread safe).
  */
 void bundle_processor_handle_router_command(
 	void *bp_context, struct router_command *cmd);
 
+/**
+ * The main function of the BP task.
+ *
+ * @param param The BP task parameters (a pointer to a structure of type
+ *              struct bundle_processor_task_parameters).
+ */
 void bundle_processor_task(void *param);
 
 #endif /* BUNDLEPROCESSOR_H_INCLUDED */

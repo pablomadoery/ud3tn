@@ -60,6 +60,7 @@ struct application_agent_comm_config {
 	int socket_fd;
 	int bundle_pipe_fd[2];
 	char *registered_agent_id;
+	agent_no_t registered_agent_no;
 	uint64_t last_bundle_timestamp_ms;
 	uint64_t last_bundle_sequence_number;
 };
@@ -132,6 +133,7 @@ static void application_agent_listener_task(void *const param)
 		child_config->last_bundle_timestamp_ms = 0;
 		child_config->last_bundle_sequence_number = 0;
 		child_config->registered_agent_id = NULL;
+		child_config->registered_agent_no = AGENT_NO_INVALID;
 
 		if (pipe(child_config->bundle_pipe_fd) == -1) {
 			LOG_ERRNO("AppAgent", "pipe()", errno);
@@ -211,18 +213,19 @@ static void agent_msg_recv(struct bundle_adu data, void *param,
 	}
 }
 
-static int register_sink(char *sink_identifier,
+static agent_no_t register_sink(char *sink_identifier,
 	struct application_agent_comm_config *config)
 {
 	return bundle_processor_perform_agent_action(
 		config->parent->bundle_agent_interface->bundle_signaling_queue,
 		BP_SIGNAL_AGENT_REGISTER,
 		(struct agent){
+			.auth_trx = true,
+			.is_subscriber = true,
 			.sink_identifier = sink_identifier,
-			.callback = agent_msg_recv,
+			.trx_callback = agent_msg_recv,
 			.param = config,
-		},
-		true
+		}
 	);
 }
 
@@ -240,9 +243,11 @@ static void deregister_sink(struct application_agent_comm_config *config)
 		config->parent->bundle_agent_interface->bundle_signaling_queue,
 		BP_SIGNAL_AGENT_DEREGISTER,
 		(struct agent){
+			.auth_trx = true,
+			.is_subscriber = true,
 			.sink_identifier = config->registered_agent_id,
-		},
-		true
+			.agent_no = config->registered_agent_no,
+		}
 	);
 
 	free(config->registered_agent_id);
@@ -282,11 +287,14 @@ static int16_t process_aap_message(
 
 		deregister_sink(config);
 
-		if (register_sink(msg.eid, config)) {
+		const agent_no_t reg_agent_no = register_sink(msg.eid, config);
+
+		if (reg_agent_no == AGENT_NO_INVALID) {
 			LOG_INFO("AppAgent: Registration request declined.");
 			response.type = AAP_MESSAGE_NACK;
 		} else {
 			config->registered_agent_id = msg.eid;
+			config->registered_agent_no = reg_agent_no;
 			msg.eid = NULL; // take over freeing of EID
 			response.type = AAP_MESSAGE_ACK;
 		}

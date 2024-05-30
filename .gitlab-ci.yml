@@ -188,7 +188,9 @@ integration-test-posix-release:
         - bash test/dockerfiles/prepare_for_test.sh . /ud3tn_build type=release optimize=yes
         - cd /ud3tn_build
         - rm -f ./ud3tn.socket ./ud3tn.aap2.socket
-        - build/posix/ud3tn --allow-remote-config &
+        # NOTE: TEST_AAP2_BDM_SECRET is also recognized by the integration test
+        - export TEST_AAP2_BDM_SECRET=very_secure_secret
+        - build/posix/ud3tn --bdm-secret-var TEST_AAP2_BDM_SECRET --allow-remote-config &
         - source /ud3tn_venv/bin/activate
         - pip install -e "pyd3tn"
         - pip install -e "python-ud3tn-utils"

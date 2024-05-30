@@ -17,6 +17,7 @@ from .helpers import (
     AAP2_SECRET,
     AAP2_SOCKET,
     TEST_AAP2,
+    AAP2_BDM_SECRET,
 )
 
 WAIT_TIMEOUT = 3
@@ -128,6 +129,33 @@ def test_aap2_fail_on_wrong_secret():
                 pass
             else:
                 assert False, "did not fail as expected"
+
+
+@pytest.mark.skipif(AAP2_BDM_SECRET is None,
+                    reason="AAP2_BDM_SECRET not specified")
+def test_aap2_succeed_on_admin_secret():
+    rpc_client = AAP2UnixClient(address=AAP2_SOCKET)
+    sub_client = AAP2UnixClient(address=AAP2_SOCKET)
+    with rpc_client:
+        with sub_client:
+            s1 = rpc_client.configure(
+                AAP2_AGENT_ID + "-b5",
+                subscribe=False,
+            )
+            # Test reconfiguration with correct secret returning it correctly
+            s2 = sub_client.configure(
+                AAP2_AGENT_ID + "-b5",
+                subscribe=True,
+                secret=s1,
+            )
+            assert s1 == s2
+            # Test providing admin secret
+            s3 = rpc_client.configure(
+                AAP2_AGENT_ID + "-b5",
+                subscribe=False,
+                secret=AAP2_BDM_SECRET,
+            )
+            assert s3 == AAP2_BDM_SECRET
 
 
 @pytest.mark.skipif(not TEST_AAP2, reason="TEST_AAP2 disabled via environment")

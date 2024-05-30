@@ -24,6 +24,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -34,7 +35,7 @@ enum bundle_handling_result {
 };
 
 struct bp_context {
-	QueueIdentifier_t out_queue;
+	struct agent_manager *agent_manager;
 	const char *local_eid;
 	char *local_eid_prefix;
 	bool local_eid_is_ipn;
@@ -146,22 +147,20 @@ void bundle_processor_inform(
 	hal_queue_push_to_back(bundle_processor_signaling_queue, &signal);
 }
 
-int bundle_processor_perform_agent_action(
+agent_no_t bundle_processor_perform_agent_action(
 	QueueIdentifier_t signaling_queue,
 	enum bundle_processor_signal_type type,
-	const struct agent agent,
-	bool wait_for_feedback)
+	const struct agent agent)
 {
-	ASSERT((type == BP_SIGNAL_AGENT_REGISTER && agent.callback) ||
-	       type == BP_SIGNAL_AGENT_DEREGISTER ||
-	       type == BP_SIGNAL_AGENT_REGISTER_RPC ||
-	       type == BP_SIGNAL_AGENT_DEREGISTER_RPC);
+	ASSERT(type == BP_SIGNAL_AGENT_REGISTER ||
+	       type == BP_SIGNAL_AGENT_DEREGISTER);
 
 	struct agent_manager_parameters *const aaps = malloc(
 		sizeof(struct agent_manager_parameters)
 	);
+
 	if (!aaps)
-		return -1;
+		return AGENT_NO_INVALID;
 
 	aaps->agent = agent;
 	aaps->feedback_queue = NULL;
@@ -171,17 +170,15 @@ int bundle_processor_perform_agent_action(
 		.agent_manager_params = aaps,
 	};
 
-	if (!wait_for_feedback) {
-		bundle_processor_inform(signaling_queue, signal);
-		return 0;
-	}
-
-	QueueIdentifier_t feedback_queue = hal_queue_create(1, sizeof(int));
-	int result;
+	agent_no_t result;
+	QueueIdentifier_t feedback_queue = hal_queue_create(
+		1,
+		sizeof(agent_no_t)
+	);
 
 	if (!feedback_queue) {
 		free(aaps);
-		return -1;
+		return AGENT_NO_INVALID;
 	}
 
 	aaps->feedback_queue = feedback_queue;
@@ -196,7 +193,35 @@ int bundle_processor_perform_agent_action(
 	// hal_queue_receive with timeout == -1 should never fail, continue
 	// anyway in release mode
 	ASSERT(false);
-	return -1;
+	return AGENT_NO_INVALID;
+}
+
+int bundle_processor_perform_agent_action_async(
+	QueueIdentifier_t signaling_queue,
+	enum bundle_processor_signal_type type,
+	const struct agent agent)
+{
+	ASSERT(type == BP_SIGNAL_AGENT_REGISTER ||
+	       type == BP_SIGNAL_AGENT_DEREGISTER);
+
+	struct agent_manager_parameters *const aaps = malloc(
+		sizeof(struct agent_manager_parameters)
+	);
+
+	if (!aaps)
+		return -1;
+
+	aaps->agent = agent;
+	aaps->feedback_queue = NULL;
+
+	struct bundle_processor_signal signal = {
+		.type = type,
+		.agent_manager_params = aaps,
+	};
+
+	bundle_processor_inform(signaling_queue, signal);
+
+	return 0;
 }
 
 void bundle_processor_handle_router_command(
@@ -231,7 +256,7 @@ void bundle_processor_task(void * const param)
 		(struct bundle_processor_task_parameters *)param;
 	struct bundle_processor_signal signal;
 	struct bp_context ctx = {
-		.out_queue = NULL,
+		.agent_manager = p->agent_manager,
 		.local_eid = p->local_eid,
 		.local_eid_prefix = NULL,
 		.status_reporting = p->status_reporting,
@@ -302,7 +327,7 @@ static inline void handle_signal(
 	const struct bundle_processor_signal signal)
 {
 	struct agent_manager_parameters *aaps;
-	int feedback;
+	agent_no_t agent_feedback;
 
 	switch (signal.type) {
 	case BP_SIGNAL_BUNDLE_INCOMING:
@@ -327,38 +352,28 @@ static inline void handle_signal(
 		break;
 	case BP_SIGNAL_AGENT_REGISTER:
 		aaps = signal.agent_manager_params;
-		feedback = agent_register(
-			aaps->agent,
-			true
+		agent_feedback = agent_register(
+			ctx->agent_manager,
+			aaps->agent
 		);
 		if (aaps->feedback_queue)
-			hal_queue_push_to_back(aaps->feedback_queue, &feedback);
+			hal_queue_push_to_back(
+				aaps->feedback_queue,
+				&agent_feedback
+			);
 		free(aaps);
 		break;
 	case BP_SIGNAL_AGENT_DEREGISTER:
 		aaps = signal.agent_manager_params;
-		feedback = agent_deregister(aaps->agent.sink_identifier, true);
-		if (aaps->feedback_queue)
-			hal_queue_push_to_back(aaps->feedback_queue, &feedback);
-		free(aaps);
-		break;
-	case BP_SIGNAL_AGENT_REGISTER_RPC:
-		aaps = signal.agent_manager_params;
-		ASSERT(aaps->agent.callback == NULL);
-		ASSERT(aaps->agent.param == NULL);
-		feedback = agent_register(
-			aaps->agent,
-			false
+		agent_feedback = agent_deregister(
+			ctx->agent_manager,
+			aaps->agent.agent_no
 		);
 		if (aaps->feedback_queue)
-			hal_queue_push_to_back(aaps->feedback_queue, &feedback);
-		free(aaps);
-		break;
-	case BP_SIGNAL_AGENT_DEREGISTER_RPC:
-		aaps = signal.agent_manager_params;
-		feedback = agent_deregister(aaps->agent.sink_identifier, false);
-		if (aaps->feedback_queue)
-			hal_queue_push_to_back(aaps->feedback_queue, &feedback);
+			hal_queue_push_to_back(
+				aaps->feedback_queue,
+				&agent_feedback
+			);
 		free(aaps);
 		break;
 	case BP_SIGNAL_NEW_LINK_ESTABLISHED:
@@ -910,7 +925,7 @@ static void bundle_deliver_adu(const struct bp_context *const ctx, struct bundle
 				agent_id,
 				adu.length
 			);
-			agent_forward(agent_id, adu, ctx);
+			agent_forward(ctx->agent_manager, agent_id, adu, ctx);
 		} else if (record != NULL) {
 			LOGF_INFO(
 				"BundleProcessor: Received administrative record of unknown type %u, discarding.",
@@ -934,7 +949,7 @@ static void bundle_deliver_adu(const struct bp_context *const ctx, struct bundle
 		agent_id,
 		adu.length
 	);
-	agent_forward(agent_id, adu, ctx);
+	agent_forward(ctx->agent_manager, agent_id, adu, ctx);
 }
 
 /* 5.13 (BPv7) */

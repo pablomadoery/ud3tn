@@ -9,6 +9,7 @@ void testud3tn(void)
 	RUN_TEST_GROUP(routingTable);
 	RUN_TEST_GROUP(eid);
 	RUN_TEST_GROUP(fib);
+	RUN_TEST_GROUP(agent_manager);
 	RUN_TEST_GROUP(crc);
 	RUN_TEST_GROUP(bundle6Create);
 	RUN_TEST_GROUP(bundle6ParserSerializer);

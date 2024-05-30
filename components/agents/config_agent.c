@@ -2,6 +2,7 @@
 #include "agents/config_agent.h"
 #include "agents/config_parser.h"
 
+#include "ud3tn/agent_manager.h"
 #include "ud3tn/bundle_processor.h"
 #include "ud3tn/common.h"
 #include "ud3tn/eid.h"
@@ -74,19 +75,20 @@ int config_agent_setup(
 	ca_param->allow_remote_configuration = allow_remote_configuration;
 
 	const struct agent agent = {
+		.auth_trx = true,
+		.is_subscriber = true,
 		.sink_identifier = (
 			is_ipn
 			? AGENT_ID_CONFIG_IPN
 			: AGENT_ID_CONFIG_DTN
 		),
-		.callback = callback,
+		.trx_callback = callback,
 		.param = ca_param,
 	};
-	const int rv = bundle_processor_perform_agent_action(
+	const int rv = bundle_processor_perform_agent_action_async(
 		bundle_processor_signaling_queue,
 		BP_SIGNAL_AGENT_REGISTER,
-		agent,
-		false
+		agent
 	);
 
 	if (rv) {

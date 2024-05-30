@@ -61,6 +61,7 @@ struct aap2_agent_comm_config {
 
 	bool is_subscriber;
 	char *registered_eid;
+	agent_no_t registered_agent_no;
 	char *secret;
 	int keepalive_timeout_ms;
 
@@ -156,6 +157,7 @@ static void aap2_agent_listener_task(void *const param)
 		child_config->last_bundle_sequence_number = 0;
 		child_config->is_subscriber = false;
 		child_config->registered_eid = NULL;
+		child_config->registered_agent_no = AGENT_NO_INVALID;
 		child_config->secret = NULL;
 		child_config->keepalive_timeout_ms = -1; // infinite
 
@@ -256,26 +258,23 @@ static void agent_msg_recv(struct bundle_adu data, void *param,
 	}
 }
 
-static int register_sink(const char *sink_identifier, bool is_subscriber,
+static agent_no_t register_sink(const char *sink_identifier, bool is_subscriber,
 			 const char *secret,
 			 struct aap2_agent_comm_config *config)
 {
 	return bundle_processor_perform_agent_action(
 		config->parent->bundle_agent_interface->bundle_signaling_queue,
-		(
-			is_subscriber
-			? BP_SIGNAL_AGENT_REGISTER
-			: BP_SIGNAL_AGENT_REGISTER_RPC
-		),
+		BP_SIGNAL_AGENT_REGISTER,
 		(struct agent) {
+			.auth_trx = true,
+			.is_subscriber = is_subscriber,
 			// NOTE that both sink_identifier and secret have to be
 			// valid for the full duration of the registration!
 			.sink_identifier = sink_identifier,
 			.secret = secret,
-			.callback = is_subscriber ? agent_msg_recv : NULL,
+			.trx_callback = is_subscriber ? agent_msg_recv : NULL,
 			.param = is_subscriber ? config : NULL,
-		},
-		true
+		}
 	);
 }
 
@@ -295,14 +294,14 @@ static void deregister_sink(struct aap2_agent_comm_config *config)
 
 	ASSERT(bundle_processor_perform_agent_action(
 		config->parent->bundle_agent_interface->bundle_signaling_queue,
-		(
-			config->is_subscriber
-			? BP_SIGNAL_AGENT_DEREGISTER
-			: BP_SIGNAL_AGENT_DEREGISTER_RPC
-		),
-		(struct agent){ .sink_identifier = agent_id },
-		true
-	) == 0);
+		BP_SIGNAL_AGENT_DEREGISTER,
+		(struct agent){
+			.auth_trx = true,
+			.is_subscriber = config->is_subscriber,
+			.sink_identifier = agent_id,
+			.agent_no = config->registered_agent_no,
+		}
+	) != AGENT_NO_INVALID);
 
 	free(config->registered_eid);
 	config->registered_eid = NULL;
@@ -358,12 +357,20 @@ static aap2_ResponseStatus process_configure_msg(
 		return aap2_ResponseStatus_RESPONSE_STATUS_INVALID_REQUEST;
 	}
 
-	if (register_sink(sink_id, msg->is_subscriber, msg->secret, config)) {
+	const agent_no_t reg_agent_no = register_sink(
+		sink_id,
+		msg->is_subscriber,
+		msg->secret,
+		config
+	);
+
+	if (reg_agent_no == AGENT_NO_INVALID) {
 		LOG_INFO("AAP2Agent: Registration request declined.");
 		return aap2_ResponseStatus_RESPONSE_STATUS_UNAUTHORIZED;
 	}
 
 	config->registered_eid = msg->endpoint_id;
+	config->registered_agent_no = reg_agent_no;
 	msg->endpoint_id = NULL; // take over freeing
 	config->secret = msg->secret;
 	msg->secret = NULL; // take over freeing

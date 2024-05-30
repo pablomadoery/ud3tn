@@ -20,6 +20,7 @@
 
 struct sqlite_agent_params {
 	char *sink_identifier;
+	agent_no_t registered_agent_no;
 	sqlite3 *db;
 	QueueIdentifier_t cla_queue;
 };

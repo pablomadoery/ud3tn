@@ -137,9 +137,8 @@ static enum ud3tn_result sqlite_terminate(struct cla_config *config)
 		config->bundle_agent_interface->bundle_signaling_queue,
 		BP_SIGNAL_AGENT_DEREGISTER,
 		(struct agent){
-			.sink_identifier = sqlite_config->agent->sink_identifier,
-		},
-		true
+			.agent_no = sqlite_config->agent->registered_agent_no,
+		}
 	);
 
 	// Signal the termination of RX/TX task

@@ -73,6 +73,18 @@ void start_tasks(const struct ud3tn_cmdline_options *const opt)
 		abort();
 	}
 
+	// NOTE: Must be called before launching the BP which calls the function
+	// to register agents from its thread.
+	struct agent_manager *am = agent_manager_create(
+		bundle_agent_interface.local_eid,
+		opt->aap2_bdm_secret
+	);
+
+	if (!am) {
+		LOG_ERROR("INIT: Agent Manager could not be initialized!");
+		abort();
+	}
+
 	struct bundle_processor_task_parameters *bundle_processor_task_params =
 		malloc(sizeof(struct bundle_processor_task_parameters));
 
@@ -88,10 +100,7 @@ void start_tasks(const struct ud3tn_cmdline_options *const opt)
 			opt->status_reporting;
 	bundle_processor_task_params->allow_remote_configuration =
 			opt->allow_remote_configuration;
-
-	// NOTE: Must be called before launching the BP which calls the function
-	// to register agents from its thread.
-	agent_manager_init(bundle_agent_interface.local_eid);
+	bundle_processor_task_params->agent_manager = am;
 
 	const enum ud3tn_result bp_task_result = hal_task_create(
 		bundle_processor_task,
