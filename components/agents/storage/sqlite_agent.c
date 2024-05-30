@@ -39,12 +39,17 @@ static enum ud3tn_result delete_bundles_by_id(sqlite3 *db, CompoundBundleId *id)
 		return UD3TN_FAIL;
 	}
 
-	if (sqlite_begin_exclusive_transaction_retry(db) != UD3TN_OK)
+	if (sqlite3_exec(db, "BEGIN IMMEDIATE TRANSACTION;", NULL, NULL, NULL) != SQLITE_OK) {
+		LOGF_ERROR(
+			"SQLiteAgent: Failed to BEGIN IMMEDIATE TRANSACTION: %s",
+			sqlite3_errmsg(db)
+		);
 		return UD3TN_FAIL;
+	}
 
 	if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) != SQLITE_OK) {
 		LOGF_ERROR("SQLiteAgent: Failed to prepare SQL statement: %s", sqlite3_errmsg(db));
-		return UD3TN_FAIL;
+		goto rollback;
 	}
 
 	if (sqlite3_bind_text(
@@ -54,8 +59,7 @@ static enum ud3tn_result delete_bundles_by_id(sqlite3 *db, CompoundBundleId *id)
 			"SQLiteAgent: Failed to bind source column: %s",
 			sqlite3_errmsg(db)
 		);
-		sqlite3_clear_bindings(stmt);
-		return UD3TN_FAIL;
+		goto rollback;
 	}
 
 	if (sqlite3_bind_text(
@@ -65,8 +69,7 @@ static enum ud3tn_result delete_bundles_by_id(sqlite3 *db, CompoundBundleId *id)
 			"SQLiteAgent: Failed to bind destination column: %s",
 			sqlite3_errmsg(db)
 		);
-		sqlite3_clear_bindings(stmt);
-		return UD3TN_FAIL;
+		goto rollback;
 	}
 
 	if (sqlite3_bind_int64(stmt, 3, id->creation_timestamp) != SQLITE_OK) {
@@ -74,8 +77,7 @@ static enum ud3tn_result delete_bundles_by_id(sqlite3 *db, CompoundBundleId *id)
 			"SQLiteAgent: Failed to bind creation_timestamp column: %llu",
 			sqlite3_errmsg(db)
 		);
-		sqlite3_clear_bindings(stmt);
-		return UD3TN_FAIL;
+		goto rollback;
 	}
 
 	if (sqlite3_bind_int64(stmt, 4, id->sequence_number) != SQLITE_OK) {
@@ -83,8 +85,7 @@ static enum ud3tn_result delete_bundles_by_id(sqlite3 *db, CompoundBundleId *id)
 			"SQLiteAgent: Failed to bind sequence_number column: %llu",
 			sqlite3_errmsg(db)
 		);
-		sqlite3_clear_bindings(stmt);
-		return UD3TN_FAIL;
+		goto rollback;
 	}
 
 	if (sqlite3_bind_int64(stmt, 5, id->fragment_offset) != SQLITE_OK) {
@@ -92,8 +93,7 @@ static enum ud3tn_result delete_bundles_by_id(sqlite3 *db, CompoundBundleId *id)
 			"SQLiteAgent: Failed to bind fragment_offset column: %llu",
 			sqlite3_errmsg(db)
 		);
-		sqlite3_clear_bindings(stmt);
-		return UD3TN_FAIL;
+		goto rollback;
 	}
 
 	if (sqlite3_bind_int64(stmt, 6, id->payload_length) != SQLITE_OK) {
@@ -101,41 +101,40 @@ static enum ud3tn_result delete_bundles_by_id(sqlite3 *db, CompoundBundleId *id)
 			"SQLiteAgent: Failed to bind payload_length column: %llu",
 			sqlite3_errmsg(db)
 		);
-		sqlite3_clear_bindings(stmt);
-		return UD3TN_FAIL;
+		goto rollback;
 	}
 
 	// Retry to execute the delete statement
-	if (sqlite_step_retry(db, stmt) != SQLITE_DONE)
-		return UD3TN_FAIL;
+	if (sqlite3_step(stmt) != SQLITE_DONE)
+		goto rollback;
 
 	if (sqlite3_finalize(stmt) != SQLITE_OK) {
 		LOGF_ERROR(
 			"SQLiteAgent: Failed to finalize delete statement: %s",
 			sqlite3_errmsg(db)
 		);
-		return UD3TN_FAIL;
+		goto rollback;
 	}
 
-	if (sqlite_end_transaction_retry(db) != UD3TN_OK)
-		return UD3TN_FAIL;
+	if (sqlite3_exec(db, "END TRANSACTION;", NULL, NULL, NULL) != SQLITE_OK) {
+		LOGF_ERROR("SQLiteAgent: Failed to END TRANSACTION: %s", sqlite3_errmsg(db));
+		goto rollback;
+	}
 
 	return UD3TN_OK;
+
+rollback:
+	sqlite3_clear_bindings(stmt);
+	if (sqlite3_exec(db, "ROLLBACK TRANSACTION;", NULL, NULL, NULL) != SQLITE_OK)
+		LOGF_ERROR("SQLiteAgent: Failed to ROLLBACK TRANSACTION: %s", sqlite3_errmsg(db));
+
+	return UD3TN_FAIL;
 }
 
 static enum ud3tn_result delete_bundles_by_metadata(sqlite3 *db, BundleMetadataFilter *metadata)
 {
 	sqlite3_stmt *stmt;
 	const char *sql = "DELETE FROM bundles WHERE destination GLOB ?";
-
-	if (sqlite_begin_exclusive_transaction_retry(db) != UD3TN_OK)
-		return UD3TN_FAIL;
-
-	if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) != SQLITE_OK) {
-		LOGF_ERROR("SQLiteAgent: Failed to prepare SQL statement: %s", sqlite3_errmsg(db));
-		return UD3TN_FAIL;
-	}
-
 	char *eid_glob = metadata->eid_glob;
 
 	if (!eid_glob) {
@@ -143,30 +142,53 @@ static enum ud3tn_result delete_bundles_by_metadata(sqlite3 *db, BundleMetadataF
 		return UD3TN_FAIL;
 	}
 
-	if (sqlite3_bind_text(stmt, 1, eid_glob, strlen(eid_glob), NULL) != SQLITE_OK) {
+
+	if (sqlite3_exec(db, "BEGIN IMMEDIATE TRANSACTION;", NULL, NULL, NULL) != SQLITE_OK) {
 		LOGF_ERROR(
-			"SQLiteAgent: Failed to bind destination column: %s",
+			"SQLiteAgent: Failed to BEGIN IMMEDIATE TRANSACTION: %s",
 			sqlite3_errmsg(db)
 		);
 		return UD3TN_FAIL;
 	}
 
+	if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) != SQLITE_OK) {
+		LOGF_ERROR("SQLiteAgent: Failed to prepare SQL statement: %s", sqlite3_errmsg(db));
+		goto rollback;
+	}
+
+	if (sqlite3_bind_text(stmt, 1, eid_glob, strlen(eid_glob), NULL) != SQLITE_OK) {
+		LOGF_ERROR(
+			"SQLiteAgent: Failed to bind destination column: %s",
+			sqlite3_errmsg(db)
+		);
+		goto rollback;
+	}
+
 	// Retry to execute the delete statement
-	if (sqlite_step_retry(db, stmt) != SQLITE_DONE)
-		return UD3TN_FAIL;
+	if (sqlite3_step(stmt) != SQLITE_DONE)
+		goto rollback;
 
 	if (sqlite3_finalize(stmt) != SQLITE_OK) {
 		LOGF_ERROR(
 			"SQLiteAgent: Failed to finalize delete statement: %s",
 			sqlite3_errmsg(db)
 		);
-		return UD3TN_FAIL;
+		goto rollback;
 	}
 
-	if (sqlite_end_transaction_retry(db) != UD3TN_OK)
-		return UD3TN_FAIL;
+	if (sqlite3_exec(db, "END TRANSACTION;", NULL, NULL, NULL) != SQLITE_OK) {
+		LOGF_ERROR("SQLiteAgent: Failed to END TRANSACTION: %s", sqlite3_errmsg(db));
+		goto rollback;
+	}
 
 	return UD3TN_OK;
+
+rollback:
+	sqlite3_clear_bindings(stmt);
+	if (sqlite3_exec(db, "ROLLBACK TRANSACTION;", NULL, NULL, NULL) != SQLITE_OK)
+		LOGF_ERROR("SQLiteAgent: Failed to ROLLBACK TRANSACTION: %s", sqlite3_errmsg(db));
+
+	return UD3TN_FAIL;
 }
 
 static enum ud3tn_result storage_operation_delete_bundles(sqlite3 *db, StorageCall *cmd)

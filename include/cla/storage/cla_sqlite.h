@@ -18,6 +18,10 @@
 #define CLA_SQLITE_AGENT_QUEUE_LENGTH 10
 #endif // CLA_SQLITE_AGENT_QUEUE_LENGTH
 
+#ifndef CLA_SQLITE_BUSY_TIMEOUT_MS
+#define CLA_SQLITE_BUSY_TIMEOUT_MS 1
+#endif // CLA_SQLITE_BUSY_TIMEOUT
+
 enum cla_sqlite_command_type {
 	SQLITE_COMMAND_UNDEFINED,    /* 0x00 */
 	SQLITE_COMMAND_STORAGE_CALL, /* 0x01 */
@@ -28,13 +32,6 @@ struct cla_sqlite_command {
 	enum cla_sqlite_command_type type;
 	StorageCall storage_call;
 };
-
-
-enum ud3tn_result sqlite_begin_exclusive_transaction_retry(sqlite3 *db);
-
-enum ud3tn_result sqlite_end_transaction_retry(sqlite3 *db);
-
-enum ud3tn_result sqlite_step_retry(sqlite3 *db, sqlite3_stmt *stmt);
 
 const char *sqlite_name_get(void);
 
