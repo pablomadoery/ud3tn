@@ -19,6 +19,7 @@
 #include "platform/hal_task.h"
 #include "platform/hal_types.h"
 
+#include "ud3tn/bundle.h"
 #include "ud3tn/bundle_processor.h"
 #include "ud3tn/cmdline.h"
 #include "ud3tn/common.h"
@@ -550,8 +551,13 @@ static enum ud3tn_result bibe_end_scheduled_contact(
 	return UD3TN_OK;
 }
 
-void bibe_begin_packet(struct cla_link *link, size_t length, char *cla_addr)
+void bibe_begin_packet(struct cla_link *link,
+		       const struct bundle *const bundle,
+		       size_t length,
+		       char *cla_addr)
 {
+	(void)bundle;
+
 	struct cla_tcp_link *const tcp_link = (struct cla_tcp_link *)link;
 
 	// Init strtok and get cla address

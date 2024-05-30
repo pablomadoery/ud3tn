@@ -8,6 +8,7 @@
 #include "cla/posix/cla_tcp_common.h"
 #include "cla/bibe_proto.h"
 
+#include "ud3tn/bundle.h"
 #include "ud3tn/bundle_processor.h"
 
 #include <stddef.h>
@@ -30,7 +31,10 @@ void bibe_reset_parsers(struct cla_link *link);
 size_t bibe_forward_to_specific_parser(struct cla_link *link,
 				       const uint8_t *buffer, size_t length);
 
-void bibe_begin_packet(struct cla_link *link, size_t length, char *cla_addr);
+void bibe_begin_packet(struct cla_link *link,
+		       const struct bundle *const bundle,
+		       size_t length,
+		       char *cla_addr);
 
 void bibe_end_packet(struct cla_link *link);
 

@@ -92,6 +92,7 @@ static void cla_contact_tx_task(void *param)
 			struct bundle *b = rbl->data;
 
 			prepare_bundle_for_forwarding(b);
+			s = UD3TN_FAIL;
 			LOGF_DEBUG(
 				"TX: Sending bundle %p via CLA %s",
 				b,
@@ -99,6 +100,7 @@ static void cla_contact_tx_task(void *param)
 			);
 			link->config->vtable->cla_begin_packet(
 				link,
+				b,
 				bundle_get_serialized_size(b),
 				cmd.cla_address
 			);

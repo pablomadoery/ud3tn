@@ -537,8 +537,13 @@ static enum ud3tn_result mtcp_end_scheduled_contact(
 	return UD3TN_OK;
 }
 
-void mtcp_begin_packet(struct cla_link *link, size_t length, char *cla_addr)
+void mtcp_begin_packet(struct cla_link *link,
+		       const struct bundle *const bundle,
+		       size_t length,
+		       char *cla_addr)
 {
+	(void)bundle;
+
 	struct cla_tcp_link *const tcp_link = (struct cla_tcp_link *)link;
 
 	const size_t BUFFER_SIZE = 9; // max. for uint64_t

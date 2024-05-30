@@ -15,6 +15,7 @@
 #include "platform/hal_semaphore.h"
 #include "platform/hal_task.h"
 
+#include "ud3tn/bundle.h"
 #include "ud3tn/bundle_processor.h"
 #include "ud3tn/cmdline.h"
 #include "ud3tn/common.h"
@@ -760,8 +761,13 @@ static size_t tcpclv3_forward_to_specific_parser(struct cla_link *link,
  * TX
  */
 
-static void tcpclv3_begin_packet(struct cla_link *link, size_t length, char *cla_addr)
+static void tcpclv3_begin_packet(struct cla_link *link,
+				 const struct bundle *const bundle,
+				 size_t length,
+				 char *cla_addr)
 {
+	(void)bundle;
+
 	struct tcpclv3_contact_parameters *const param =
 		(struct tcpclv3_contact_parameters *)link;
 

@@ -4,6 +4,7 @@
 
 #include "cla/cla_contact_rx_task.h"
 
+#include "ud3tn/bundle.h"
 #include "ud3tn/bundle_processor.h"
 #include "ud3tn/crc.h"
 #include "ud3tn/node.h"
@@ -135,7 +136,9 @@ struct cla_vtable {
 
 	/* Initiates bundle transmission for a single bundle */
 	void (*cla_begin_packet)(struct cla_link *,
-				 size_t, char *);
+				 const struct bundle * const,
+				 size_t,
+				 char *);
 	/* Terminates bundle transmission for a single bundle */
 	void (*cla_end_packet)(struct cla_link *);
 	/* Sends part of the serialized bundle. Can be called multiple times. */

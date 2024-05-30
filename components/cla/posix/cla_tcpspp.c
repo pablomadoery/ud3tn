@@ -16,6 +16,7 @@
 #include "spp/spp_parser.h"
 #include "spp/spp_timecodes.h"
 
+#include "ud3tn/bundle.h"
 #include "ud3tn/bundle_processor.h"
 #include "ud3tn/cmdline.h"
 #include "ud3tn/common.h"
@@ -319,8 +320,13 @@ size_t tcpspp_forward_to_specific_parser(struct cla_link *link,
  * TX
  */
 
-static void tcpspp_begin_packet(struct cla_link *link, size_t length, char *cla_addr)
+static void tcpspp_begin_packet(struct cla_link *link,
+				const struct bundle *const bundle,
+				size_t length,
+				char *cla_addr)
 {
+	(void)bundle;
+
 	struct cla_tcp_link *const tcp_link = (struct cla_tcp_link *)link;
 	struct tcpspp_config *const tcpspp_config_ =
 		(struct tcpspp_config *)link->config;
