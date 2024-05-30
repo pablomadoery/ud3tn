@@ -69,6 +69,20 @@ static void bp_inform_tx(QueueIdentifier_t signaling_queue,
 	);
 }
 
+struct cla_param {
+	struct cla_link *link;
+	enum ud3tn_result (*cla_send_fun)(struct cla_link *, const void *, size_t);
+};
+
+static void send_packet_data_callback(
+	void *cla_param, const void *data, const size_t length)
+{
+	struct cla_param *p = cla_param;
+
+	// FIXME: Result is ignored!
+	p->cla_send_fun(p->link, data, length);
+}
+
 static void cla_contact_tx_task(void *param)
 {
 	struct cla_link *link = param;
@@ -76,9 +90,6 @@ static void cla_contact_tx_task(void *param)
 
 	enum ud3tn_result s = UD3TN_FAIL;
 	enum cla_begin_packet_result begin_packet_result;
-
-	void const *cla_send_packet_data =
-		link->config->vtable->cla_send_packet_data;
 	QueueIdentifier_t signaling_queue =
 		link->config->bundle_agent_interface->bundle_signaling_queue;
 
@@ -89,15 +100,16 @@ static void cla_contact_tx_task(void *param)
 		else if (cmd.type == TX_COMMAND_FINALIZE || !cmd.bundle)
 			break;
 
-		struct bundle *b = cmd.bundle;
+		struct bundle *const b = cmd.bundle;
+		const struct cla_vtable *const vtable = link->config->vtable;
 
 		prepare_bundle_for_forwarding(b);
 		LOGF_DEBUG(
 			"TX: Sending bundle %p via CLA %s",
 			b,
-			link->config->vtable->cla_name_get()
+			vtable->cla_name_get()
 		);
-		begin_packet_result = link->config->vtable->cla_begin_packet(
+		begin_packet_result = vtable->cla_begin_packet(
 			link,
 			b,
 			bundle_get_serialized_size(b),
@@ -106,15 +118,21 @@ static void cla_contact_tx_task(void *param)
 
 		s = UD3TN_FAIL;
 
-		if (begin_packet_result == CLA_BEGIN_PACKET_OK)
+		if (begin_packet_result == CLA_BEGIN_PACKET_OK) {
+			struct cla_param send_param = {
+				.link = link,
+				.cla_send_fun = vtable->cla_send_packet_data,
+			};
+
 			s = bundle_serialize(
 				b,
-				cla_send_packet_data,
-				(void *)link
+				send_packet_data_callback,
+				&send_param
 			);
+		}
 
 		if (s == UD3TN_OK)
-			s = link->config->vtable->cla_end_packet(link);
+			s = vtable->cla_end_packet(link);
 
 		if (begin_packet_result == CLA_BEGIN_PACKET_DONE || s == UD3TN_OK) {
 			bp_inform_tx(
