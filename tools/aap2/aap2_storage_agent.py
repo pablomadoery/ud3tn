@@ -61,10 +61,10 @@ if __name__ == "__main__":
     cmd = StorageCall()
     if args.cmd == "delete":
         cmd.operation = StorageOperation.STORAGE_OPERATION_DELETE_BUNDLES
-        cmd.filter.eid_glob = args.filter
+        cmd.metadata.eid_glob = args.filter
     elif args.cmd == "push":
         cmd.operation = StorageOperation.STORAGE_OPERATION_PUSH_BUNDLES
-        cmd.filter.eid_glob = args.filter
+        cmd.metadata.eid_glob = args.filter
     else:
         logger.error(f"Invalid `cmd` argument: {args.cmd}")
         parser.print_help()

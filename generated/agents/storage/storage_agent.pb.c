@@ -6,7 +6,10 @@
 #error Regenerate this file with the current version of nanopb generator.
 #endif
 
-PB_BIND(BundleFilter, BundleFilter, AUTO)
+PB_BIND(CompoundBundleId, CompoundBundleId, AUTO)
+
+
+PB_BIND(BundleMetadataFilter, BundleMetadataFilter, AUTO)
 
 
 PB_BIND(StorageCall, StorageCall, AUTO)

@@ -26,7 +26,7 @@ struct sqlite_agent_params {
 	QueueIdentifier_t cla_queue;
 };
 
-static enum ud3tn_result storage_operation_delete_bundles(sqlite3 *db, BundleFilter *filter)
+static enum ud3tn_result storage_operation_delete_bundles(sqlite3 *db, StorageCall *cmd)
 {
 	sqlite3_stmt *stmt;
 	const char *sql = "DELETE FROM bundles WHERE destination GLOB ?";
@@ -36,8 +36,9 @@ static enum ud3tn_result storage_operation_delete_bundles(sqlite3 *db, BundleFil
 		return UD3TN_FAIL;
 	}
 
+	char *eid_glob = cmd->bundle_filter.metadata.eid_glob;
 	if (sqlite3_bind_text(
-		stmt, 1, filter->eid_glob, strlen(filter->eid_glob), NULL
+		stmt, 1, eid_glob, strlen(eid_glob), NULL
 	) != SQLITE_OK) {
 		LOGF_ERROR("Failed to bind destination column: %s", sqlite3_errmsg(db));
 		return UD3TN_FAIL;
@@ -65,11 +66,11 @@ static enum ud3tn_result storage_operation_delete_bundles(sqlite3 *db, BundleFil
 static enum ud3tn_result storage_operation_push_bundles(
 	sqlite3 *db,
 	QueueIdentifier_t cla_queue,
-	BundleFilter *filter)
+	StorageCall *storage_call)
 {
 	struct cla_sqlite_command sqlite_cmd =  {
-		.type = SQLITE_COMMAND_SELECT,
-		.bundle_filter = *filter,
+		.type = SQLITE_COMMAND_STORAGE_CALL,
+		.storage_call = *storage_call,
 	};
 
 	hal_queue_push_to_back(cla_queue, &sqlite_cmd);
@@ -79,18 +80,18 @@ static enum ud3tn_result storage_operation_push_bundles(
 
 static enum ud3tn_result storage_operation_list_bundles(
 	sqlite3 *db,
-	BundleFilter *filter)
+	StorageCall *cmd)
 {
 	LOG_WARN("SQLiteAgent: STORAGE_OPERATION_LIST_BUNDLES unimplemented!");
 	return UD3TN_OK;
 }
 
 
-static enum ud3tn_result parse_storage_call(uint8_t *data, size_t length, StorageCall *cmd)
+static enum ud3tn_result parse_storage_call(uint8_t *data, size_t length, StorageCall *storage_call)
 {
 	pb_istream_t stream = pb_istream_from_buffer(data, length);
 
-	if (!pb_decode_ex(&stream, StorageCall_fields, cmd, PB_DECODE_DELIMITED)) {
+	if (!pb_decode_ex(&stream, StorageCall_fields, storage_call, PB_DECODE_DELIMITED)) {
 		LOGF_ERROR("SQLiteAgent: Protobuf decode error: %s", PB_GET_ERROR(&stream));
 		return UD3TN_FAIL;
 	}
@@ -102,33 +103,35 @@ static void sqlite_agent_callback(struct bundle_adu data, void *p, const void *b
 {
 	sqlite3 *db = ((struct sqlite_agent_params *)p)->db;
 	QueueIdentifier_t cla_queue = ((struct sqlite_agent_params *)p)->cla_queue;
-	StorageCall cmd = StorageCall_init_default;
+	StorageCall storage_call = StorageCall_init_default;
 
-	parse_storage_call(data.payload, data.length, &cmd);
+	parse_storage_call(data.payload, data.length, &storage_call);
+	char *eid_glob = storage_call.bundle_filter.metadata.eid_glob;
 
-	switch (cmd.operation) {
+	switch (storage_call.operation) {
 	case StorageOperation_STORAGE_OPERATION_DELETE_BUNDLES:
 		LOGF_DEBUG(
 			"SQLiteAgent: Received STORAGE_OPERATION_DELETE_BUNDLES (filter.eid_glob = %s)",
-			cmd.filter.eid_glob
+			eid_glob
 		);
-		storage_operation_delete_bundles(db, &cmd.filter);
+		storage_operation_delete_bundles(db, &storage_call);
 		break;
 	case StorageOperation_STORAGE_OPERATION_PUSH_BUNDLES:
 		LOGF_DEBUG(
 			"SQLiteAgent: Received STORAGE_OPERATION_PUSH_BUNDLES (filter.eid_glob = %s)",
-			cmd.filter.eid_glob
+			eid_glob
 		);
-		storage_operation_push_bundles(db, cla_queue, &cmd.filter);
+		storage_operation_push_bundles(db, cla_queue, &storage_call);
 		break;
 	case StorageOperation_STORAGE_OPERATION_LIST_BUNDLES:
 		LOGF_DEBUG(
 			"SQLiteAgent: Received STORAGE_OPERATION_LIST_BUNDLES (filter.eid_glob = %s)",
-			cmd.filter.eid_glob
+			eid_glob
 		);
-		storage_operation_list_bundles(db, &cmd.filter);
+		storage_operation_list_bundles(db, &storage_call);
 		break;
 	default:
+		(void)eid_glob;
 		LOG_WARN("SQLiteAgent: Unsupported StorageOperation");
 		return;
 	}

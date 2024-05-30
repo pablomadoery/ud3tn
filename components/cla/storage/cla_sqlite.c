@@ -426,7 +426,7 @@ static enum ud3tn_result begin_select_transation(
 	struct cla_sqlite_command *cmd)
 {
 	const char *sql = "SELECT rowid from bundles WHERE destination GLOB ?";
-	const char *eid_glob = cmd->bundle_filter.eid_glob;
+	const char *eid_glob = cmd->storage_call.bundle_filter.metadata.eid_glob;
 	sqlite3 *db = link->rx_db;
 	sqlite3_stmt *stmt = link->select_stmt;
 
@@ -500,37 +500,43 @@ static enum ud3tn_result end_select_transaction(
 	return UD3TN_OK;
 }
 
-static enum ud3tn_result agent_queue_receive(struct sqlite_link *link)
-{
-	struct cla_sqlite_command cmd;
+enum agent_queue_receive_result {
+	AGENT_QUEUE_RECEIVE_FAIL = -1,
+	AGENT_QUEUE_RECEIVE_OK = 0,
+	AGENT_QUEUE_RECEIVE_TERMINATE = 1,
+};
 
-	if (hal_queue_receive(link->agent_queue, &cmd, -1) != UD3TN_OK) {
+static enum agent_queue_receive_result agent_queue_receive(
+	struct sqlite_link *link,
+	struct cla_sqlite_command *cmd)
+{
+	if (hal_queue_receive(link->agent_queue, cmd, -1) != UD3TN_OK) {
 		LOG_ERROR("SQLiteCLA: Failed to receive bundle from agent_queue");
-		return UD3TN_FAIL;
+		return AGENT_QUEUE_RECEIVE_FAIL;
 	}
 
-	switch (cmd.type) {
-	case SQLITE_COMMAND_SELECT:
-		LOG_DEBUG("SQLiteCLA: Received SQLITE_COMMAND_SELECT");
+	switch (cmd->type) {
+	case SQLITE_COMMAND_STORAGE_CALL:
+		LOG_DEBUG("SQLiteCLA: Received SQLITE_COMMAND_STORAGE_CALL");
 
-		if (begin_select_transation(link, &cmd) != UD3TN_OK)
-			return UD3TN_FAIL;
+		StorageOperation op = cmd->storage_call.operation;
+		if (op != StorageOperation_STORAGE_OPERATION_PUSH_BUNDLES) {
+			LOG_ERROR("SQLiteCLA: Only PUSH BUNDLE operations are handled.");
+			return AGENT_QUEUE_RECEIVE_FAIL;
+		}
 
-		// Free BundleFilter
-		pb_release(BundleFilter_fields, &cmd.bundle_filter);
-
-		return UD3TN_OK;
+		return AGENT_QUEUE_RECEIVE_OK;
 
 	case SQLITE_COMMAND_FINALIZE:
 		LOG_DEBUG("SQLiteCLA: Received SQLITE_COMMAND_FINALIZE: Terminate");
-		return UD3TN_FAIL;
+		return AGENT_QUEUE_RECEIVE_TERMINATE;
 
 	case SQLITE_COMMAND_UNDEFINED:
 		LOG_DEBUG("SQLiteCLA: Received SQLITE_COMMAND_UNDEFINED");
-		return UD3TN_FAIL;
+		return AGENT_QUEUE_RECEIVE_FAIL;
 	}
 
-	return UD3TN_OK;
+	return AGENT_QUEUE_RECEIVE_OK;
 }
 
 
@@ -545,9 +551,26 @@ static enum ud3tn_result sqlite_read(
 	struct sqlite_bundle_blob *read_bundle_blob = &sqlite_link->read_bundle_blob;
 
 	// Check queue for new commands if no SELECT statement is in progress.
-	if (!sqlite_link->select_stmt)
-		if (agent_queue_receive(sqlite_link) != UD3TN_OK)
+	if (!sqlite_link->select_stmt) {
+		struct cla_sqlite_command cmd;
+		enum agent_queue_receive_result cmd_type = agent_queue_receive(sqlite_link, &cmd);
+
+		// Early return on error or termination signal
+		if (cmd_type == AGENT_QUEUE_RECEIVE_FAIL)
 			return UD3TN_FAIL;
+		if (cmd_type == AGENT_QUEUE_RECEIVE_TERMINATE)
+			return UD3TN_OK;
+
+		// BEGIN TRANSACTION and prepare SELECT statement
+		enum ud3tn_result res = begin_select_transation(sqlite_link, &cmd);
+
+		// Free StorageCall
+		pb_release(StorageCall_fields, &cmd.storage_call);
+
+		// Early return if SQL BEGIN TRANSACTION failed
+		if (res != UD3TN_OK)
+			return res;
+	}
 
 	// If no read operation is in progress, the next row for the current statement is queried
 	if (!read_bundle_blob->blob) {
