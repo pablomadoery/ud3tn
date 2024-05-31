@@ -2,21 +2,27 @@
 # SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
 set -o errexit
 
-TEST_MSG="μD3TN SQLite storage test"
+# This assumes you are running the command from within the "ud3tn" directory.
+UD3TN_DIR="$(pwd)"
+TEST_DIR="/tmp/ud3tn-sqlite-test"
+TEST_MSG="μD3TN SQLite storage + static dispatcher test"
 
 SQL_SELECT="SELECT source, destination, creation_timestamp, sequence_number, fragment_offset, payload_length, hex(bundle) FROM bundles;"
 
 # Run μD3TN instances
 source $(dirname $0)/run_ud3tn.sh
 
-# Configure a contact to the destination node via the SQLiteCLA
-python $UD3TN_DIR/tools/aap/aap_config.py --schedule 0 2 100000 dtn://ud3tn2.dtn/ sqlite
+# Start a static BDM forwarding bundles to the storage "node"
+python $UD3TN_DIR/tools/aap2/aap2_bdm_static.py "$(dirname $0)/static_rdict_1_storage.json" & DISP1_PID=$!
+
+# Wait a moment until the BDM has started
+sleep 0.5
 
 # Send a bundle to the destination node
 python $UD3TN_DIR/tools/aap2/aap2_send.py dtn://ud3tn2.dtn/bundlesink "$TEST_MSG"
 
 # Wait a moment until μD3TN has stored the bundle in the database
-sleep 1
+sleep 0.5
 
 # Query DB to verify the bundle is stored
 sqlite3 "$TEST_DIR/test.sqlite" "$SQL_SELECT"
@@ -27,20 +33,41 @@ if [ $ROWS != 1 ]; then
     exit -1
 fi
 
-# Wait for the end of the contact
-sleep 2
+# Configure the link to uD3TN 2
+python $UD3TN_DIR/tools/aap2/aap2_configure_link.py dtn://ud3tn2.dtn/ mtcp:localhost:4225
 
-# Configure a contact to the destination node via the MTCPCLA
-python $UD3TN_DIR/tools/aap/aap_config.py --schedule 2 10 100000 dtn://ud3tn2.dtn/ mtcp:localhost:4225
+# Terminate the dispatcher which forwards to the DB
+kill -TERM $DISP1_PID
 
-# Send a PUSH command to the SQLiteAgent to inject the bundles to μD3TN
+# Wait until it has terminated and uD3TN 1 has connected to uD3TN 2
+sleep 0.5
+
+# Start a static BDM forwarding bundles to the (now-connected) destination node
+python $UD3TN_DIR/tools/aap2/aap2_bdm_static.py "$(dirname $0)/static_rdict_2_dest.json" & DISP2_PID=$!
+
+# Send a PUSH command asynchronously to the SQLiteAgent to inject the bundles
+# to μD3TN after the receiver and BDM are active
+( sleep 1 &&
 python $UD3TN_DIR/tools/aap2/aap2_storage_agent.py \
     --storage-agent-eid "dtn://ud3tn1.dtn/sqlite" \
     push \
     --dest-eid-glob "dtn://ud3tn2.dtn*"
+) &
 
 # Add a receiver to and verify the incomming bundle payload
-python $UD3TN_DIR/tools/aap2/aap2_receive.py --socket "$UD3TN_DIR/ud3tn2.aap2.socket" --agentid bundlesink -c 1 --verify-pl "$TEST_MSG"
+timeout -v 3 python $UD3TN_DIR/tools/aap2/aap2_receive.py --socket "$UD3TN_DIR/ud3tn2.aap2.socket" --agentid bundlesink -c 1 --verify-pl "$TEST_MSG" -vv
+
+# Terminate the second BDM gracefully
+kill -TERM $DISP2_PID
+
+# Query DB to verify the bundle is still stored
+sqlite3 "$TEST_DIR/test.sqlite" "$SQL_SELECT"
+ROWS=$(sqlite3 "$TEST_DIR/test.sqlite" "SELECT COUNT(*) FROM bundles;")
+
+if [ $ROWS != 1 ]; then
+    echo "Bundle is not stored in the database"
+    exit -1
+fi
 
 # Send a DELETE command to the SQLiteAgent to delete the bundle from the DB
 python $UD3TN_DIR/tools/aap2/aap2_storage_agent.py \

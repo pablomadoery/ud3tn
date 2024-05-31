@@ -31,7 +31,7 @@ UD3TN1_PID=$!
 sleep 1
 
 # Start second uD3TN instance (ud3tn2)
-"$UD3TN_DIR/build/posix/ud3tn" -e "dtn://ud3tn2.dtn/" -c "mtcp:127.0.0.1,4225" -s "$UD3TN_DIR/ud3tn2.aap.socket" -S "$UD3TN_DIR/ud3tn2.aap2.socket" > "$TEST_DIR/ud3tn2.log" 2>&1 &
+"$UD3TN_DIR/build/posix/ud3tn" -L 4 -e "dtn://ud3tn2.dtn/" -c "mtcp:127.0.0.1,4225" -s "$UD3TN_DIR/ud3tn2.aap.socket" -S "$UD3TN_DIR/ud3tn2.aap2.socket" > "$TEST_DIR/ud3tn2.log" 2>&1 &
 UD3TN2_PID=$!
 sleep 1
 
