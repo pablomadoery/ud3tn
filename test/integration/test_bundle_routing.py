@@ -23,10 +23,10 @@ from .helpers import (
 )
 
 CLA_ADDR = {
-    TEST_SCRIPT_EID: "tcpspp:manager.dtn",
-    "dtn://1/": "tcpspp:1.dtn",
-    "dtn://2/": "tcpspp:2.dtn",
-    "dtn://3/": "tcpspp:3.dtn",
+    TEST_SCRIPT_EID: "tcpspp:",
+    "dtn://1/": "tcpspp:",
+    "dtn://2/": "tcpspp:",
+    "dtn://3/": "tcpspp:",
 }
 
 BUNDLE_SIZE = 2000

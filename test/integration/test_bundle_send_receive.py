@@ -69,7 +69,7 @@ def perform_basic_test(connection_obj, serialize_func, validate_func, cla_str,
             UD3TN_CONFIG_EP,
             bytes(ConfigMessage(
                 outgoing_eid,
-                cla_str + ":" + outgoing_claaddr,
+                cla_str + ":",
                 contacts=[
                     make_contact(*SENDING_CONTACT),
                 ],
@@ -81,7 +81,7 @@ def perform_basic_test(connection_obj, serialize_func, validate_func, cla_str,
             UD3TN_CONFIG_EP,
             bytes(ConfigMessage(
                 incoming_eid,
-                cla_str + ":" + incoming_claaddr,
+                cla_str + ":",
                 contacts=[
                     make_contact(*RECEIVING_CONTACT),
                 ],
