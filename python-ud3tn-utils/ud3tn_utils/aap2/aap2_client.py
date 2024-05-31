@@ -248,7 +248,7 @@ class AAP2Client(abc.ABC):
             c += 1
         if c >= PROTOBUF_VARINT_MAX_BYTES:
             raise AAP2CommunicationError("Invalid varint received")
-        data_len = _DecodeVarint32(data, 0)[0]
+        data_len = _DecodeVarint32(result, 0)[0]
         # Read and return data
         return self._receive_all(data_len)
 
