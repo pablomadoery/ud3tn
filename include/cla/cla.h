@@ -4,6 +4,7 @@
 
 #include "cla/cla_contact_rx_task.h"
 
+#include "ud3tn/bundle.h"
 #include "ud3tn/bundle_processor.h"
 #include "ud3tn/crc.h"
 #include "ud3tn/node.h"
@@ -24,6 +25,12 @@
 #ifndef CONTACT_TX_TASK_QUEUE_LENGTH
 #define CONTACT_TX_TASK_QUEUE_LENGTH 3
 #endif // CONTACT_TX_TASK_QUEUE_LENGTH
+
+enum cla_begin_packet_result {
+	CLA_BEGIN_PACKET_OK = 0,
+	CLA_BEGIN_PACKET_DONE = 1,
+	CLA_BEGIN_PACKET_FAIL = -1,
+};
 
 struct cla_config {
 	const struct cla_vtable *vtable;
@@ -134,12 +141,14 @@ struct cla_vtable {
 	// TX Task API
 
 	/* Initiates bundle transmission for a single bundle */
-	void (*cla_begin_packet)(struct cla_link *,
-				 size_t, char *);
+	enum cla_begin_packet_result (*cla_begin_packet)(struct cla_link *,
+				 const struct bundle * const,
+				 size_t,
+				 char *);
 	/* Terminates bundle transmission for a single bundle */
-	void (*cla_end_packet)(struct cla_link *);
+	enum ud3tn_result (*cla_end_packet)(struct cla_link *);
 	/* Sends part of the serialized bundle. Can be called multiple times. */
-	void (*cla_send_packet_data)(struct cla_link *,
+	enum ud3tn_result (*cla_send_packet_data)(struct cla_link *,
 				     const void *,
 				     const size_t);
 

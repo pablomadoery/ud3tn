@@ -56,6 +56,9 @@ Queue_t *queueCreate(unsigned int queue_length, unsigned int item_size)
 	// allocate memory to store management data
 	Queue_t *queue = malloc(sizeof(Queue_t));
 
+	if (!queue)
+		return NULL;
+
 	// initialise the queue's semaphore
 	queue->semaphore = hal_semaphore_init_value(1);
 	queue->sem_pop = hal_semaphore_init_value(0);
@@ -77,6 +80,9 @@ Queue_t *queueCreate(unsigned int queue_length, unsigned int item_size)
 
 void queueDelete(Queue_t *queue)
 {
+	if (!queue)
+		return;
+
 	// get the semaphore
 	hal_semaphore_take_blocking(queue->semaphore);
 

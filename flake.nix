@@ -28,6 +28,10 @@
             "^mk.*"
           ];
 
+          buildInputs = [
+            pkgs.sqlite
+          ];
+
           buildPhase = ''
             make type=release optimize=yes -j $NIX_BUILD_CORES ud3tn
           '';
@@ -75,6 +79,7 @@
           python3Packages.protobuf
           python3Packages.pytest
           python3Packages.setuptools
+          sqlite
         ];
       };
 

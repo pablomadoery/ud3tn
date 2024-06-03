@@ -54,5 +54,8 @@ __pycache__
 # uD3TN Socket
 *.socket
 
+# uD3TN SQLite database files
+*.sqlite
+
 # directories created by fuzzer
 /outdata 

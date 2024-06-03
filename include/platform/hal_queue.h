@@ -29,7 +29,7 @@ QueueIdentifier_t hal_queue_create(int queue_length, int item_size);
 
 /**
  * @brief hal_queue_delete Deletes a specified queue and frees its memory
- * @param queue The queue that should be deleted
+ * @param queue The queue that should be deleted. If set to NULL, the function call becomes a no-op.
  */
 void hal_queue_delete(QueueIdentifier_t queue);
 

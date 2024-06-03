@@ -2,6 +2,7 @@
 #include "cla/blackhole_parser.h"
 #include "cla/cla.h"
 #include "cla/cla_contact_rx_task.h"
+#include "cla/storage/cla_sqlite.h"
 
 #include "bundle6/parser.h"
 #include "bundle7/parser.h"
@@ -35,23 +36,24 @@ static void bundle_send(struct bundle *bundle, void *param)
 		ASSERT(false); // we can continue in release mode
 		return;
 	}
+	// Check if the bundle is received by the SQLiteCLA. If not, perform EID spoofing detection
+	if (strcmp(config->vtable->cla_name_get(), sqlite_name_get()) != 0) {
+		char *const source_node_id = get_node_id(bundle->source);
+		if (source_node_id) {
+			const int cmp_result = strncmp(
+				config->bundle_agent_interface->local_eid,
+				source_node_id,
+				strlen(config->bundle_agent_interface->local_eid)
+			);
 
-	char *const source_node_id = get_node_id(bundle->source);
+			free(source_node_id);
 
-	if (source_node_id) {
-		const int cmp_result = strncmp(
-			config->bundle_agent_interface->local_eid,
-			source_node_id,
-			strlen(config->bundle_agent_interface->local_eid)
-		);
-
-		free(source_node_id);
-
-		if (cmp_result == 0) {
-			LOGF_WARN("CLA: Dropping bundle from \"%s\" (EID spoofing detected)",
-			bundle->source);
-			bundle_free(bundle);
-			return;
+			if (cmp_result == 0) {
+				LOGF_WARN("CLA: Dropping bundle from \"%s\" (EID spoofing detected)",
+				bundle->source);
+				bundle_free(bundle);
+				return;
+			}
 		}
 	}
 

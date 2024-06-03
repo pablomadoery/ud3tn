@@ -101,6 +101,12 @@
 # The sink identifier (service no.) of the echo agent for ipn-scheme EIDs.
 #CPPFLAGS += -DAGENT_ID_ECHO_IPN=\"9002\"
 
+# The sink identifier of the sqlite agent for dtn-scheme EIDs.
+#CPPFLAGS += -DAGENT_ID_SQLITE_DTN=\"sqlite\"
+
+# The sink identifier (service no.) of the sqlite agent for ipn-scheme EIDs.
+#CPPFLAGS += -DAGENT_ID_SQLITE_IPN=\"9003\"
+
 # The socket `listen()` backlog length of the Application Agent.
 #CPPFLAGS += -DAPPLICATION_AGENT_BACKLOG=2
 
@@ -129,6 +135,14 @@
 # of the same bundle. When this time has passed, all parsers are reset.
 # Setting this can help when broken records may be part of the incoming data.
 #CPPFLAGS += -DCLA_RX_READ_TIMEOUT=0
+
+# The length of the command queue between the SQLiteCLA and the SQLiteAgent.
+#CPPFLAGS += -DCLA_SQLITE_AGENT_QUEUE_LENGTH=10
+
+# Set a SQLite busy timeout in milliseconds
+# https://www.sqlite.org/c3ref/busy_timeout.html
+#CPPFLAGS += -DCLA_SQLITE_BUSY_TIMEOUT_MS=1
+
 
 # Whether to abort() uD3TN in case a TCP CLA terminates finally.
 #CPPFLAGS += -DCLA_TCP_ABORT_ON_LINK_TASK_TERMINATION=0
