@@ -3,6 +3,9 @@ Next Release
 
 It is planned to provide a modular forwarding and routing interface along with two DTN routing algorithms and a persistent storage feature based on SQLite in the next release.
 
+- Graceful Termination of CLAs
+- License change: µD3TN is now provided unter the terms of the GNU AGPL.
+
 v0.13.0 "Maxwell"
 -----------------
 
