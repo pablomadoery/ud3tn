@@ -318,6 +318,7 @@ static inline void handle_signal(
 		break;
 	case BP_SIGNAL_TRANSMISSION_SUCCESS:
 		signal.bundle->forwarding_refcount--;
+		// If the handover fails, declare success immediately.
 		if (agent_handover_to_dispatch(
 			ctx->agent_manager,
 			signal.bundle,
@@ -437,13 +438,25 @@ static void execute_bdm_dispatch(
 
 	// Dispatch failed or intentionally returned no next hop?
 	if (dispatch_result->next_hop_count == 0) {
-		// TODO: Trigger explicitly by the BDM -- we cannot know if
-		// there is still a copy in storage...
-		bundle_forwarding_contraindicated(
-			ctx,
-			bundle,
-			BUNDLE_SR_REASON_NO_KNOWN_ROUTE
-		);
+		switch (dispatch_result->orig_reason) {
+		default:
+			bundle_forwarding_contraindicated(
+				ctx,
+				bundle,
+				BUNDLE_SR_REASON_NO_KNOWN_ROUTE
+			);
+			break;
+		case DISPATCH_REASON_TX_FAILED:
+			bundle_forwarding_failed(
+				ctx,
+				bundle,
+				BUNDLE_SR_REASON_TRANSMISSION_CANCELED
+			);
+			break;
+		case DISPATCH_REASON_TX_SUCCEEDED:
+			bundle_forwarding_success(ctx, bundle);
+			break;
+		}
 		return;
 	}
 
