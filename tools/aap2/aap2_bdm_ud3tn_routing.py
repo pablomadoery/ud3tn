@@ -93,6 +93,8 @@ class BundleIDType:
     payload_length: int
     # All following fields are not part of the ID
     dst_eid: str = dataclasses.field(compare=False)
+    min_frag_size_first: int = dataclasses.field(compare=False)
+    min_frag_size_last: int = dataclasses.field(compare=False)
 
     def to_proto(self):
         return CompoundBundleId(
@@ -313,7 +315,7 @@ def _get_cur_remaining_contact_capacity(c: ContactDefinition,
                                         t: float,
                                         capmap: Dict[ContactDefinition,
                                                      Dict[BundleIDType, int]]
-                                        ) -> float:
+                                        ) -> int:
     ct = _loop_time_to_contact_time(t)
     if ct >= c.end:
         return 0
@@ -326,7 +328,7 @@ def _get_cur_remaining_contact_capacity(c: ContactDefinition,
     except KeyError:
         scheduled_cap = 0
     # return max(0, total_cap - scheduled_cap)
-    return total_cap - scheduled_cap
+    return int(total_cap - scheduled_cap)
 
 
 # NOTE this function is also used for re-scheduling (only in this case,
@@ -334,22 +336,24 @@ def _get_cur_remaining_contact_capacity(c: ContactDefinition,
 def _calc_bundle_schedule(fwd_dict: Dict[str, Set[ContactDefinition]],
                           capmap: Dict[ContactDefinition, Dict[BundleIDType,
                                                                int]],
-                          bdl: Bundle,
-                          bdl_disp_info: BundleDispatchInfo,
+                          bid: BundleIDType,
+                          # allow to override the following for re-scheduling
                           fragment_offset: int = 0,
-                          fragment_length: int = 0
+                          fragment_length: int = 0,
                           ) -> FragmentDispatchSetType:
     # Main dispatch logic for a new bundle
-    dst_node_id = get_node_eid(bdl.dst_eid)
+    dst_node_id = get_node_eid(bid.dst_eid)
     next_hop_contacts = fwd_dict.get(dst_node_id, None)
     if not next_hop_contacts:
         raise ScheduleException()
     # Try to schedule
-    bundle_first_fragment_min_size_bytes = bdl_disp_info.min_frag_size_first
-    bundle_last_fragment_min_size_bytes = bdl_disp_info.min_frag_size_last
+    bundle_first_fragment_min_size_bytes = bid.min_frag_size_first
+    bundle_last_fragment_min_size_bytes = bid.min_frag_size_last
     frag_remaining_payload = (
-        bdl.payload_length if fragment_length == 0 else fragment_length
+        bid.payload_length if fragment_length == 0 else fragment_length
     )
+    if fragment_offset == 0:
+        fragment_offset = bid.fragment_offset
     logger.debug(
         "Bundle fragmentation parameters: first_frag_min = %d, "
         "last_frag_min = %d, pl_sz = %d",
@@ -370,7 +374,7 @@ def _calc_bundle_schedule(fwd_dict: Dict[str, Set[ContactDefinition]],
             if not fragment_results
             else bundle_last_fragment_min_size_bytes
         )
-        bundle_max_bytes = (
+        bundle_max_bytes: int = (
             bundle_fragment_min_size_bytes + frag_remaining_payload
         )
         # At least the headers + one byte of the payload must be transferred,
@@ -389,7 +393,7 @@ def _calc_bundle_schedule(fwd_dict: Dict[str, Set[ContactDefinition]],
         )
         if contact_crcap_bytes < bundle_min_size:
             continue
-        fragment_size = min(bundle_max_bytes, contact_crcap_bytes)
+        fragment_size: int = min(bundle_max_bytes, contact_crcap_bytes)
         fragment_payload_size = (
             fragment_size - bundle_fragment_min_size_bytes
         )
@@ -398,12 +402,12 @@ def _calc_bundle_schedule(fwd_dict: Dict[str, Set[ContactDefinition]],
             fragment_size,
             fragment_payload_size,
         )
-        if fragment_payload_size == bdl.payload_length:
+        if fragment_payload_size == bid.payload_length:
             # push the complete bundle
             fragment_results.append((
                 contact,
-                0,
-                0,
+                bid.fragment_offset,
+                bid.payload_length,
                 fragment_size,
             ))
         else:
@@ -422,7 +426,7 @@ def _calc_bundle_schedule(fwd_dict: Dict[str, Set[ContactDefinition]],
     return set(fragment_results)
 
 
-def _bundle_id(bdl):
+def _bundle_id(bdl: Bundle, bdl_disp_info: BundleDispatchInfo):
     return BundleIDType(
         src_eid=bdl.src_eid,
         creation_timestamp=bdl.creation_timestamp_ms,
@@ -430,6 +434,8 @@ def _bundle_id(bdl):
         fragment_offset=bdl.fragment_offset,
         payload_length=bdl.payload_length,
         dst_eid=bdl.dst_eid,
+        min_frag_size_first=bdl_disp_info.min_frag_size_first,
+        min_frag_size_last=bdl_disp_info.min_frag_size_last,
     )
 
 
@@ -537,7 +543,16 @@ async def _bundle_transmission(aap2_rpc_client: AAP2AsyncClient,
             raise
 
 
-async def _reschedule_bundles(queue: asyncio.Queue):
+async def _reschedule_bundles(aap2_rpc_client: AAP2AsyncClient,
+                              storage_agent_eid: str,
+                              fwd_dict: Dict[str, Set[ContactDefinition]],
+                              capmap: Dict[ContactDefinition,
+                                           Dict[BundleIDType, int]],
+                              scheduled_bundles: SchedDictType,
+                              sched_db: SchedDBType,
+                              contact: ContactDefinition,
+                              ):
+    queue, sched_set, _ = sched_db[contact]
     # 1. get all bundle IDs from the scheduling queue for the contact
     # Note that every bundle may be scheduled just in part for that contact,
     # which means that parts (other fragments) are scheduled for other contacts
@@ -550,20 +565,40 @@ async def _reschedule_bundles(queue: asyncio.Queue):
         pass
     # 2. attempt to schedule each bid again
     for bid in bid_set:
+        fo, fps, fs = sched_set[bid]
         try:
-            # TODO
-            # schedule_contact_set = _schedule_bundle(
-            #     fwd_dict,
-            #     sched_db,
-            #     bdl,
-            #     frag_offset,
-            #     frag_len,
-            # )
-            pass
+            fragment_results = _calc_bundle_schedule(
+                fwd_dict,
+                capmap,
+                bid,
+                # from sched_set, as ID is for the whole/as-received bundle!
+                fo,
+                fps,
+            )
+            if len(fragment_results) == 0:
+                raise ScheduleException()
         except ScheduleException:
             # any part failed -> drop it everywhere
-            # TODO: actually drop, also from storage!
-            pass
+            # drop from storage -> other parts may be pushed but do not arrive
+            logger.info("Could not re-schedule Bundle %s, deleting!", bid)
+            await _delete_bundle_from_storage(
+                aap2_rpc_client,
+                storage_agent_eid,
+                bid,
+            )
+        else:
+            logger.debug(
+                "Bundle %s frag=(%d, %d) re-scheduled for: %s",
+                bid,
+                fo,
+                fps,
+                fragment_results,
+            )
+            for c, c_fo, c_fps, c_fs in fragment_results:
+                c_queue, c_sched_set, _ = sched_db[c]
+                c_queue.put_nowait(bid)
+                c_sched_set[bid] = (c_fo, c_fps, c_fs)
+            scheduled_bundles[bid].update(fragment_results)
 
 
 async def _schedule_contact(aap2_rpc_client: AAP2AsyncClient,
@@ -571,7 +606,13 @@ async def _schedule_contact(aap2_rpc_client: AAP2AsyncClient,
                             active_contacts: Set[ContactDefinition],
                             contact: ContactDefinition,
                             contact_queue: asyncio.Queue,
-                            flsm: FIBLinkStatusManager):
+                            flsm: FIBLinkStatusManager,
+                            fwd_dict: Dict[str, Set[ContactDefinition]],
+                            capmap: Dict[ContactDefinition,
+                                         Dict[BundleIDType, int]],
+                            scheduled_bundles: SchedDictType,
+                            sched_db: SchedDBType,
+                            ):
     start_time_loop = _contact_time_to_loop_time(contact.start)
     end_time_loop = _contact_time_to_loop_time(contact.end)
     logger.debug(
@@ -625,7 +666,15 @@ async def _schedule_contact(aap2_rpc_client: AAP2AsyncClient,
         pass
     finally:
         logger.debug("Contact ended or terminated: %s", contact)
-        await _reschedule_bundles(contact_queue)
+        await _reschedule_bundles(
+            aap2_rpc_client,
+            storage_agent_eid,
+            fwd_dict,
+            capmap,
+            scheduled_bundles,
+            sched_db,
+            contact,
+        )
         # in any case, attempt to tear down the CLA link
         assert (
             (await aap2_rpc_client.send_rpc(AAPMessage(link=Link(
@@ -637,6 +686,7 @@ async def _schedule_contact(aap2_rpc_client: AAP2AsyncClient,
         )
         try:
             active_contacts.remove(contact)
+            del sched_db[contact]
         except KeyError:
             pass
 
@@ -652,7 +702,10 @@ async def _dispatch_scheduled_bundle(scheduled_bundles: SchedDictType,
     fragment_dispatch_commands = set()
     for contact, _, _, _ in scheduled_bundles[bid]:
         if contact in active_contacts:
-            queue, sched_set, task = sched_db[contact]
+            try:
+                queue, sched_set, task = sched_db[contact]
+            except KeyError:
+                continue
             fo, fps, fs = sched_set[bid]
             fragment_dispatch_commands.add(
                 (contact, fo, fps, fs)
@@ -681,9 +734,7 @@ async def _dispatch_scheduled_bundle(scheduled_bundles: SchedDictType,
     return disp_result, fragment_dispatch_commands
 
 
-def _schedule_bundle(bdl: Bundle,
-                     bid: BundleIDType,
-                     bdl_disp_info: BundleDispatchInfo,
+def _schedule_bundle(bid: BundleIDType,
                      fwd_dict: Dict[str, Set[ContactDefinition]],
                      capmap: Dict[ContactDefinition, Dict[BundleIDType, int]],
                      scheduled_bundles: SchedDictType,
@@ -693,9 +744,7 @@ def _schedule_bundle(bdl: Bundle,
         fragment_results = _calc_bundle_schedule(
             fwd_dict,
             capmap,
-            bdl,
-            bdl_disp_info,
-            0, 0,
+            bid,
         )
         if len(fragment_results) == 0:
             raise ScheduleException()
@@ -717,7 +766,8 @@ def _schedule_bundle(bdl: Bundle,
                 capmap[contact] = {}
             capmap[contact][bid] = fs
         logger.debug(
-            "Bundle scheduled for: %s",
+            "Bundle %s scheduled for: %s",
+            bid,
             fragment_results,
         )
         # Always dispatch to storage when scheduled successfully.
@@ -726,8 +776,7 @@ def _schedule_bundle(bdl: Bundle,
         )
 
 
-async def _dispatch_bundle(bdl: Bundle,
-                           bid: BundleIDType,
+async def _dispatch_bundle(bid: BundleIDType,
                            active_contacts: Set[ContactDefinition],
                            scheduled_bundles: SchedDictType,
                            sched_db: SchedDBType,
@@ -738,7 +787,7 @@ async def _dispatch_bundle(bdl: Bundle,
                            ) -> DispatchResult:
     if bid not in stored_bundles:
         logger.debug(
-            "Bundle %s not yet stored, ignoring",
+            "Bundle %s not stored (dropped on re-scheduling?), ignoring",
             bid,
         )
         return None
@@ -788,9 +837,8 @@ async def _process_dispatch_request(dr: DispatchRequest,
                                     prevent_loops: bool,
                                     ) -> DispatchResult:
     bdl = dr.bundle
-    bid = _bundle_id(bdl)
+    bid = _bundle_id(bdl, dr.additional_information)
     reason = dr.reason
-    bdl_disp_info = dr.additional_information
     logger.debug(
         "Received dispatch request with reason %s for bundle %s to %s",
         str(reason),
@@ -820,7 +868,6 @@ async def _process_dispatch_request(dr: DispatchRequest,
             )
         else:
             return await _dispatch_bundle(
-                bdl,
                 bid,
                 active_contacts,
                 scheduled_bundles,
@@ -838,9 +885,7 @@ async def _process_dispatch_request(dr: DispatchRequest,
         )
     else:
         return _schedule_bundle(
-            bdl,
             bid,
-            bdl_disp_info,
             fwd_dict,
             capmap,
             scheduled_bundles,
@@ -853,6 +898,9 @@ async def _process_dispatch_request(dr: DispatchRequest,
 def _process_config(adu: BundleADU,
                     payload: bytes,
                     contact_set: Set[ContactDefinition],
+                    fwd_dict: Dict[str, Set[ContactDefinition]],
+                    capmap: Dict[ContactDefinition, Dict[BundleIDType, int]],
+                    scheduled_bundles: SchedDictType,
                     sched_db: SchedDBType,
                     active_contacts: Set[ContactDefinition],
                     flsm: FIBLinkStatusManager,
@@ -870,9 +918,13 @@ def _process_config(adu: BundleADU,
     contact_set.difference_update(rm_set)
     for contact in rm_set:
         logger.debug("Removing contact: %s", contact)
-        queue, sched_set, task = sched_db[contact]
+        try:
+            queue, sched_set, task = sched_db[contact]
+        except KeyError:
+            continue
         task.cancel()
-        del sched_db[contact]
+        # Will delete itself!
+        # del sched_db[contact]
     contact_set.update(add_set)
     for contact in add_set:
         logger.debug("Adding contact: %s", contact)
@@ -884,6 +936,11 @@ def _process_config(adu: BundleADU,
             contact,
             contact_queue,
             flsm,
+            # re-scheduling
+            fwd_dict,
+            capmap,
+            scheduled_bundles,
+            sched_db,
         ))
         assert contact not in sched_db
         sched_db[contact] = (contact_queue, {}, task)
@@ -939,15 +996,21 @@ async def run_compat_bdm(aap2_sub_client: AAP2AsyncClient,
             )
         elif msg.WhichOneof("msg") == "adu":
             _, payload = await aap2_sub_client.receive_adu(msg.adu)
-            fwd_dict = _process_config(
+            fwd_dict_new = _process_config(
                 msg.adu,
                 payload,
                 contact_set,
+                fwd_dict,
+                capmap,
+                scheduled_bundles,
                 sched_db,
                 active_contacts,
                 flsm,
                 storage_agent_eid,
             )
+            # Update in-place as contact tasks may hold a reference!
+            fwd_dict.clear()
+            fwd_dict.update(fwd_dict_new)
         elif msg.WhichOneof("msg") == "link":
             _update_link_info(flsm, msg.link)
         else:
