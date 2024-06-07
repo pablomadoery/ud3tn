@@ -463,12 +463,23 @@ static void execute_bdm_dispatch(
 	// TODO: maximum_bundle_size_bytes -> failure!
 	for (int i = 0; i < dispatch_result->next_hop_count; i++) {
 		struct dispatch_next_hop nh = dispatch_result->next_hops[i];
-		const bool is_fragment = (nh.fragment_length != 0);
+		const bool is_to_be_fragmented = (
+			(nh.fragment_length != 0 &&
+			 nh.fragment_length < bundle->payload_block->length)
+		);
 
-		if (is_fragment) {
+		if (is_to_be_fragmented) {
+			const uint64_t frag_offset_rel = (
+				bundle_is_fragmented(bundle)
+				? (nh.fragment_offset < bundle->fragment_offset
+				   ? bundle->fragment_offset
+				   : (nh.fragment_offset -
+				      bundle->fragment_offset))
+				: nh.fragment_offset
+			);
 			struct bundle *f = bundlefragmenter_fragment_bundle(
 				bundle,
-				nh.fragment_offset,
+				frag_offset_rel,
 				nh.fragment_length
 			);
 
