@@ -1040,110 +1040,96 @@ if __name__ == "__main__":
         args.secret,
         args.storage_agent_eid,
         args.storage_node_id,
+        args.prevent_loops,
     ))
 
 
 def test_parse_config():
-    # TODO: update this
     assert _parse_config(
         "1(dtn://ud3tn2.dtn/):(mtcp:127.0.0.1:4223)::["
         "{1401519306972,1401519316972,1200,[(dtn://89326/),(dtn://12349/)]},"
         "{1401519506972,1401519516972,1200,[(dtn://89326/),(dtn://12349/)]}];"
-    ) == {
-        "operation": 1,
-        "node_id": "dtn://ud3tn2.dtn/",
-        "cla_addr": "mtcp:127.0.0.1:4223",
-        "reachable_eids": [],
-        "contacts": [
-            {
-                "start": 1401519306972,
-                "end": 1401519316972,
-                "data_rate": 1200,
-                "reachable_eids": [
+    ) == (
+        1,
+        "dtn://ud3tn2.dtn/",
+        {
+            ContactDefinition(
+                start=1401519306972,
+                end=1401519316972,
+                data_rate=1200,
+                next_hop_node_id="dtn://ud3tn2.dtn/",
+                next_hop_cla_addr="mtcp:127.0.0.1:4223",
+                reachable_eids={
                     "dtn://89326/",
                     "dtn://12349/",
-                ],
-            },
-            {
-                "start": 1401519506972,
-                "end": 1401519516972,
-                "data_rate": 1200,
-                "reachable_eids": [
+                },
+            ),
+            ContactDefinition(
+                start=1401519506972,
+                end=1401519516972,
+                data_rate=1200,
+                next_hop_node_id="dtn://ud3tn2.dtn/",
+                next_hop_cla_addr="mtcp:127.0.0.1:4223",
+                reachable_eids={
                     "dtn://89326/",
                     "dtn://12349/",
-                ],
-            },
-        ],
-    }
+                },
+            ),
+        },
+    )
     assert _parse_config(
         "1(dtn://ud3tn2.dtn/)::[(dtn://18471/),(dtn://81491/)]:"
         "[{1401519406972,1401819306972,1200}];"
-    ) == {
-        "operation": 1,
-        "node_id": "dtn://ud3tn2.dtn/",
-        "cla_addr": None,
-        "reachable_eids": [
-            "dtn://18471/",
-            "dtn://81491/",
-        ],
-        "contacts": [
-            {
-                "start": 1401519406972,
-                "end": 1401819306972,
-                "data_rate": 1200,
-                "reachable_eids": [],
-            },
-        ],
-    }
+    ) == (
+        1,
+        "dtn://ud3tn2.dtn/",
+        {
+            ContactDefinition(
+                start=1401519406972,
+                end=1401819306972,
+                data_rate=1200,
+                next_hop_node_id="dtn://ud3tn2.dtn/",
+                next_hop_cla_addr=None,
+                reachable_eids=[
+                    "dtn://18471/",
+                    "dtn://81491/",
+                ],
+            ),
+        },
+    )
     assert _parse_config(
         "2(dtn://ud3tn2.dtn/):(mtcp:127.0.0.1:4223):"
         "[(dtn://89326/),(dtn://12349/)];"
-    ) == {
-        "operation": 2,
-        "node_id": "dtn://ud3tn2.dtn/",
-        "cla_addr": "mtcp:127.0.0.1:4223",
-        "reachable_eids": [
-            "dtn://89326/",
-            "dtn://12349/",
-        ],
-        "contacts": [],
-    }
+    ) == (
+        2,
+        "dtn://ud3tn2.dtn/",
+        set(),
+    )
     assert _parse_config(
         "2(dtn://ud3tn2.dtn/)::[]:[];"
-    ) == {
-        "operation": 2,
-        "node_id": "dtn://ud3tn2.dtn/",
-        "cla_addr": None,
-        "reachable_eids": [],
-        "contacts": [],
-    }
+    ) == (
+        2,
+        "dtn://ud3tn2.dtn/",
+        set(),
+    )
     assert _parse_config(
         "2(ipn:1.0)::[];"
-    ) == {
-        "operation": 2,
-        "node_id": "ipn:1.0",
-        "cla_addr": None,
-        "reachable_eids": [],
-        "contacts": [],
-    }
+    ) == (
+        2,
+        "ipn:1.0",
+        set(),
+    )
     assert _parse_config(
         "3(dtn://ud3tn2.dtn/);"
-    ) == {
-        "operation": 3,
-        "node_id": "dtn://ud3tn2.dtn/",
-        "cla_addr": None,
-        "reachable_eids": [],
-        "contacts": [],
-    }
+    ) == (
+        3,
+        "dtn://ud3tn2.dtn/",
+        set(),
+    )
     assert _parse_config(
         "1(dtn://13714/):(tcpspp:):[(dtn://18471/),(dtn://81491/)]:;"
-    ) == {
-        "operation": 1,
-        "node_id": "dtn://13714/",
-        "cla_addr": "tcpspp:",
-        "reachable_eids": [
-            "dtn://18471/",
-            "dtn://81491/",
-        ],
-        "contacts": [],
-    }
+    ) == (
+        1,
+        "dtn://13714/",
+        set(),
+    )
