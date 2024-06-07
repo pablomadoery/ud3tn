@@ -733,7 +733,8 @@ async def _dispatch_bundle(bdl: Bundle,
                            sched_db: SchedDBType,
                            stored_bundles: Set[BundleIDType],
                            aap2_rpc_client: AAP2AsyncClient,
-                           storage_agent_eid: str
+                           storage_agent_eid: str,
+                           prevent_loops: bool,
                            ) -> DispatchResult:
     if bid not in stored_bundles:
         logger.debug(
@@ -748,9 +749,6 @@ async def _dispatch_bundle(bdl: Bundle,
         active_contacts,
         bid,
     )
-    # TODO: think about the alternative to treat failed frags
-    # as new bundles that can be added to storage (in case of
-    # reported DISPATCH_REASON_TX_FAILED for example)
     scheduled_bundles[bid] -= frag_dispatched
     # Delete the bundle from storage - a copy should be in the BP agent
     # connection still, until it has been transmitted finally.
@@ -766,16 +764,12 @@ async def _dispatch_bundle(bdl: Bundle,
             storage_agent_eid,
             bid,
         )
-        # NOTE for now we keep references of it because we do
-        # not reference-count transmissions and after dispatch
-        # re-dispatch may occur, e.g. because of failed TX.
-        # This also prevents loops.
-        # TODO: Delete these entries on n-th TX success
-        # given n == len(scheduled_bundles[bid]).
-        # Or add a "cleanup task" that removes them after
-        # lifetime expiry.
-        # del scheduled_bundles[bid]
-        # del stored_bundles[bid]
+        # NOTE if at some point we attempt re-dispatch, e.g., because of
+        # failed TX, we must properly reference-count transmissions or
+        # always keep bundle references here.
+        if not prevent_loops:
+            del scheduled_bundles[bid]
+            stored_bundles.discard(bid)
     return dispatch_result
 
 
@@ -791,6 +785,7 @@ async def _process_dispatch_request(dr: DispatchRequest,
                                     aap2_rpc_client: AAP2AsyncClient,
                                     storage_agent_eid: str,
                                     storage_node_id: str,
+                                    prevent_loops: bool,
                                     ) -> DispatchResult:
     bdl = dr.bundle
     bid = _bundle_id(bdl)
@@ -810,15 +805,17 @@ async def _process_dispatch_request(dr: DispatchRequest,
                 for contact, fo, fps, fs in fragment_results:
                     queue, sched_set, task = sched_db[contact]
                     queue.put_nowait(bid)
-                    assert bid not in sched_set  # would be a bug
+                    if bid in sched_set:
+                        logger.info(
+                            "Looping bundle recognized in active contact: %s",
+                            bid,
+                        )
                     sched_set[bid] = (fo, fps, fs)
                 stored_bundles.add(bid)
         elif reason == DispatchReason.DISPATCH_REASON_TX_FAILED:
-            # TODO
-            # NOTE: Here we could differentiate between stored and
-            # non-stored bundles.
+            # NOTE: Same behavior as v0.13.0 - this is the compat. BDM.
             logger.warning(
-                "NOT IMPLEMENTED: TX failed for bundle %s",
+                "TX failed for bundle %s, DROPPING.",
                 str(bid),
             )
         else:
@@ -831,6 +828,7 @@ async def _process_dispatch_request(dr: DispatchRequest,
                 stored_bundles,
                 aap2_rpc_client,
                 storage_agent_eid,
+                prevent_loops,
             )
     elif reason not in VALID_SCHEDULE_DISPATCH_REASONS:
         logger.debug(
@@ -906,7 +904,8 @@ def _update_link_info(flsm: FIBLinkStatusManager, link: Link):
 
 async def run_compat_bdm(aap2_sub_client: AAP2AsyncClient,
                          aap2_rpc_client: AAP2AsyncClient,
-                         storage_agent_eid: str, storage_node_id: str):
+                         storage_agent_eid: str, storage_node_id: str,
+                         prevent_loops: bool):
     contact_set: Set[ContactDefinition] = set()
     active_contacts: Set[ContactDefinition] = set()
     # scheduled_bundles: Dict[BundleIDType, Set[ContactDefinition]] = {}
@@ -936,6 +935,7 @@ async def run_compat_bdm(aap2_sub_client: AAP2AsyncClient,
                 aap2_rpc_client,
                 storage_agent_eid,
                 storage_node_id,
+                prevent_loops,
             )
         elif msg.WhichOneof("msg") == "adu":
             _, payload = await aap2_sub_client.receive_adu(msg.adu)
@@ -962,7 +962,8 @@ async def run_compat_bdm(aap2_sub_client: AAP2AsyncClient,
 async def execute_bdm(aap2_sub_client: AAP2AsyncClient,
                       aap2_rpc_client: AAP2AsyncClient,
                       agentid: str, secret: str,
-                      storage_agent_eid: Optional[str], storage_node_id: str):
+                      storage_agent_eid: Optional[str], storage_node_id: str,
+                      prevent_loops: bool):
     async with aap2_sub_client:
         is_ipn = aap2_sub_client.is_ipn_eid
         default_config_agent_id = (
@@ -995,6 +996,7 @@ async def execute_bdm(aap2_sub_client: AAP2AsyncClient,
                 aap2_rpc_client,
                 storage_agent_eid,
                 storage_node_id,
+                prevent_loops,
             )
 
 
@@ -1009,12 +1011,17 @@ if __name__ == "__main__":
     parser.add_argument(
         "--storage-agent-eid",
         default=None,
-        help="the (full) EID of the bundle storage agent",
+        help="the (full) EID of the bundle storage agent (default: <auto>)",
     )
     parser.add_argument(
         "--storage-node-id",
         default="dtn:storage",
         help="the next-hop node ID of the bundle storage system",
+    )
+    parser.add_argument(
+        "--prevent-loops",
+        action="store_true",
+        help="keep bundle references, so we find and drop looping bundles",
     )
 
     args = parser.parse_args()
