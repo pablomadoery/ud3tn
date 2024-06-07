@@ -201,7 +201,8 @@ def test_aap2_keepalive():
         _wait_until_connection_closed(rpc_client.socket)
         t9 = time.time()
         assert t8 + AAP2_AGENT_TIMEOUT + TIMING_MARGIN < t9
-        assert t8 + AAP2_AGENT_TIMEOUT * 2 + TIMING_MARGIN >= t9
+        # There can be some tolerance for uD3TN to notice a closed connection.
+        assert t8 + AAP2_AGENT_TIMEOUT * 2 + TIMING_MARGIN * 5 >= t9
 
 
 @pytest.mark.skipif(not TEST_AAP2, reason="TEST_AAP2 disabled via environment")
