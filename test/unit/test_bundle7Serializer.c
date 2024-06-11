@@ -14,6 +14,7 @@
 #include "platform/hal_io.h"
 
 #include "ud3tn/bundle.h"
+#include "ud3tn/result.h"
 
 #include "testud3tn_unity.h"
 
@@ -40,7 +41,8 @@ TEST_TEAR_DOWN(bundle7Serializer)
 }
 
 
-static void write(void *cla_obj, const void *data, const size_t len)
+static enum ud3tn_result write(void *cla_obj, const void *data,
+			       const size_t len)
 {
 	char buf[32];
 
@@ -56,10 +58,12 @@ static void write(void *cla_obj, const void *data, const size_t len)
 			data, len, buf);
 
 	output_bytes += len;
+
+	return UD3TN_OK;
 }
 
 
-TEST(bundle7Serializer, simple_bundle)
+static struct bundle *create_simple_bundle(void)
 {
 	struct bundle *bundle = bundle_init();
 
@@ -156,11 +160,42 @@ TEST(bundle7Serializer, simple_bundle)
 	memcpy(block->data, payload, sizeof(payload));
 	bundle->payload_block = block;
 
+	return bundle;
+}
+
+
+TEST(bundle7Serializer, simple_bundle)
+{
+	struct bundle *bundle = create_simple_bundle();
+
 	TEST_ASSERT_EQUAL(UD3TN_OK, bundle7_serialize(bundle, write, NULL));
 	TEST_ASSERT_EQUAL(len_simple_bundle, output_bytes);
 
 	bundle_free(bundle);
 }
+
+
+static enum ud3tn_result write_fail(void *cla_obj, const void *data,
+				    const size_t len)
+{
+	output_bytes++;  // Here we just use it as a counter.
+
+	return UD3TN_FAIL;
+}
+
+
+TEST(bundle7Serializer, write_fail)
+{
+	struct bundle *bundle = create_simple_bundle();
+
+	TEST_ASSERT_EQUAL(UD3TN_FAIL,
+			  bundle7_serialize(bundle, write_fail, NULL));
+	 // Assert write_fail was only called once.
+	TEST_ASSERT_EQUAL(1, output_bytes);
+
+	bundle_free(bundle);
+}
+
 
 // -----------------------
 // CRC 16 AX.25 Generation
@@ -171,7 +206,8 @@ extern uint8_t cbor_crc16_payload_block[];
 extern size_t len_crc16_primary_block;
 extern size_t len_crc16_payload_block;
 
-static void write_crc16_primary_block(void *cla_obj, const void *data,
+static enum ud3tn_result write_crc16_primary_block(
+	void *cla_obj, const void *data,
 	const size_t len)
 {
 	char buf[32];
@@ -188,9 +224,12 @@ static void write_crc16_primary_block(void *cla_obj, const void *data,
 			data, len, buf);
 
 	output_bytes += len;
+
+	return UD3TN_OK;
 }
 
-static void write_crc16_payload_block(void *cla_obj, const void *data,
+static enum ud3tn_result write_crc16_payload_block(
+	void *cla_obj, const void *data,
 	const size_t len)
 {
 	char buf[32];
@@ -207,6 +246,8 @@ static void write_crc16_payload_block(void *cla_obj, const void *data,
 			data, len, buf);
 
 	output_bytes += len;
+
+	return UD3TN_OK;
 }
 
 TEST(bundle7Serializer, crc16_generation)
@@ -286,7 +327,8 @@ extern uint8_t cbor_crc32_payload_block[];
 extern size_t len_crc32_primary_block;
 extern size_t len_crc32_payload_block;
 
-static void write_crc32_primary_block(void *cla_obj, const void *data,
+static enum ud3tn_result write_crc32_primary_block(
+	void *cla_obj, const void *data,
 	const size_t len)
 {
 	char buf[32];
@@ -303,9 +345,12 @@ static void write_crc32_primary_block(void *cla_obj, const void *data,
 			data, len, buf);
 
 	output_bytes += len;
+
+	return UD3TN_OK;
 }
 
-static void write_crc32_payload_block(void *cla_obj, const void *data,
+static enum ud3tn_result write_crc32_payload_block(
+	void *cla_obj, const void *data,
 	const size_t len)
 {
 	char buf[32];
@@ -322,6 +367,8 @@ static void write_crc32_payload_block(void *cla_obj, const void *data,
 			data, len, buf);
 
 	output_bytes += len;
+
+	return UD3TN_OK;
 }
 
 TEST(bundle7Serializer, crc32_generation)
@@ -536,6 +583,7 @@ TEST_GROUP_RUNNER(bundle7Serializer)
 	RUN_TEST_CASE(bundle7Serializer, hop_count);
 	RUN_TEST_CASE(bundle7Serializer, bundle_age);
 	RUN_TEST_CASE(bundle7Serializer, simple_bundle);
+	RUN_TEST_CASE(bundle7Serializer, write_fail);
 	RUN_TEST_CASE(bundle7Serializer, crc16_generation);
 	RUN_TEST_CASE(bundle7Serializer, crc32_generation);
 }

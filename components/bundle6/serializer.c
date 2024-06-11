@@ -3,12 +3,16 @@
 #include "bundle6/bundle6.h"
 #include "bundle6/serializer.h"
 
+#include "ud3tn/result.h"
+
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
 
-#define write_bytes(bytes, data) \
-	write(cla_obj, data, bytes)
+#define write_bytes(bytes, data) do { \
+	if (write(cla_obj, data, bytes) != UD3TN_OK) \
+		goto fail; \
+} while (0)
 #define serialize_u16(buffer, value) do { \
 	__typeof__(buffer) *_buffer = &(buffer); \
 	write_bytes(sdnv_write_u16(*_buffer, value), *_buffer); \
@@ -29,7 +33,7 @@ struct eid_reference {
 
 enum ud3tn_result bundle6_serialize(
 	struct bundle *bundle,
-	void (*write)(void *cla_obj, const void *, const size_t),
+	enum ud3tn_result (*write)(void *cla_obj, const void *, const size_t),
 	void *cla_obj)
 {
 	uint8_t buffer[MAX_SDNV_SIZE];
@@ -40,8 +44,10 @@ enum ud3tn_result bundle6_serialize(
 	);
 	char *dict = malloc(dict_desc->dict_length_bytes);
 
-	if (dict == NULL)
+	if (dict == NULL) {
+		free(dict_desc);
 		return UD3TN_FAIL;
+	}
 
 	bundle6_serialize_dictionary(dict, dict_desc);
 
@@ -128,6 +134,10 @@ enum ud3tn_result bundle6_serialize(
 
 	free(dict);
 	free(dict_desc);
-
 	return UD3TN_OK;
+
+fail:
+	free(dict);
+	free(dict_desc);
+	return UD3TN_FAIL;
 }

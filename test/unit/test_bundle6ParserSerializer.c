@@ -4,6 +4,7 @@
 #include "bundle6/parser.h"
 
 #include "ud3tn/bundle.h"
+#include "ud3tn/result.h"
 
 #include "platform/hal_time.h"
 
@@ -144,12 +145,15 @@ struct buf_info {
 	size_t pos;
 };
 
-static void _write(void *buf_info, const void *data, const size_t len)
+static enum ud3tn_result _write(void *buf_info, const void *data,
+				const size_t len)
 {
 	struct buf_info *bi = buf_info;
 
 	memcpy(&bi->buf[bi->pos], data, len);
 	bi->pos += len;
+
+	return UD3TN_OK;
 }
 
 TEST(bundle6ParserSerializer, parse_and_serialize)
@@ -166,7 +170,7 @@ TEST(bundle6ParserSerializer, parse_and_serialize)
 
 	TEST_ASSERT_NOT_NULL(serializebuffer);
 	TEST_ASSERT_NOT_EQUAL(0, serialized_size_before);
-	bundle6_serialize(b, _write, &bi);
+	TEST_ASSERT_EQUAL(UD3TN_OK, bundle6_serialize(b, _write, &bi));
 
 	const size_t serialized_size_after = bi.pos;
 
@@ -303,8 +307,28 @@ TEST(bundle6ParserSerializer, parse_cbhe)
 	TEST_ASSERT_EQUAL(PARSER_STATUS_GOOD, p.basedata->status);
 }
 
+static enum ud3tn_result write_fail(void *cla_obj, const void *data,
+				    const size_t len)
+{
+	int *counter = cla_obj;
+
+	(*counter)++;
+
+	return UD3TN_FAIL;
+}
+
+TEST(bundle6ParserSerializer, serialize_write_fail)
+{
+	int counter = 0;
+
+	TEST_ASSERT_EQUAL(UD3TN_FAIL,
+			  bundle6_serialize(b, write_fail, &counter));
+	TEST_ASSERT_EQUAL(1, counter);
+}
+
 TEST_GROUP_RUNNER(bundle6ParserSerializer)
 {
 	RUN_TEST_CASE(bundle6ParserSerializer, parse_and_serialize);
 	RUN_TEST_CASE(bundle6ParserSerializer, parse_cbhe);
+	RUN_TEST_CASE(bundle6ParserSerializer, serialize_write_fail);
 }
