@@ -12,16 +12,27 @@
 # - All requirements of uD3TN, a ud3tn binary, and a Python venv in the
 #   provided directory (run `make && make virtualenv` beforehand)
 
+# To enable debug logging, set this to 1 (release builds) or 2 (debug builds).
+DEBUG=0
+# Important for AAP2
+AAP2_ADM_SECRET=verysecretsecret
+
 # To use TCPCL instead MTCP, replace "mtcp" with "tcpclv3" in this file.
 
 set -e
 
 if [[ -z "$1" || -z "$2" || -z "$3" || -z "$4" ]]; then
-    echo "Usage: $0 <ud3tn-dir> <runas-user> <bundle-count> <bundle-size-bytes>" >&2
+    echo "Usage: $0 <ud3tn-dir> <runas-user> <bundle-count> <bundle-size-bytes> [use-bdm (1|0)]" >&2
+fi
+
+if [[ -z "$5" ]]; then
+    bdm=0
+else
+    bdm=$5
 fi
 
 if [[ "$EUID" -ne 0 ]]; then
-  echo "Not running as root, this might fail." >&2
+    echo "Not running as root, this might fail." >&2
 fi
 
 set -u
@@ -30,6 +41,7 @@ WORK_DIR="$1"
 RUNAS_USER=$2
 BUNDLE_COUNT=$3
 BUNDLE_SIZE=$4
+USE_BDM=$bdm
 SOCK_DIR="$(mktemp -d)"
 
 echo "Sockets and logs will be stored here: $SOCK_DIR" >&2
@@ -46,11 +58,35 @@ IP2="10.101.101.2"
 UD3TN_1=0
 UD3TN_2=0
 UD3TN_3=0
+BDM_1=0
+BDM_2=0
+BDM_3=0
+
+UFLAG=""
+PYFLAG=""
+
+case $DEBUG in
+    2)
+        UFLAG="-L 4"
+        PYFLAG="-vv"
+        ;;
+    1)
+        UFLAG="-L 3"
+        PYFLAG="-vv"
+        ;;
+    *)
+        UFLAG="-L 2"
+        PYFLAG=""
+        ;;
+esac
 
 cleanup() {
     [ $UD3TN_1 -ne 0 ] && pkill -P $UD3TN_1
     [ $UD3TN_2 -ne 0 ] && pkill -P $UD3TN_2
     [ $UD3TN_3 -ne 0 ] && pkill -P $UD3TN_3
+    [ $BDM_1 -ne 0 ] && pkill -P $BDM_1
+    [ $BDM_2 -ne 0 ] && pkill -P $BDM_2
+    [ $BDM_3 -ne 0 ] && pkill -P $BDM_3
     ip netns del $NS1 > /dev/null 2>&1 || true
     ip netns del $NS2 > /dev/null 2>&1 || true
 }
@@ -71,24 +107,40 @@ ip -netns $NS2 link set dev $VE2 up
 ip -netns $NS1 addr add "$IP1/24" dev $VE1
 ip -netns $NS2 addr add "$IP2/24" dev $VE2
 
-ip netns exec $NS1 sudo -u $RUNAS_USER "$WORK_DIR/build/posix/ud3tn" -L 2 -c "sqlite:$SOCK_DIR/ud3tn1.sqlite;mtcp:$IP1,4222" -e "dtn://ud3tn1.dtn/" -s "$SOCK_DIR/ud3tn1.socket" -S "$SOCK_DIR/ud3tn1.aap2.socket" > "$SOCK_DIR/ud3tn1.log" 2>&1 &
+ip netns exec $NS1 sudo -u $RUNAS_USER AAP2_ADM_SECRET=$AAP2_ADM_SECRET "$WORK_DIR/build/posix/ud3tn" $UFLAG --bdm-secret-var AAP2_ADM_SECRET -c "sqlite:$SOCK_DIR/ud3tn1.sqlite;mtcp:$IP1,4222" -e "dtn://ud3tn1.dtn/" -s "$SOCK_DIR/ud3tn1.socket" -S "$SOCK_DIR/ud3tn1.aap2.socket" > "$SOCK_DIR/ud3tn1.log" 2>&1 &
 UD3TN_1=$!
-ip netns exec $NS2 sudo -u $RUNAS_USER "$WORK_DIR/build/posix/ud3tn" -L 2 -c "sqlite:$SOCK_DIR/ud3tn2.sqlite;mtcp:$IP2,4222" -e "dtn://ud3tn2.dtn/" -s "$SOCK_DIR/ud3tn2.socket" -S "$SOCK_DIR/ud3tn2.aap2.socket" > "$SOCK_DIR/ud3tn2.log" 2>&1 &
+ip netns exec $NS2 sudo -u $RUNAS_USER AAP2_ADM_SECRET=$AAP2_ADM_SECRET "$WORK_DIR/build/posix/ud3tn" $UFLAG --bdm-secret-var AAP2_ADM_SECRET -c "sqlite:$SOCK_DIR/ud3tn2.sqlite;mtcp:$IP2,4222" -e "dtn://ud3tn2.dtn/" -s "$SOCK_DIR/ud3tn2.socket" -S "$SOCK_DIR/ud3tn2.aap2.socket" > "$SOCK_DIR/ud3tn2.log" 2>&1 &
 UD3TN_2=$!
-ip netns exec $NS1 sudo -u $RUNAS_USER "$WORK_DIR/build/posix/ud3tn" -L 2 -c "sqlite:$SOCK_DIR/ud3tn3.sqlite;mtcp:$IP1,4223" -e "dtn://ud3tn3.dtn/" -s "$SOCK_DIR/ud3tn3.socket" -S "$SOCK_DIR/ud3tn3.aap2.socket" > "$SOCK_DIR/ud3tn3.log" 2>&1 &
+ip netns exec $NS1 sudo -u $RUNAS_USER AAP2_ADM_SECRET=$AAP2_ADM_SECRET "$WORK_DIR/build/posix/ud3tn" $UFLAG --bdm-secret-var AAP2_ADM_SECRET -c "sqlite:$SOCK_DIR/ud3tn3.sqlite;mtcp:$IP1,4223" -e "dtn://ud3tn3.dtn/" -s "$SOCK_DIR/ud3tn3.socket" -S "$SOCK_DIR/ud3tn3.aap2.socket" > "$SOCK_DIR/ud3tn3.log" 2>&1 &
 UD3TN_3=$!
 
-# Start BDMs and wait a bit for them to start
-ip netns exec $NS1 sudo -u $RUNAS_USER "$WORK_DIR/.venv/bin/python" "$WORK_DIR/tools/aap2/aap2_bdm_ud3tn_routing.py" --socket "$SOCK_DIR/ud3tn1.aap2.socket" > "$SOCK_DIR/bdm_ud3tn1.log" 2>&1 &
-ip netns exec $NS2 sudo -u $RUNAS_USER "$WORK_DIR/.venv/bin/python" "$WORK_DIR/tools/aap2/aap2_bdm_ud3tn_routing.py" --socket "$SOCK_DIR/ud3tn2.aap2.socket" > "$SOCK_DIR/bdm_ud3tn2.log" 2>&1 &
-ip netns exec $NS1 sudo -u $RUNAS_USER "$WORK_DIR/.venv/bin/python" "$WORK_DIR/tools/aap2/aap2_bdm_ud3tn_routing.py" --socket "$SOCK_DIR/ud3tn3.aap2.socket" > "$SOCK_DIR/bdm_ud3tn3.log" 2>&1 &
-sleep 1
+if [[ $USE_BDM == 1 ]]; then
 
-# Configure
-echo "Configuring contacts to send bundles in a loop." >&2
-"$WORK_DIR/.venv/bin/python" "$WORK_DIR/tools/aap/aap_config.py" --socket "$SOCK_DIR/ud3tn1.socket" --schedule 3 100000000 10000000000000 --reaches ipn:1.1 dtn://ud3tn2.dtn/ "mtcp:$IP2:4222" > /dev/null
-"$WORK_DIR/.venv/bin/python" "$WORK_DIR/tools/aap/aap_config.py" --socket "$SOCK_DIR/ud3tn2.socket" --schedule 1 100000000 10000000000000 --reaches ipn:1.1 dtn://ud3tn1.dtn/ "mtcp:$IP1:4222" > /dev/null
-"$WORK_DIR/.venv/bin/python" "$WORK_DIR/tools/aap/aap_config.py" --socket "$SOCK_DIR/ud3tn3.socket" --schedule 1 100000000 10000000000000 --reaches ipn:1.1 dtn://ud3tn1.dtn/ "mtcp:$IP1:4222" > /dev/null
+    echo "MODE: BDM CONTACT DISPATCH" >&2
+    # Start BDMs and wait a bit for them to start
+    ip netns exec $NS1 sudo -u $RUNAS_USER "$WORK_DIR/.venv/bin/python" "$WORK_DIR/tools/aap2/aap2_bdm_ud3tn_routing.py" --socket "$SOCK_DIR/ud3tn1.aap2.socket" --secret $AAP2_ADM_SECRET > "$SOCK_DIR/bdm_ud3tn1.log" $PYFLAG 2>&1 &
+    BDM_1=$!
+    ip netns exec $NS2 sudo -u $RUNAS_USER "$WORK_DIR/.venv/bin/python" "$WORK_DIR/tools/aap2/aap2_bdm_ud3tn_routing.py" --socket "$SOCK_DIR/ud3tn2.aap2.socket" --secret $AAP2_ADM_SECRET > "$SOCK_DIR/bdm_ud3tn2.log" $PYFLAG 2>&1 &
+    BDM_2=$!
+    ip netns exec $NS1 sudo -u $RUNAS_USER "$WORK_DIR/.venv/bin/python" "$WORK_DIR/tools/aap2/aap2_bdm_ud3tn_routing.py" --socket "$SOCK_DIR/ud3tn3.aap2.socket" --secret $AAP2_ADM_SECRET > "$SOCK_DIR/bdm_ud3tn3.log" $PYFLAG 2>&1 &
+    BDM_3=$!
+    sleep 1
+
+    # Configure
+    echo "Configuring contacts to send bundles in a loop." >&2
+    "$WORK_DIR/.venv/bin/python" "$WORK_DIR/tools/aap/aap_config.py" --socket "$SOCK_DIR/ud3tn1.socket" --schedule 3 100000000 10000000000000 --reaches ipn:1.1 dtn://ud3tn2.dtn/ "mtcp:$IP2:4222" $PYFLAG > /dev/null
+    "$WORK_DIR/.venv/bin/python" "$WORK_DIR/tools/aap/aap_config.py" --socket "$SOCK_DIR/ud3tn2.socket" --schedule 1 100000000 10000000000000 --reaches ipn:1.1 dtn://ud3tn1.dtn/ "mtcp:$IP1:4222" $PYFLAG > /dev/null
+    "$WORK_DIR/.venv/bin/python" "$WORK_DIR/tools/aap/aap_config.py" --socket "$SOCK_DIR/ud3tn3.socket" --schedule 1 100000000 10000000000000 --reaches ipn:1.1 dtn://ud3tn1.dtn/ "mtcp:$IP1:4222" $PYFLAG > /dev/null
+
+else
+
+    echo "MODE: FIB DISPATCH" >&2
+    echo "Configuring FIB links to send bundles in a loop." >&2
+    "$WORK_DIR/.venv/bin/python" "$WORK_DIR/tools/aap2/aap2_configure_link.py" --socket "$SOCK_DIR/ud3tn1.aap2.socket" --secret $AAP2_ADM_SECRET ipn:1.0 "mtcp:$IP2:4222" $PYFLAG > /dev/null
+    "$WORK_DIR/.venv/bin/python" "$WORK_DIR/tools/aap2/aap2_configure_link.py" --socket "$SOCK_DIR/ud3tn2.aap2.socket" --secret $AAP2_ADM_SECRET ipn:1.0 "mtcp:$IP1:4222" $PYFLAG > /dev/null
+    "$WORK_DIR/.venv/bin/python" "$WORK_DIR/tools/aap2/aap2_configure_link.py" --socket "$SOCK_DIR/ud3tn3.aap2.socket" --secret $AAP2_ADM_SECRET ipn:1.0 "mtcp:$IP1:4222" $PYFLAG > /dev/null
+
+fi
 
 # Start it!
 echo "Injecting $BUNDLE_COUNT bundles with payload size $BUNDLE_SIZE bytes into the loop." >&2
