@@ -139,7 +139,8 @@ static enum ud3tn_result sqlite_launch(struct cla_config *const config)
 	if (!req)
 		return UD3TN_FAIL;
 
-	req->desired_status = FIB_LINK_STATUS_ACTIVE;
+	req->status = FIB_LINK_STATUS_ACTIVE;
+	req->flags = FIB_LINK_FLAG_NONE;
 	req->node_id = NULL; // set to NULL if fails
 	req->cla_addr = strdup(CLA_ADDR);
 	if (!req->cla_addr)
