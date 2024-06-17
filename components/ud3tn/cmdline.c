@@ -324,7 +324,7 @@ static void print_help_text(void)
 		"  -b " STR(DEFAULT_BUNDLE_VERSION) " \\\n"
 		"  -c " STR(DEFAULT_CLA_OPTIONS) " \\\n"
 		"  -e " DEFAULT_EID " \\\n"
-		"  -l " STR(DEFAULT_BUNDLE_LIFETIME) " \\\n"
+		"  -l " STR(DEFAULT_BUNDLE_LIFETIME_S) " \\\n"
 		"  -L " STR(DEFAULT_LOG_LEVEL) " \\\n"
 		"  -m %lu \\\n"
 		"  -s $PWD/" DEFAULT_AAP_SOCKET_FILENAME "\n"
