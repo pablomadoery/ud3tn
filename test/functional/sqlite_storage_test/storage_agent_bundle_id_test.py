@@ -139,33 +139,6 @@ def aap2_send_msg(aap2_client, dst_node, msg):
 
     return aap2_client.receive_response()
 
-def aap2_send_storage_cmd(aap2_client, storage_operation, bundle_headers):
-    cmd = StorageCall()
-    cmd.operation = storage_operation
-    #cmd.metadata.eid_glob = "dtn://ud3tn*"
-    cmd.id.source_eid = bundle_headers.src_eid
-    cmd.id.destination_eid = bundle_headers.dst_eid
-    cmd.id.creation_timestamp = bundle_headers.creation_timestamp_ms
-    cmd.id.sequence_number = bundle_headers.sequence_number
-    cmd.id.fragment_offset = 0
-    cmd.id.payload_length = bundle_headers.payload_length    
-    cmd_bytes = cmd.SerializeToString()
-    proto_msg = encoder._VarintBytes(len(cmd_bytes)) + cmd_bytes
-
-    aap2_client.send_adu(
-        BundleADU(
-            dst_eid="dtn://ud3tn1.dtn/sqlite",
-            payload_length=len(proto_msg),
-            adu_flags=BundleADUFlags.BUNDLE_ADU_NORMAL,
-        ),
-        proto_msg,
-    )
-
-    assert (
-        aap2_client.receive_response().response_status ==
-        ResponseStatus.RESPONSE_STATUS_SUCCESS
-    )
-
 if __name__ == "__main__":
 
     logger = logging.getLogger(__name__)
