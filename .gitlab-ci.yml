@@ -36,14 +36,42 @@ build-clang-posix-release:
     script:
         - make type=release optimize=yes werror=yes verbose=yes TOOLCHAIN=clang
 
-build-nix-x86_64-linux:
-    stage: builds
+.nix:
     when: always
     image: nixos/nix:2.18.1
+    before_script:
+        - mkdir -p $HOME/.config/nix
+        - echo "experimental-features = nix-command flakes" > $HOME/.config/nix/nix.conf
+
+.nix-build:
+    extends: .nix
+    stage: builds
     script:
-        - nix build --experimental-features 'nix-command flakes' '.?submodules=1#ud3tn'
-        - nix build --experimental-features 'nix-command flakes' '.?submodules=1#pyd3tn'
-        - nix build --experimental-features 'nix-command flakes' '.?submodules=1#python-ud3tn-utils'
+        - nix build --print-build-logs '.?submodules=1#ud3tn'
+        - nix build --print-build-logs '.?submodules=1#pyd3tn'
+        - nix build --print-build-logs '.?submodules=1#python-ud3tn-utils'
+
+.nix-test:
+    extends: .nix
+    image: alpine:latest
+    stage: functional_test
+    script:
+        - nix flake check --print-build-logs '.?submodules=1'
+
+build-nix-x86_64-linux:
+    extends: .nix-build
+
+build-nix-arm64:
+    extends: .nix-build
+    tags: ["arm64"]
+
+build-nix-macos:
+    extends: .nix-build
+    tags: ["macos"]
+
+test-nix-x86_64-linux:
+    extends: .nix-test    
+    tags: ["nix"]
 
 build-posix-arm64-debug:
     extends: build-posix-debug
