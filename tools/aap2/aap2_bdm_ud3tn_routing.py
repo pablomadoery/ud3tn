@@ -47,16 +47,17 @@ from helpers import (
 )
 
 CONFIG_PARSE_REGEX = re.compile(
-    r"^([1-3])\(([^\)]+)\)(\:(\(([^\)]+)\))?"
-    r"(\:(\[(\(([^\)]+)\),?)*\])?"
-    r"(\:(\[(\{[0-9]+,[0-9]+,[0-9]+(,\[(\([^\)]+\),?)+\])?\},?)*\])?)?)?)?;$"
+    r"^(?P<cmd>[1-3])\((?P<nodeid>[^\)]+)\)(\:(\((?P<claaddr>[^\)]+)\))?"
+    r"(\:(?P<eidlist>\[(\(([^\)]+)\),?)*\])?"
+    r"(\:(?P<contactlist>\[(\{[0-9]+,[0-9]+,[0-9]+(,\[(\([^\)]+\),?)+\])?\}"
+    r",?)*\])?)?)?)?;$"
 )
 EID_LIST_PARSE_REGEX = re.compile(
-    r"^[\[,]\(([^\)]+)\)(,\(.+\))?\]?$"
+    r"^[\[,]\((?P<eid>[^\)]+)\)(?P<remainder>,\(.+\))?\]?$"
 )
 CONTACT_LIST_PARSE_REGEX = re.compile(
-    r"^[\[,]\{([0-9]+),([0-9]+),([0-9]+)"
-    r"(,(\[(\([^\)]+\),?)+\]))?\}(,\{.+\})?\]?$"
+    r"^[\[,]\{(?P<start>[0-9]+),(?P<end>[0-9]+),(?P<datarate>[0-9]+)"
+    r"(,(?P<eidlist>\[(\([^\)]+\),?)+\]))?\}(?P<remainder>,\{.+\})?\]?$"
 )
 
 # uD3TN config protocol operations
@@ -195,21 +196,24 @@ def _parse_contact_list(contact_list: str, next_hop_node_id: str,
     if match_obj is None:
         return set()
     contact = ContactDefinition(
-        start=int(match_obj.group(1)),
-        end=int(match_obj.group(2)),
+        start=int(match_obj.group("start")),
+        end=int(match_obj.group("end")),
         next_hop_node_id=next_hop_node_id,
         next_hop_cla_addr=next_hop_cla_addr,
-        data_rate=int(match_obj.group(3)),
+        data_rate=int(match_obj.group("datarate")),
         reachable_eids=(
             reachable_eids_at_node
-            if match_obj.group(5) is None
-            else reachable_eids_at_node | _parse_eid_list(match_obj.group(5))
+            if match_obj.group("eidlist") is None
+            else (
+                reachable_eids_at_node |
+                _parse_eid_list(match_obj.group("eidlist"))
+            )
         )
     )
-    if match_obj.group(7) is None:
+    if match_obj.group("remainder") is None:
         return {contact}
     return {contact} | _parse_contact_list(
-        match_obj.group(7),
+        match_obj.group("remainder"),
         next_hop_node_id,
         next_hop_cla_addr,
         reachable_eids_at_node,
@@ -221,13 +225,16 @@ def _parse_config(config_str: str) -> Tuple[int, str, Set[ContactDefinition]]:
     if match_obj is None:
         raise ValueError("invalid config string")
     return (
-        int(match_obj.group(1)),
-        match_obj.group(2),
+        int(match_obj.group("cmd")),
+        match_obj.group("nodeid"),
         _parse_contact_list(
-            match_obj.group(11),
-            match_obj.group(2),
-            match_obj.group(5),
-            {match_obj.group(2)} | _parse_eid_list(match_obj.group(7)),
+            match_obj.group("contactlist"),
+            match_obj.group("nodeid"),
+            match_obj.group("claaddr"),
+            (
+                {match_obj.group("nodeid")} |
+                _parse_eid_list(match_obj.group("eidlist"))
+            ),
         ),
     )
 
