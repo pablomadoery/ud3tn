@@ -39,7 +39,7 @@ static const char *SQL_INSERT_INTO = (
 );
 
 const char *SQL_SELECT_BY_PK = (
-	"SELECT rowid from bundles WHERE source=? AND destination=? AND creation_timestamp=? AND sequence_number=? AND fragment_offset=? AND payload_length=?;"
+	"SELECT rowid from bundles WHERE source=? AND creation_timestamp=? AND sequence_number=? AND fragment_offset=? AND payload_length=?;"
 );
 
 const char *SQL_SELECT_BY_DESTINATION = "SELECT rowid from bundles WHERE destination GLOB ?";
@@ -604,8 +604,8 @@ static enum ud3tn_result prepare_id_filter_statement(
 	sqlite3_stmt *stmt = link->select_stmt;
 	CompoundBundleId id = cmd->storage_call.bundle_filter.id;
 
-	if (!id.source_eid || !id.destination_eid) {
-		LOG_ERROR("SQLiteCLA: id.source_eid or id.destination_eid is NULL");
+	if (!id.source_eid) {
+		LOG_ERROR("SQLiteCLA: id.source_eid is NULL");
 		return UD3TN_FAIL;
 	}
 
@@ -625,18 +625,7 @@ static enum ud3tn_result prepare_id_filter_statement(
 		return UD3TN_FAIL;
 	}
 
-	if (sqlite3_bind_text(
-		stmt, 2, id.destination_eid, strlen(id.destination_eid), SQLITE_TRANSIENT
-	) != SQLITE_OK) {
-		LOGF_ERROR(
-			"SQLiteCLA: Failed to bind destination column: %s",
-			sqlite3_errmsg(db)
-		);
-		sqlite3_clear_bindings(stmt);
-		return UD3TN_FAIL;
-	}
-
-	if (sqlite3_bind_int64(stmt, 3, id.creation_timestamp) != SQLITE_OK) {
+	if (sqlite3_bind_int64(stmt, 2, id.creation_timestamp) != SQLITE_OK) {
 		LOGF_ERROR(
 			"SQLiteCLA: Failed to bind creation_timestamp column: %llu",
 			sqlite3_errmsg(db)
@@ -645,7 +634,7 @@ static enum ud3tn_result prepare_id_filter_statement(
 		return UD3TN_FAIL;
 	}
 
-	if (sqlite3_bind_int64(stmt, 4, id.sequence_number) != SQLITE_OK) {
+	if (sqlite3_bind_int64(stmt, 3, id.sequence_number) != SQLITE_OK) {
 		LOGF_ERROR(
 			"SQLiteCLA: Failed to bind sequence_number column: %llu",
 			sqlite3_errmsg(db)
@@ -654,7 +643,7 @@ static enum ud3tn_result prepare_id_filter_statement(
 		return UD3TN_FAIL;
 	}
 
-	if (sqlite3_bind_int64(stmt, 5, id.fragment_offset) != SQLITE_OK) {
+	if (sqlite3_bind_int64(stmt, 4, id.fragment_offset) != SQLITE_OK) {
 		LOGF_ERROR(
 			"SQLiteCLA: Failed to bind fragment_offset column: %llu",
 			sqlite3_errmsg(db)
@@ -663,7 +652,7 @@ static enum ud3tn_result prepare_id_filter_statement(
 		return UD3TN_FAIL;
 	}
 
-	if (sqlite3_bind_int64(stmt, 6, id.payload_length) != SQLITE_OK) {
+	if (sqlite3_bind_int64(stmt, 5, id.payload_length) != SQLITE_OK) {
 		LOGF_ERROR(
 			"SQLiteCLA: Failed to bind payload_length column: %llu",
 			sqlite3_errmsg(db)

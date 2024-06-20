@@ -24,7 +24,6 @@ typedef enum _StorageOperation {
 /* Struct definitions */
 typedef struct _CompoundBundleId {
     char *source_eid;
-    char *destination_eid;
     uint64_t creation_timestamp;
     uint64_t sequence_number;
     uint64_t fragment_offset;
@@ -62,16 +61,15 @@ extern "C" {
 
 
 /* Initializer values for message structs */
-#define CompoundBundleId_init_default            {NULL, NULL, 0, 0, 0, 0}
+#define CompoundBundleId_init_default            {NULL, 0, 0, 0, 0}
 #define BundleMetadataFilter_init_default        {NULL}
 #define StorageCall_init_default                 {_StorageOperation_MIN, 0, {CompoundBundleId_init_default}}
-#define CompoundBundleId_init_zero               {NULL, NULL, 0, 0, 0, 0}
+#define CompoundBundleId_init_zero               {NULL, 0, 0, 0, 0}
 #define BundleMetadataFilter_init_zero           {NULL}
 #define StorageCall_init_zero                    {_StorageOperation_MIN, 0, {CompoundBundleId_init_zero}}
 
 /* Field tags (for use in manual encoding/decoding) */
 #define CompoundBundleId_source_eid_tag          1
-#define CompoundBundleId_destination_eid_tag     2
 #define CompoundBundleId_creation_timestamp_tag  3
 #define CompoundBundleId_sequence_number_tag     4
 #define CompoundBundleId_fragment_offset_tag     5
@@ -84,7 +82,6 @@ extern "C" {
 /* Struct field encoding specification for nanopb */
 #define CompoundBundleId_FIELDLIST(X, a) \
 X(a, POINTER,  SINGULAR, STRING,   source_eid,        1) \
-X(a, POINTER,  SINGULAR, STRING,   destination_eid,   2) \
 X(a, STATIC,   SINGULAR, UINT64,   creation_timestamp,   3) \
 X(a, STATIC,   SINGULAR, UINT64,   sequence_number,   4) \
 X(a, STATIC,   SINGULAR, UINT64,   fragment_offset,   5) \

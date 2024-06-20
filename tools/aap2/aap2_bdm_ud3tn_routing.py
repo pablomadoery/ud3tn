@@ -100,7 +100,6 @@ class BundleIDType:
     def to_proto(self):
         return CompoundBundleId(
             source_eid=self.src_eid,
-            destination_eid=self.dst_eid,  # TODO: remove
             creation_timestamp=self.creation_timestamp,
             sequence_number=self.sequence_number,
             fragment_offset=self.fragment_offset,
