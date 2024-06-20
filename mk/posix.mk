@@ -29,6 +29,7 @@ UNAME_S := $(shell uname -s)
 
 ifeq ($(UNAME_S),Darwin)
   EXPECT_MACOS_LINKER ?= 1
+  TOOLCHAIN ?= clang
 else
   EXPECT_MACOS_LINKER ?= 0
 endif
