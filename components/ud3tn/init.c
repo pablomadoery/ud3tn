@@ -29,6 +29,9 @@ uint8_t LOG_LEVEL = DEFAULT_LOG_LEVEL;
 static struct application_agent_config *aa_cfg;
 static struct aap2_agent_config *aa2_cfg;
 
+// Whether the uD3TN tasks were launched via start_tasks.
+static bool daemon_mode;
+
 void init(int argc, char *argv[])
 {
 	hal_platform_init(argc, argv);
@@ -150,12 +153,16 @@ void start_tasks(const struct ud3tn_cmdline_options *const opt)
 		LOG_ERROR("INIT: CLA subsystem could not be initialized!");
 		abort();
 	}
+
+	daemon_mode = true;
 }
 
 enum ud3tn_result start_os(void)
 {
 	enum ud3tn_result result = hal_task_start_scheduler();
-	aap2_agent_terminate(aa2_cfg);
-	cla_terminate_all();
+	if (daemon_mode) {
+		aap2_agent_terminate(aa2_cfg);
+		cla_terminate_all();
+	}
 	return result;
 }
