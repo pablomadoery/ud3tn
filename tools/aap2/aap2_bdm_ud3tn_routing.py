@@ -14,6 +14,8 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 from google.protobuf.internal import encoder as proto_encoder
 
+from pyd3tn.eid import get_node_id
+
 from ud3tn_utils.aap2 import (
     AAP2AsyncClient,
     AAP2AsyncUnixClient,
@@ -126,21 +128,6 @@ SchedDictType = Dict[
 
 class ScheduleException(Exception):
     pass
-
-
-# TODO: Move to `pyd3tn` and check if it is equivalent to `eid.c:get_node_id()`
-def get_node_eid(eid: str) -> str:
-    if eid[0:6] == "dtn://":
-        split_eid = eid.split("/")
-        return (
-            "dtn://" +
-            (eid[6:] if len(split_eid) < 2 else split_eid[2]) +
-            "/"
-        )
-    elif eid[0:4] == "ipn:":
-        return eid.split(".")[0] + ".0"
-    else:
-        raise ValueError("Cannot determine the node prefix for the given EID.")
 
 
 class FIBLinkStatusManager:
@@ -302,7 +289,7 @@ def _rebuild_fwd_dict(contact_set: Set[ContactDefinition]
     fwd_dict: Dict[str, Set[ContactDefinition]] = {}
     for contact in contact_set:
         for reachable_node_id in contact.reachable_eids:
-            normalized_node_id = get_node_eid(reachable_node_id)
+            normalized_node_id = get_node_id(reachable_node_id)
             if normalized_node_id not in fwd_dict:
                 fwd_dict[normalized_node_id] = set()
             fwd_dict[normalized_node_id].add(contact)
@@ -348,7 +335,7 @@ def _calc_bundle_schedule(fwd_dict: Dict[str, Set[ContactDefinition]],
                           fragment_length: int = 0,
                           ) -> FragmentDispatchSetType:
     # Main dispatch logic for a new bundle
-    dst_node_id = get_node_eid(bid.dst_eid)
+    dst_node_id = get_node_id(bid.dst_eid)
     next_hop_contacts = fwd_dict.get(dst_node_id, None)
     if not next_hop_contacts:
         raise ScheduleException()

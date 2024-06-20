@@ -7,6 +7,8 @@
 import argparse
 import json
 
+from pyd3tn.eid import get_node_id
+
 from ud3tn_utils.aap2 import (
     AAP2UnixClient,
     AAP2TCPClient,
@@ -23,16 +25,6 @@ from helpers import add_common_parser_arguments, initialize_logger
 VALID_DISPATCH_REASONS = (
     DispatchReason.DISPATCH_REASON_NO_FIB_ENTRY,
 )
-
-
-# TODO: Move to `pyd3tn` and check if it is equivalent to `eid.c:get_node_id()`
-def get_node_eid(eid):
-    if eid[0:6] == "dtn://":
-        return "dtn://" + eid.split("/")[2] + "/"
-    elif eid[0:4] == "ipn:":
-        return eid.split(".")[0] + ".0"
-    else:
-        raise ValueError("Cannot determine the node prefix for the given EID.")
 
 
 def run_static_bdm(aap2_client, routing_dict):
@@ -61,7 +53,7 @@ def run_static_bdm(aap2_client, routing_dict):
 
         # Main dispatch logic
         bdl = msg.dispatch_request.bundle
-        dst_node_id = get_node_eid(bdl.dst_eid)
+        dst_node_id = get_node_id(bdl.dst_eid)
         next_hop_node_id = routing_dict.get(
             dst_node_id,
             # default: assume identity (destination must be next hop)
