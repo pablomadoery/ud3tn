@@ -234,19 +234,17 @@ if __name__ == "__main__":
         rpc_client = AAP2UnixClient(address=args.socket)
         sub_client = AAP2UnixClient(address=args.socket)
 
-    with rpc_client:
+    with rpc_client, sub_client:
         secret = rpc_client.configure(
             args.agentid,
             subscribe=False,
             secret=args.secret,
         )
-
-        with sub_client:
-            sub_client.configure(
-                rpc_client.agent_id,
-                subscribe=True,
-                secret=secret,
-                keepalive_seconds=args.keepalive_seconds,
-            )
-            run_aap_ping(rpc_client, sub_client, args.destination,
-                         args.interval, args.count, logger, args.timeout)
+        sub_client.configure(
+            rpc_client.agent_id,
+            subscribe=True,
+            secret=secret,
+            keepalive_seconds=args.keepalive_seconds,
+        )
+        run_aap_ping(rpc_client, sub_client, args.destination,
+                     args.interval, args.count, logger, args.timeout)

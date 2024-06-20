@@ -87,6 +87,5 @@ def do_aap2_test(rpc_client, sub_client):
 def test_aap2_send_receive():
     rpc_client = AAP2UnixClient(address=AAP2_SOCKET)
     sub_client = AAP2UnixClient(address=AAP2_SOCKET)
-    with rpc_client:
-        with sub_client:
-            do_aap2_test(rpc_client, sub_client)
+    with rpc_client, sub_client:
+        do_aap2_test(rpc_client, sub_client)

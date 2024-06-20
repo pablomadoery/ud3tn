@@ -1020,7 +1020,7 @@ async def execute_bdm(aap2_sub_client: AAP2AsyncClient,
                       agentid: str, secret: str,
                       storage_agent_eid: Optional[str], storage_node_id: str,
                       prevent_loops: bool):
-    async with aap2_sub_client:
+    async with aap2_sub_client, aap2_rpc_client:
         is_ipn = aap2_sub_client.is_ipn_eid
         default_config_agent_id = (
             DEFAULT_CONFIG_AGENT_ID_IPN
@@ -1033,27 +1033,26 @@ async def execute_bdm(aap2_sub_client: AAP2AsyncClient,
             secret=secret,
             auth_type=AuthType.AUTH_TYPE_FIB_AND_DISPATCH,
         )
-        async with aap2_rpc_client:
-            await aap2_rpc_client.configure(
-                agentid or default_config_agent_id,
-                subscribe=False,
-                secret=secret,
-                auth_type=AuthType.AUTH_TYPE_FIB_CONTROL,
-            )
-            if storage_agent_eid is None:
-                if aap2_rpc_client.is_ipn_eid:
-                    storage_agent_eid = f"{aap2_rpc_client.eid_prefix}.9003"
-                else:
-                    storage_agent_eid = f"{aap2_rpc_client.eid_prefix}sqlite"
-            logger.info("AAP 2.0 agents registered and configured!")
-            logger.info("Assigned agent secret: '%s'", secret)
-            await run_compat_bdm(
-                aap2_sub_client,
-                aap2_rpc_client,
-                storage_agent_eid,
-                storage_node_id,
-                prevent_loops,
-            )
+        await aap2_rpc_client.configure(
+            agentid or default_config_agent_id,
+            subscribe=False,
+            secret=secret,
+            auth_type=AuthType.AUTH_TYPE_FIB_CONTROL,
+        )
+        if storage_agent_eid is None:
+            if aap2_rpc_client.is_ipn_eid:
+                storage_agent_eid = f"{aap2_rpc_client.eid_prefix}.9003"
+            else:
+                storage_agent_eid = f"{aap2_rpc_client.eid_prefix}sqlite"
+        logger.info("AAP 2.0 agents registered and configured!")
+        logger.info("Assigned agent secret: '%s'", secret)
+        await run_compat_bdm(
+            aap2_sub_client,
+            aap2_rpc_client,
+            storage_agent_eid,
+            storage_node_id,
+            prevent_loops,
+        )
 
 
 if __name__ == "__main__":
