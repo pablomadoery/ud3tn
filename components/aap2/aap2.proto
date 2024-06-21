@@ -259,7 +259,8 @@ message BundleDispatchInfo {
 // (e.g., in the case of the "TX_SUCCEEDED" reason code, it is often not
 // desired to dispatch the bundle again).
 message DispatchEvent {
-  // The bundle to dispatch.
+  // The bundle to dispatch. Note that this refers to the original bundle when
+  // reporting TX success/failure for previously-created fragments.
   Bundle bundle = 1;
 
   // Specifies why the BDM is triggered this time.

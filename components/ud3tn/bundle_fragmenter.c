@@ -52,7 +52,6 @@ struct bundle *bundlefragmenter_create_new_fragment(
 		fragment->blocks = NULL;
 		fragment->payload_block = NULL;
 	}
-	fragment->local_fragment = true;
 	return fragment;
 }
 

@@ -182,9 +182,11 @@ struct bundle {
 
 	// Reference counter tracking how many copies were sent to TX tasks.
 	int forwarding_refcount;
-	// true if the bundle is a fragment created locally.
-	// May be replaced in the future by a "parent bundle ID".
-	bool local_fragment;
+	// Set to true on an unhandled TX failure (i.e., one not resolved via
+	// re-dispatch). In that case we declare forwarding failure.
+	bool forwarding_failed;
+	// The parent bundle, if the bundle is a local fragment.
+	struct bundle *parent;
 };
 
 struct bundle_unique_identifier {

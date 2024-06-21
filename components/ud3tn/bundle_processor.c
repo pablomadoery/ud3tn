@@ -309,43 +309,62 @@ static inline void handle_signal(
 	struct agent_manager_parameters *aaps;
 	agent_no_t agent_feedback;
 	struct fib_entry *fib_entry;
+	struct bundle *bundle;
 
 	switch (signal.type) {
 	case BP_SIGNAL_BUNDLE_INCOMING:
 		bundle_receive(ctx, signal.bundle);
 		break;
 	case BP_SIGNAL_TRANSMISSION_SUCCESS:
+		if (signal.bundle->parent) {
+			ASSERT(!signal.bundle->parent->parent);
+			bundle = signal.bundle->parent;
+			// We do not process the fragment any further. It was
+			// specifically created for the single transmission.
+			bundle_free(signal.bundle);
+		} else {
+			bundle = signal.bundle;
+		}
 		LOGF_DEBUG(
 			"BundleProcessor: TX of bundle %p to %s via %s OK",
-			signal.bundle,
+			bundle,
 			signal.peer_node_id,
 			signal.peer_cla_addr
 		);
-		signal.bundle->forwarding_refcount--;
+		bundle->forwarding_refcount--;
 		// If the handover fails, declare success immediately.
 		if (agent_handover_to_dispatch(
 			ctx->agent_manager,
-			signal.bundle,
+			bundle,
 			DISPATCH_REASON_TX_SUCCEEDED,
 			signal.peer_node_id,
 			signal.peer_cla_addr,
 			ctx
 		) != 0)
-			bundle_forwarding_success(ctx, signal.bundle);
+			bundle_forwarding_success(ctx, bundle);
 		free(signal.peer_node_id);
 		free(signal.peer_cla_addr);
 		break;
 	case BP_SIGNAL_TRANSMISSION_FAILURE:
+		if (signal.bundle->parent) {
+			ASSERT(!signal.bundle->parent->parent);
+			bundle = signal.bundle->parent;
+			// We do not process the fragment any further. It was
+			// specifically created for the single transmission.
+			bundle_free(signal.bundle);
+		} else {
+			bundle = signal.bundle;
+		}
 		LOGF_DEBUG(
 			"BundleProcessor: TX of bundle %p to %s via %s FAILED",
-			signal.bundle,
+			bundle,
 			signal.peer_node_id,
 			signal.peer_cla_addr
 		);
-		signal.bundle->forwarding_refcount--;
+		bundle->forwarding_refcount--;
 		if (agent_handover_to_dispatch(
 			ctx->agent_manager,
-			signal.bundle,
+			bundle,
 			DISPATCH_REASON_TX_FAILED,
 			signal.peer_node_id,
 			signal.peer_cla_addr,
@@ -353,14 +372,15 @@ static inline void handle_signal(
 		) != 0)
 			bundle_forwarding_failed(
 				ctx,
-				signal.bundle,
+				bundle,
 				BUNDLE_SR_REASON_TRANSMISSION_CANCELED
 			);
 		free(signal.peer_node_id);
 		free(signal.peer_cla_addr);
 		break;
 	case BP_SIGNAL_BUNDLE_LOCAL_DISPATCH:
-		bundle_dispatch(ctx, signal.bundle);
+		bundle = signal.bundle;
+		bundle_dispatch(ctx, bundle);
 		break;
 	case BP_SIGNAL_AGENT_REGISTER:
 		aaps = signal.agent_manager_params;
@@ -420,9 +440,10 @@ static inline void handle_signal(
 		free(signal.peer_cla_addr);
 		break;
 	case BP_SIGNAL_BUNDLE_BDM_DISPATCH:
+		bundle = signal.bundle;
 		execute_bdm_dispatch(
 			ctx,
-			signal.bundle,
+			bundle,
 			signal.dispatch_result
 		);
 		for (int i = 0; i < signal.dispatch_result->next_hop_count; i++)
@@ -479,13 +500,6 @@ static void execute_bdm_dispatch(
 		);
 
 		if (is_to_be_fragmented) {
-			if (bundle->local_fragment) {
-				// NOTE: We may consider to deny this and issue
-				// a warning. Often it will be a BDM bug.
-				LOGF_DEBUG("BundleProcessor: Re-dispatching locally-created fragment (bundle %p). Assuming this is intended.",
-					   bundle);
-			}
-
 			const uint64_t frag_offset_rel = (
 				bundle_is_fragmented(bundle)
 				? (nh.fragment_offset < bundle->fragment_offset
@@ -510,10 +524,14 @@ static void execute_bdm_dispatch(
 				continue;
 			}
 
+			f->parent = bundle;
 			if (send_bundle(ctx, f, nh.node_id) != UD3TN_OK) {
 				send_error = true;
 				bundle_free(f);
 			}
+			// Also increment the refcount for the original bundle,
+			// which we handle when receiving TX events.
+			bundle->forwarding_refcount++;
 		} else {
 			// NOTE: This function will not do any failure
 			// reporting, as a bundle may still be contained in
@@ -768,6 +786,22 @@ static void bundle_forwarding_success(
 	if (bundle->forwarding_refcount != 0)
 		return;
 
+	// We may transmit a bundle multiple times. If it failes one time and
+	// this is not resolved by re-dispatch (the BDM is triggered again), it
+	// is declared a forwarding fauilure.
+	if (bundle->forwarding_failed) {
+		LOGF_DEBUG(
+			"BundleProcessor: Declaring forwarding failure for bundle %p, last transmission succeeded but a previous one failed",
+			bundle
+		);
+		bundle_forwarding_failed(
+			ctx,
+			bundle,
+			BUNDLE_SR_REASON_TRANSMISSION_CANCELED
+		);
+		return;
+	}
+
 	if (HAS_FLAG(bundle->proc_flags, BUNDLE_FLAG_REPORT_FORWARDING)) {
 		/* See 5.4-6: reason code vs. unidirectional links */
 		send_status_report(
@@ -797,6 +831,8 @@ static void bundle_forwarding_failed(
 	const struct bp_context *const ctx,
 	struct bundle *bundle, enum bundle_status_report_reason reason)
 {
+	bundle->forwarding_failed = true;
+
 	if (bundle->forwarding_refcount != 0) {
 		LOGF_DEBUG(
 			"BundleProcessor: Forwarding of bundle %p failed once but still enqueued for other peers",

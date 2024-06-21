@@ -44,7 +44,8 @@ static inline void bundle_reset_internal(struct bundle *bundle)
 	bundle->payload_block = NULL;
 
 	bundle->forwarding_refcount = 0;
-	bundle->local_fragment = false;
+	bundle->forwarding_failed = false;
+	bundle->parent = NULL;
 }
 
 struct bundle *bundle_init(void)
