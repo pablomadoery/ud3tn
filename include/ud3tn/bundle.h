@@ -182,9 +182,6 @@ struct bundle {
 
 	// Reference counter tracking how many copies were sent to TX tasks.
 	int forwarding_refcount;
-	// true if we already got a BDM response,
-	// false when attempting direct delivery
-	bool dispatched_externally;
 };
 
 struct bundle_unique_identifier {
