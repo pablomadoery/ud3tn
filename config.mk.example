@@ -211,7 +211,7 @@
 #CPPFLAGS += -DCLA_TX_RATE_LIMIT=0
 
 # The length of the outgoing-bundle queue toward the TX task.
-#CPPFLAGS += -DCONTACT_TX_TASK_QUEUE_LENGTH=3
+#CPPFLAGS += -DCONTACT_TX_TASK_QUEUE_LENGTH=100
 
 # The default value for the `--aap-socket` argument.
 #CPPFLAGS += -DDEFAULT_AAP_NODE=\"0.0.0.0\"

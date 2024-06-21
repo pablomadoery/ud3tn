@@ -22,7 +22,7 @@
 
 // Length of the outgoing-bundle queue.
 #ifndef CONTACT_TX_TASK_QUEUE_LENGTH
-#define CONTACT_TX_TASK_QUEUE_LENGTH 3
+#define CONTACT_TX_TASK_QUEUE_LENGTH 100
 #endif // CONTACT_TX_TASK_QUEUE_LENGTH
 
 enum cla_begin_packet_result {
