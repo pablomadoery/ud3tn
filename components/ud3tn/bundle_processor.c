@@ -315,26 +315,40 @@ static inline void handle_signal(
 		bundle_receive(ctx, signal.bundle);
 		break;
 	case BP_SIGNAL_TRANSMISSION_SUCCESS:
+		LOGF_DEBUG(
+			"BundleProcessor: TX of bundle %p to %s via %s OK",
+			signal.bundle,
+			signal.peer_node_id,
+			signal.peer_cla_addr
+		);
 		signal.bundle->forwarding_refcount--;
 		// If the handover fails, declare success immediately.
 		if (agent_handover_to_dispatch(
 			ctx->agent_manager,
 			signal.bundle,
 			DISPATCH_REASON_TX_SUCCEEDED,
+			signal.peer_node_id,
+			signal.peer_cla_addr,
 			ctx
 		) != 0)
 			bundle_forwarding_success(ctx, signal.bundle);
-		// XXX: We do not use the provided CLA address.
-		// TODO: Forward the next hop node ID (no CLA addr) to the BDM
-		// (can be added to the cla_contact_tx_task_command struct).
+		free(signal.peer_node_id);
 		free(signal.peer_cla_addr);
 		break;
 	case BP_SIGNAL_TRANSMISSION_FAILURE:
+		LOGF_DEBUG(
+			"BundleProcessor: TX of bundle %p to %s via %s FAILED",
+			signal.bundle,
+			signal.peer_node_id,
+			signal.peer_cla_addr
+		);
 		signal.bundle->forwarding_refcount--;
 		if (agent_handover_to_dispatch(
 			ctx->agent_manager,
 			signal.bundle,
 			DISPATCH_REASON_TX_FAILED,
+			signal.peer_node_id,
+			signal.peer_cla_addr,
 			ctx
 		) != 0)
 			bundle_forwarding_failed(
@@ -342,9 +356,7 @@ static inline void handle_signal(
 				signal.bundle,
 				BUNDLE_SR_REASON_TRANSMISSION_CANCELED
 			);
-		// XXX: We do not use the provided CLA address.
-		// TODO: Forward the next hop node ID (no CLA addr) to the BDM
-		// (can be added to the cla_contact_tx_task_command struct).
+		free(signal.peer_node_id);
 		free(signal.peer_cla_addr);
 		break;
 	case BP_SIGNAL_BUNDLE_LOCAL_DISPATCH:
@@ -519,6 +531,8 @@ static void execute_bdm_dispatch(
 			ctx->agent_manager,
 			bundle,
 			DISPATCH_REASON_CLA_ENQUEUE_FAILED,
+			NULL,
+			NULL,
 			ctx
 		) != 0)
 			bundle_forwarding_failed(
@@ -725,6 +739,8 @@ static enum ud3tn_result bundle_forward(
 			ctx->agent_manager,
 			bundle,
 			dr,
+			NULL,
+			NULL,
 			ctx
 		);
 
@@ -1350,6 +1366,9 @@ static enum ud3tn_result send_bundle(
 		.type = TX_COMMAND_BUNDLE,
 		.bundle = bundle,
 	};
+
+	command.node_id = strdup(next_hop);
+	ASSERT(command.node_id);
 
 	command.cla_address = strdup(entry->cla_addr);
 	ASSERT(command.cla_address);

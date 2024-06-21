@@ -74,6 +74,8 @@ struct agent {
 	// A callback function for passing dispatch requests to the agent.
 	bool (*bdm_callback)(struct bundle *bundle,
 			     enum bundle_dispatch_reason reason,
+			     const char *orig_node_id,
+			     const char *orig_cla_addr,
 			     void *param, const void *bp_context);
 	// A callback function for checking if the agent connection still works.
 	bool (*is_alive_callback)(void *param);
@@ -156,6 +158,10 @@ int agent_send_fib_info(struct agent_manager *am,
  * @param bundle The bundle to be dispatched. Any data or metadata that shall
  *               persist after the execution of the callback must be copied.
  * @param reason The reason associated with the dispatch request.
+ * @param orig_node_id If set, the node ID that the bundle was previously
+ *                     dispatched to, e.g., for indicating TX success/failure.
+ * @param orig_cla_addr If set, the CLA address that the bundle was previously
+ *                      dispatched to, e.g., for indicating TX success/failure.
  * @param bp_context The bundle processor context passed to the agent callback.
  *
  * @return 0 on success, or -1 on error (e.g., if no suitable agent was found
@@ -166,6 +172,8 @@ int agent_send_fib_info(struct agent_manager *am,
 int agent_handover_to_dispatch(struct agent_manager *am,
 			       struct bundle *bundle,
 			       enum bundle_dispatch_reason reason,
+			       const char *orig_node_id,
+			       const char *orig_cla_addr,
 			       const void *bp_context);
 
 /**

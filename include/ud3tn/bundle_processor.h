@@ -54,6 +54,7 @@ struct bundle_processor_signal {
 	enum bundle_processor_signal_type type;
 	enum bundle_status_report_reason reason;
 	struct bundle *bundle;
+	char *peer_node_id;
 	char *peer_cla_addr;
 	struct agent_manager_parameters *agent_manager_params;
 	struct dispatch_result *dispatch_result;

@@ -28,14 +28,14 @@ VALID_DISPATCH_REASONS = (
 
 
 def run_static_bdm(aap2_client, routing_dict):
-    logger.info("Waiting for dispatch requests...")
+    logger.info("Waiting for dispatch event...")
 
     while True:
         msg = aap2_client.receive_msg()
         if not msg:
             return
 
-        if msg.WhichOneof("msg") != "dispatch_request":
+        if msg.WhichOneof("msg") != "dispatch_event":
             logger.info("Received message with field '%s' set, discarding.",
                         msg.WhichOneof("msg"))
             aap2_client.send_response_status(
@@ -43,16 +43,16 @@ def run_static_bdm(aap2_client, routing_dict):
             )
             continue
 
-        if msg.dispatch_request.reason not in VALID_DISPATCH_REASONS:
-            logger.info("Received dispatch request with reason %d, dropping.",
-                        msg.dispatch_request.reason)
+        if msg.dispatch_event.reason not in VALID_DISPATCH_REASONS:
+            logger.info("Received dispatch event with reason %d, dropping.",
+                        msg.dispatch_event.reason)
             aap2_client.send_response_status(
                 ResponseStatus.RESPONSE_STATUS_SUCCESS,
             )
             continue
 
         # Main dispatch logic
-        bdl = msg.dispatch_request.bundle
+        bdl = msg.dispatch_event.bundle
         dst_node_id = get_node_id(bdl.dst_eid)
         next_hop_node_id = routing_dict.get(
             dst_node_id,

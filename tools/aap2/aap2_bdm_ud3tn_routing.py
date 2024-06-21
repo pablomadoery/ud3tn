@@ -27,7 +27,7 @@ from ud3tn_utils.aap2 import (
     BundleADU,
     BundleDispatchInfo,
     DispatchReason,
-    DispatchRequest,
+    DispatchEvent,
     DispatchResult,
     Link,
     LinkStatus,
@@ -815,20 +815,20 @@ async def _dispatch_bundle(bid: BundleIDType,
     return dispatch_result
 
 
-async def _process_dispatch_request(dr: DispatchRequest,
-                                    fwd_dict: Dict[str,
-                                                   Set[ContactDefinition]],
-                                    capmap: Dict[ContactDefinition,
-                                                 Dict[BundleIDType, int]],
-                                    scheduled_bundles: SchedDictType,
-                                    sched_db: SchedDBType,
-                                    stored_bundles: Set[BundleIDType],
-                                    active_contacts: Set[ContactDefinition],
-                                    aap2_rpc_client: AAP2AsyncClient,
-                                    storage_agent_eid: str,
-                                    storage_node_id: str,
-                                    prevent_loops: bool,
-                                    ) -> DispatchResult:
+async def _process_dispatch_event(dr: DispatchEvent,
+                                  fwd_dict: Dict[str,
+                                                 Set[ContactDefinition]],
+                                  capmap: Dict[ContactDefinition,
+                                               Dict[BundleIDType, int]],
+                                  scheduled_bundles: SchedDictType,
+                                  sched_db: SchedDBType,
+                                  stored_bundles: Set[BundleIDType],
+                                  active_contacts: Set[ContactDefinition],
+                                  aap2_rpc_client: AAP2AsyncClient,
+                                  storage_agent_eid: str,
+                                  storage_node_id: str,
+                                  prevent_loops: bool,
+                                  ) -> DispatchResult:
     bdl = dr.bundle
     bid = _bundle_id(bdl, dr.additional_information)
     reason = dr.reason
@@ -973,9 +973,9 @@ async def run_compat_bdm(aap2_sub_client: AAP2AsyncClient,
         dispatch_result = None
         if not msg:
             return
-        if msg.WhichOneof("msg") == "dispatch_request":
-            dispatch_result = await _process_dispatch_request(
-                msg.dispatch_request,
+        if msg.WhichOneof("msg") == "dispatch_event":
+            dispatch_result = await _process_dispatch_event(
+                msg.dispatch_event,
                 fwd_dict,
                 capmap,
                 scheduled_bundles,

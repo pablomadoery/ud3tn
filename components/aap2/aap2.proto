@@ -27,9 +27,9 @@ message AAPMessage {
     // Message transmitting a bundle ADU into either direction.
     BundleADU adu = 3;
 
-    // Message informing a BDM Client about a bundle that needs to be
-    // dispatched.
-    DispatchRequest dispatch_request = 4;
+    // Message informing a BDM Client about a relevant bundle status change,
+    // allowing it to be (re)dispatched in response.
+    DispatchEvent dispatch_event = 4;
 
     // Message for initiating or informing about CLA link status changes.
     // This message is also issued multiple times by µD3TN at the start of a
@@ -118,6 +118,13 @@ message ConnectionConfig {
   // NOTE: FUTURE EXTENSION: Whether or not to subscribe to payload data as
   // well. Default = true.
   // bool deliver_bundle_payload = 6;
+
+  // NOTE: FUTURE EXTENSION: Turn off the delivery of information such as
+  // detailed bundle metadata in dispatch events or TX success/failure info.
+  // An option here is to introduce a unique bundle ID (UUID?) that is sent
+  // once (e.g. only in the first DispatchEvent) to the BDM. Later, only the
+  // ID is used to refer to the bundle. Enabling such behavior should be
+  // configured here.
 }
 
 // Flags defining specific behavior for the bundle ADU, e.g., for BIBE.
@@ -185,9 +192,11 @@ message Bundle {
   // extension blocks.
   // NOTE: FUTURE EXTENSION: Option to make this only contain the minimal
   // amount of information needed to uniquely identify the bundle.
+  // NOTE: FUTURE EXTENSION: a) a unique bundle ID and b) a "parent ID" that is
+  // set if the connected uD3TN fragmented the bundle.
 }
 
-// The reason why a DispatchRequest was sent.
+// The reason why a DispatchEvent was triggered.
 enum DispatchReason {
   // Invalid.
   DISPATCH_REASON_UNSPECIFIED = 0;
@@ -228,26 +237,35 @@ message BundleDispatchInfo {
   // equal to zero.
   uint64 min_frag_size_last = 3;
 
-  // The DTN timestamp at which the dispatch request was generated.
-  uint64 request_time_ms = 4;
+  // The DTN timestamp at which the dispatch event was generated.
+  uint64 dispatch_time_ms = 4;
 
   // The DTN timestamp after which bundle expiration is assumed.
   uint64 expiration_time_ms = 5;
+
+  // The node ID that the bundle was previously dispatched to. Only set in case
+  // the DispatchEvent reports TX success/failure.
+  string dispatched_to_node_id = 6;
+
+  // The CLA address that the bundle was previously dispatched to. Only set in
+  // case the DispatchEvent reports TX success/failure.
+  string dispatched_to_cla_addr = 7;
 }
 
-// Message informing a BDM Client about a bundle that can be dispatched.
+// Message informing a BDM Client about a relevant bundle status change,
+// allowing it to be (re)dispatched in response.
 // Note that this may concern a whole bundle or just a single fragment after
 // a BDM has requested fragmentation. Not in all cases dispatching is required
 // (e.g., in the case of the "TX_SUCCEEDED" reason code, it is often not
 // desired to dispatch the bundle again).
-message DispatchRequest {
+message DispatchEvent {
   // The bundle to dispatch.
   Bundle bundle = 1;
 
-  // Specifies why the BDM was triggered this time.
+  // Specifies why the BDM is triggered this time.
   DispatchReason reason = 2;
 
-  // Provides additional information about the dispatch request and the bundle.
+  // Provides additional information about the dispatch event and the bundle.
   BundleDispatchInfo additional_information = 3;
 }
 
@@ -377,12 +395,17 @@ enum ResponseStatus {
 
 // Representation of a result of a Bundle Dispatcher Module (BDM).
 message DispatchResult {
-  // Representation of an entry in the list of next hops of a DispatchResult.
+  // Representation of an entry in the list of next hops for a bundle.
+  // Used for communicating the list of next hops and fragmentation instructions
+  // in response to a DispatchEvent.
   message NextHopEntry {
     // The next-hop node ID for the bundle. May be an ID such as "ud3tn:storage"
     // that resolves to a special CLA.
     string node_id = 1;
     // The fragment offset for the fragment to be sent, as defined in RFC 9171.
+    // Note that this field represents the absolute offset - if the bundle to be
+    // dispatched was already a fragment, it represents the total fragment
+    // offset as it will be specified in the resulting bundle primary block.
     // Only set if the bundle to be sent is a fragment.
     uint64 fragment_offset = 2;
     // The length of the fragment to be sent.
