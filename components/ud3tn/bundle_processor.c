@@ -467,6 +467,13 @@ static void execute_bdm_dispatch(
 		);
 
 		if (is_to_be_fragmented) {
+			if (bundle->local_fragment) {
+				// NOTE: We may consider to deny this and issue
+				// a warning. Often it will be a BDM bug.
+				LOGF_DEBUG("BundleProcessor: Re-dispatching locally-created fragment (bundle %p). Assuming this is intended.",
+					   bundle);
+			}
+
 			const uint64_t frag_offset_rel = (
 				bundle_is_fragmented(bundle)
 				? (nh.fragment_offset < bundle->fragment_offset
