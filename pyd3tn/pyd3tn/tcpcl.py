@@ -130,12 +130,20 @@ class TCPCLConnection(object):
 
     def disconnect(self):
         # Terminate TCPCL connection
-        logger.debug(
-            "TCPCL: Terminate connection to %s:%d",
-            *self.sock.getpeername()
-        )
-        self.sock.sendall(b"\x50")
-        self.sock.shutdown(socket.SHUT_RDWR)
+        try:
+            logger.debug(
+                "TCPCL: Terminate connection to %s:%d",
+                *self.sock.getpeername()
+            )
+            self.sock.sendall(b"\x50")
+            self.sock.shutdown(socket.SHUT_RDWR)
+        except OSError as e:
+            # Socket may be disconnected already
+            logger.debug(
+                "TCPCL: Closing socket immediately, system reported %s",
+                e,
+            )
+            pass
         self.sock.close()
 
     def send_bundle(self, bundle):

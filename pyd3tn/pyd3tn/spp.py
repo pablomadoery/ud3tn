@@ -380,11 +380,19 @@ class TCPSPPConnection(object):
 
     def disconnect(self):
         """Close a TCPSPP connection."""
-        logger.debug(
-            "TCPSPP: Terminate connection to %s:%d",
-            *self.sock.getpeername(),
-        )
-        self.sock.shutdown(socket.SHUT_RDWR)
+        try:
+            logger.debug(
+                "TCPSPP: Terminate connection to %s:%d",
+                *self.sock.getpeername(),
+            )
+            self.sock.shutdown(socket.SHUT_RDWR)
+        except OSError as e:
+            # Socket may be disconnected already
+            logger.debug(
+                "TCPSPP: Closing socket immediately, system reported %s",
+                e,
+            )
+            pass
         self.sock.close()
 
     def send_bundle(self, bundle):
