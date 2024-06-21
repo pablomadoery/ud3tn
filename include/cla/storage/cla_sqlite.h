@@ -18,10 +18,16 @@
 #define CLA_SQLITE_AGENT_QUEUE_LENGTH 10
 #endif // CLA_SQLITE_AGENT_QUEUE_LENGTH
 
+// Set a SQLite busy timeout in milliseconds. Set to zero to turn off.
+// See: https://www.sqlite.org/c3ref/busy_timeout.html
+// Especially under load and with concurrent access to the storage agent it is
+// necessary to use a timeout to prevent SQLITE_BUSY errors.
+// See also: https://www.sqlite.org/src/doc/204dbc15a682125c/doc/wal-lock.md
 #ifndef CLA_SQLITE_BUSY_TIMEOUT_MS
-#define CLA_SQLITE_BUSY_TIMEOUT_MS 1
+#define CLA_SQLITE_BUSY_TIMEOUT_MS 100
 #endif // CLA_SQLITE_BUSY_TIMEOUT
 
+// The node ID that the SQLite CLA will register (create a FIB entry) for.
 #ifndef CLA_SQLITE_NODE_ID
 #define CLA_SQLITE_NODE_ID "dtn:storage"
 #endif // CLA_SQLITE_NODE_ID
