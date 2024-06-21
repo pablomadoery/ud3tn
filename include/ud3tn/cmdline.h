@@ -13,7 +13,7 @@
 // Default options string provided to the CLA subsystem.
 #ifndef DEFAULT_CLA_OPTIONS
 #define DEFAULT_CLA_OPTIONS \
-	"tcpclv3:*,4556;tcpspp:*,4223,false,1;smtcp:*,4222,false;mtcp:*,4224"
+	"sqlite:ud3tn.sqlite;tcpclv3:*,4556;tcpspp:*,4223,false,1;smtcp:*,4222,false;mtcp:*,4224"
 #endif // DEFAULT_CLA_OPTIONS
 
 // Default TCP IP/port used for the application agent interface.
@@ -61,12 +61,12 @@ struct ud3tn_cmdline_options {
 	char *aap_node; // e.g.: 127.0.0.1
 	char *aap_service; // e.g.: 4242
 	char *aap2_socket; // e.g.: /tmp/ud3tn.aap2.socket
+	char *aap2_bdm_secret;
 	uint8_t bundle_version;
 	uint8_t log_level;
 	bool status_reporting;
 	bool allow_remote_configuration;
 	bool exit_immediately; // after parsing --help or --usage etc.
-	uint64_t mbs; // maximum bundle size
 	uint64_t lifetime_s;
 };
 

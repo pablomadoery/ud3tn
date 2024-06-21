@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
+import os
 import time
 import math
 
@@ -35,7 +36,6 @@ RECEIVING_GS_DEF = ("dtn://receiver.dtn/", "receiver")
 SENDING_CONTACT = (1, 1, 1000)
 RECEIVING_CONTACT = (3, 1, 1000)
 BUNDLE_SIZE = 200
-PAYLOAD_DATA = b"\x42" * BUNDLE_SIZE
 
 
 def _wait_for_even_timestamp():
@@ -69,7 +69,7 @@ def perform_basic_test(connection_obj, serialize_func, validate_func, cla_str,
             UD3TN_CONFIG_EP,
             bytes(ConfigMessage(
                 outgoing_eid,
-                cla_str + ":" + outgoing_claaddr,
+                cla_str + ":",
                 contacts=[
                     make_contact(*SENDING_CONTACT),
                 ],
@@ -81,7 +81,7 @@ def perform_basic_test(connection_obj, serialize_func, validate_func, cla_str,
             UD3TN_CONFIG_EP,
             bytes(ConfigMessage(
                 incoming_eid,
-                cla_str + ":" + incoming_claaddr,
+                cla_str + ":",
                 contacts=[
                     make_contact(*RECEIVING_CONTACT),
                 ],
@@ -90,15 +90,16 @@ def perform_basic_test(connection_obj, serialize_func, validate_func, cla_str,
         try:
             # Wait until first contact starts and send bundle
             time.sleep(SENDING_CONTACT[0])
+            payload_data = os.urandom(BUNDLE_SIZE)
             conn.send_bundle(serialize_func(
                 outgoing_eid,
                 incoming_eid,
-                PAYLOAD_DATA,
+                payload_data,
             ))
             # Wait until second contact starts and try to receive bundle
             time.sleep(RECEIVING_CONTACT[0] - SENDING_CONTACT[0])
             bdl = conn.recv_bundle()
-            validate_func(bdl, PAYLOAD_DATA)
+            validate_func(bdl, payload_data)
             time.sleep(RECEIVING_CONTACT[1])
         finally:
             send_delete_gs(conn, serialize_func, (outgoing_eid, incoming_eid))

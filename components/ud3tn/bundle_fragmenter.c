@@ -94,16 +94,25 @@ struct bundle *bundlefragmenter_initialize_first_fragment(struct bundle *input)
 }
 
 
-struct bundle *bundlefragmenter_fragment_bundle(struct bundle *working_bundle,
-	uint64_t first_max)
+struct bundle *bundlefragmenter_fragment_bundle(
+	struct bundle *bundle,
+	uint64_t fragment_offset, uint64_t fragment_length)
 {
-	switch (working_bundle->protocol_version) {
+	switch (bundle->protocol_version) {
 	// RFC 5050
 	case 6:
-		return bundle6_fragment_bundle(working_bundle, first_max);
+		return bundle6_fragment_bundle(
+			bundle,
+			fragment_offset,
+			fragment_length
+		);
 	// BPv7-bis
 	case 7:
-		return bundle7_fragment_bundle(working_bundle, first_max);
+		return bundle7_fragment_bundle(
+			bundle,
+			fragment_offset,
+			fragment_length
+		);
 	default:
 		return NULL;
 	}

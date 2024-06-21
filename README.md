@@ -41,16 +41,18 @@ Mandatory arguments to long options are mandatory for short options, too.
   -m, --max-bundle-size BYTES bundle fragmentation threshold
   -p, --aap-port PORT         port number of the application agent service
   -r, --status-reports        enable status reporting
+  -R, --allow-remote-config   allow configuration via bundles received from CLAs
   -s, --aap-socket PATH       path to the UNIX domain socket of the application agent service
   -S, --aap2-socket PATH      path to the UNIX domain socket of the experimental AAP 2.0 service
   -u, --usage                 print usage summary and exit
+  -x, --bdm-secret-var VAR    restrict AAP 2.0 BDM functions to clients providing the secret in the given environment variable
 
 Default POSIX invocation: ud3tn \
   -b 7 \
   -c "tcpclv3:*,4556;tcpspp:*,4223,false,1;smtcp:*,4222,false;mtcp:*,4224" \
   -e dtn://ud3tn.dtn/ \
   -l 86400 \
-  -m 18446744073709551615 \
+  -m 0 \
   -s $PWD/ud3tn.socket \
   -S $PWD/ud3tn.aap2.socket
 ```

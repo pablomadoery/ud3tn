@@ -1,18 +1,20 @@
 // SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
 #include "ud3tn/agent_manager.h"
+#include "ud3tn/bundle_fragmenter.h"
 #include "ud3tn/bundle_processor.h"
-#include "ud3tn/contact_manager.h"
 #include "ud3tn/common.h"
 #include "ud3tn/eid.h"
+#include "ud3tn/fib.h"
 #include "ud3tn/report_manager.h"
 #include "ud3tn/result.h"
-#include "ud3tn/router.h"
-
-#include "agents/config_agent.h"
+#include "ud3tn/simplehtab.h"
 
 #include "bundle6/bundle6.h"
 #include "bundle7/bundle_age.h"
 #include "bundle7/hopcount.h"
+
+#include "cla/cla.h"
+#include "cla/cla_contact_tx_task.h"
 
 #include "platform/hal_io.h"
 #include "platform/hal_queue.h"
@@ -24,6 +26,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -34,13 +37,13 @@ enum bundle_handling_result {
 };
 
 struct bp_context {
-	QueueIdentifier_t out_queue;
+	struct agent_manager *agent_manager;
 	const char *local_eid;
 	char *local_eid_prefix;
 	bool local_eid_is_ipn;
 	bool status_reporting;
 
-	struct contact_manager_params cm_param;
+	struct fib *fib;
 
 	struct reassembly_list {
 		struct reassembly_bundle_list {
@@ -63,9 +66,16 @@ static inline void handle_signal(
 	struct bp_context *const ctx,
 	const struct bundle_processor_signal signal);
 
-static void handle_contact_over(
-	const struct bp_context *const ctx, struct contact *contact);
+static void handle_fib_update_request(
+	struct bp_context *const ctx,
+	struct fib_association *fib_request);
+static bool send_fib_to_agent(
+	void *context, const char *node_id,
+	const struct fib_entry *link);
 
+static void execute_bdm_dispatch(
+	struct bp_context *const ctx, struct bundle *const bundle,
+	const struct dispatch_result *const dispatch_result);
 static enum ud3tn_result bundle_dispatch(
 	struct bp_context *const ctx, struct bundle *bundle);
 static bool bundle_endpoint_is_local(
@@ -99,8 +109,6 @@ static void bundle_delete(
 static void bundle_discard(struct bundle *bundle);
 static void bundle_handle_custody_signal(
 	struct bundle_administrative_record *signal);
-static void bundle_dangling(
-	const struct bp_context *const ctx, struct bundle *bundle);
 static bool hop_count_validation(struct bundle *bundle);
 static const char *get_agent_id(
 	const struct bp_context *const ctx, const char *dest_eid);
@@ -117,7 +125,8 @@ static void send_status_report(
 	const enum bundle_status_report_status_flags status,
 	const enum bundle_status_report_reason reason);
 static enum ud3tn_result send_bundle(
-	const struct bp_context *const ctx, struct bundle *bundle);
+	const struct bp_context *const ctx, struct bundle *bundle,
+	const char *next_hop);
 
 static inline void bundle_add_rc(struct bundle *bundle,
 	const enum bundle_retention_constraints constraint)
@@ -133,35 +142,32 @@ static inline void bundle_rem_rc(struct bundle *bundle,
 		bundle_discard(bundle);
 }
 
-static void wake_up_contact_manager(QueueIdentifier_t cm_queue,
-				    enum contact_manager_signal cm_signal);
-static void bundle_resched_func(struct bundle *bundle, const void *ctx);
-
 /* COMMUNICATION */
 
 void bundle_processor_inform(
 	QueueIdentifier_t bundle_processor_signaling_queue,
 	const struct bundle_processor_signal signal)
 {
+	// TODO: If moving the AAP agent to simple_queue, ensure keeping at
+	// least one slot free for the dispatcher here
+	// (only BDMs may fill the queue completely) to prevent blocking!
 	hal_queue_push_to_back(bundle_processor_signaling_queue, &signal);
 }
 
-int bundle_processor_perform_agent_action(
+agent_no_t bundle_processor_perform_agent_action(
 	QueueIdentifier_t signaling_queue,
 	enum bundle_processor_signal_type type,
-	const struct agent agent,
-	bool wait_for_feedback)
+	const struct agent agent)
 {
-	ASSERT((type == BP_SIGNAL_AGENT_REGISTER && agent.callback) ||
-	       type == BP_SIGNAL_AGENT_DEREGISTER ||
-	       type == BP_SIGNAL_AGENT_REGISTER_RPC ||
-	       type == BP_SIGNAL_AGENT_DEREGISTER_RPC);
+	ASSERT(type == BP_SIGNAL_AGENT_REGISTER ||
+	       type == BP_SIGNAL_AGENT_DEREGISTER);
 
 	struct agent_manager_parameters *const aaps = malloc(
 		sizeof(struct agent_manager_parameters)
 	);
+
 	if (!aaps)
-		return -1;
+		return AGENT_NO_INVALID;
 
 	aaps->agent = agent;
 	aaps->feedback_queue = NULL;
@@ -171,17 +177,15 @@ int bundle_processor_perform_agent_action(
 		.agent_manager_params = aaps,
 	};
 
-	if (!wait_for_feedback) {
-		bundle_processor_inform(signaling_queue, signal);
-		return 0;
-	}
-
-	QueueIdentifier_t feedback_queue = hal_queue_create(1, sizeof(int));
-	int result;
+	agent_no_t result;
+	QueueIdentifier_t feedback_queue = hal_queue_create(
+		1,
+		sizeof(agent_no_t)
+	);
 
 	if (!feedback_queue) {
 		free(aaps);
-		return -1;
+		return AGENT_NO_INVALID;
 	}
 
 	aaps->feedback_queue = feedback_queue;
@@ -196,33 +200,35 @@ int bundle_processor_perform_agent_action(
 	// hal_queue_receive with timeout == -1 should never fail, continue
 	// anyway in release mode
 	ASSERT(false);
-	return -1;
+	return AGENT_NO_INVALID;
 }
 
-void bundle_processor_handle_router_command(
-	void *const bp_context, struct router_command *cmd)
+int bundle_processor_perform_agent_action_async(
+	QueueIdentifier_t signaling_queue,
+	enum bundle_processor_signal_type type,
+	const struct agent agent)
 {
-	const struct bp_context *const ctx = bp_context;
+	ASSERT(type == BP_SIGNAL_AGENT_REGISTER ||
+	       type == BP_SIGNAL_AGENT_DEREGISTER);
 
-	hal_semaphore_take_blocking(ctx->cm_param.semaphore);
-
-	// NOTE: May invoke router via bundle_dangling!
-	enum ud3tn_result result = router_process_command(
-		cmd,
-		(struct rescheduling_handle) {
-			.reschedule_func = bundle_resched_func,
-			.reschedule_func_context = ctx,
-		}
+	struct agent_manager_parameters *const aaps = malloc(
+		sizeof(struct agent_manager_parameters)
 	);
 
-	hal_semaphore_release(ctx->cm_param.semaphore);
+	if (!aaps)
+		return -1;
 
-	if (result == UD3TN_OK) {
-		wake_up_contact_manager(
-			ctx->cm_param.control_queue,
-			CM_SIGNAL_UPDATE_CONTACT_LIST
-		);
-	}
+	aaps->agent = agent;
+	aaps->feedback_queue = NULL;
+
+	struct bundle_processor_signal signal = {
+		.type = type,
+		.agent_manager_params = aaps,
+	};
+
+	bundle_processor_inform(signaling_queue, signal);
+
+	return 0;
 }
 
 void bundle_processor_task(void * const param)
@@ -231,7 +237,7 @@ void bundle_processor_task(void * const param)
 		(struct bundle_processor_task_parameters *)param;
 	struct bundle_processor_signal signal;
 	struct bp_context ctx = {
-		.out_queue = NULL,
+		.agent_manager = p->agent_manager,
 		.local_eid = p->local_eid,
 		.local_eid_prefix = NULL,
 		.status_reporting = p->status_reporting,
@@ -239,10 +245,19 @@ void bundle_processor_task(void * const param)
 		.known_bundle_list = NULL,
 	};
 
+	ctx.fib = fib_alloc();
+	ASSERT(ctx.fib != NULL);
+
 	ASSERT(strlen(ctx.local_eid) > 3);
-	if (get_eid_scheme(ctx.local_eid) == EID_SCHEME_IPN) {
+
+	const enum eid_scheme local_eid_scheme = get_eid_scheme(ctx.local_eid);
+
+	if (local_eid_scheme == EID_SCHEME_IPN) {
 		ctx.local_eid_is_ipn = true;
 		ctx.local_eid_prefix = strdup(ctx.local_eid);
+		ASSERT(ctx.local_eid_prefix != NULL);
+		if (ctx.local_eid_prefix == NULL)
+			abort();
 
 		char *const dot = strchr(ctx.local_eid_prefix, '.');
 
@@ -255,30 +270,20 @@ void bundle_processor_task(void * const param)
 		} else {
 			dot[1] = '\0'; // truncate string after dot
 		}
-	} else {
+	} else if (local_eid_scheme == EID_SCHEME_DTN) {
 		ctx.local_eid_prefix = strdup(ctx.local_eid);
+		ASSERT(ctx.local_eid_prefix != NULL);
+		if (ctx.local_eid_prefix == NULL)
+			abort();
 
 		const size_t len = strlen(ctx.local_eid_prefix);
 
 		// remove slash if it is there to also match EIDs without
 		if (ctx.local_eid_prefix[len - 1] == '/')
 			ctx.local_eid_prefix[len - 1] = '\0';
-	}
-
-	/* Init routing tables */
-	ASSERT(routing_table_init() == UD3TN_OK);
-	/* Start contact manager */
-	ctx.cm_param = contact_manager_start(
-		p->signaling_queue,
-		routing_table_get_raw_contact_list_ptr());
-	if (ctx.cm_param.task_creation_result != UD3TN_OK) {
-		LOG_ERROR("BundleProcessor: Contact manager could not be initialized!");
-		abort();
-	}
-
-	if (config_agent_setup(p->signaling_queue, ctx.local_eid,
-			       p->allow_remote_configuration, &ctx)) {
-		LOG_ERROR("BundleProcessor: Config agent could not be initialized!");
+	} else {
+		// bug
+		LOG_ERROR("BundleProcessor: Unknown/invalid local EID scheme!");
 		abort();
 	}
 
@@ -302,24 +307,44 @@ static inline void handle_signal(
 	const struct bundle_processor_signal signal)
 {
 	struct agent_manager_parameters *aaps;
-	int feedback;
+	agent_no_t agent_feedback;
+	struct fib_entry *fib_entry;
 
 	switch (signal.type) {
 	case BP_SIGNAL_BUNDLE_INCOMING:
 		bundle_receive(ctx, signal.bundle);
 		break;
 	case BP_SIGNAL_TRANSMISSION_SUCCESS:
-		bundle_forwarding_success(ctx, signal.bundle);
+		signal.bundle->forwarding_refcount--;
+		// If the handover fails, declare success immediately.
+		if (agent_handover_to_dispatch(
+			ctx->agent_manager,
+			signal.bundle,
+			DISPATCH_REASON_TX_SUCCEEDED,
+			ctx
+		) != 0)
+			bundle_forwarding_success(ctx, signal.bundle);
 		// XXX: We do not use the provided CLA address.
+		// TODO: Forward the next hop node ID (no CLA addr) to the BDM
+		// (can be added to the cla_contact_tx_task_command struct).
 		free(signal.peer_cla_addr);
 		break;
 	case BP_SIGNAL_TRANSMISSION_FAILURE:
-		bundle_forwarding_failed(
-			ctx,
+		signal.bundle->forwarding_refcount--;
+		if (agent_handover_to_dispatch(
+			ctx->agent_manager,
 			signal.bundle,
-			BUNDLE_SR_REASON_TRANSMISSION_CANCELED
-		);
+			DISPATCH_REASON_TX_FAILED,
+			ctx
+		) != 0)
+			bundle_forwarding_failed(
+				ctx,
+				signal.bundle,
+				BUNDLE_SR_REASON_TRANSMISSION_CANCELED
+			);
 		// XXX: We do not use the provided CLA address.
+		// TODO: Forward the next hop node ID (no CLA addr) to the BDM
+		// (can be added to the cla_contact_tx_task_command struct).
 		free(signal.peer_cla_addr);
 		break;
 	case BP_SIGNAL_BUNDLE_LOCAL_DISPATCH:
@@ -327,56 +352,72 @@ static inline void handle_signal(
 		break;
 	case BP_SIGNAL_AGENT_REGISTER:
 		aaps = signal.agent_manager_params;
-		feedback = agent_register(
-			aaps->agent,
-			true
+		agent_feedback = agent_register(
+			ctx->agent_manager,
+			aaps->agent
 		);
 		if (aaps->feedback_queue)
-			hal_queue_push_to_back(aaps->feedback_queue, &feedback);
+			hal_queue_push_to_back(
+				aaps->feedback_queue,
+				&agent_feedback
+			);
+
+		if (aaps->agent.auth_fib)
+			fib_foreach(ctx->fib, send_fib_to_agent, ctx);
 		free(aaps);
 		break;
 	case BP_SIGNAL_AGENT_DEREGISTER:
 		aaps = signal.agent_manager_params;
-		feedback = agent_deregister(aaps->agent.sink_identifier, true);
-		if (aaps->feedback_queue)
-			hal_queue_push_to_back(aaps->feedback_queue, &feedback);
-		free(aaps);
-		break;
-	case BP_SIGNAL_AGENT_REGISTER_RPC:
-		aaps = signal.agent_manager_params;
-		ASSERT(aaps->agent.callback == NULL);
-		ASSERT(aaps->agent.param == NULL);
-		feedback = agent_register(
-			aaps->agent,
-			false
+		agent_feedback = agent_deregister(
+			ctx->agent_manager,
+			aaps->agent.agent_no
 		);
 		if (aaps->feedback_queue)
-			hal_queue_push_to_back(aaps->feedback_queue, &feedback);
-		free(aaps);
-		break;
-	case BP_SIGNAL_AGENT_DEREGISTER_RPC:
-		aaps = signal.agent_manager_params;
-		feedback = agent_deregister(aaps->agent.sink_identifier, false);
-		if (aaps->feedback_queue)
-			hal_queue_push_to_back(aaps->feedback_queue, &feedback);
+			hal_queue_push_to_back(
+				aaps->feedback_queue,
+				&agent_feedback
+			);
 		free(aaps);
 		break;
 	case BP_SIGNAL_NEW_LINK_ESTABLISHED:
-		// XXX: We do not use the provided CLA address.
-		free(signal.peer_cla_addr);
-		// NOTE: When we implement a "bundle backlog", we will attempt
-		// to route the bundles here.
-		wake_up_contact_manager(
-			ctx->cm_param.control_queue,
-			CM_SIGNAL_PROCESS_CURRENT_BUNDLES
+		LOGF_DEBUG(
+			"BundleProcessor: Marking link to CLA address \"%s\" as active",
+			signal.peer_cla_addr
 		);
+		fib_entry = fib_insert_link(ctx->fib, signal.peer_cla_addr);
+		fib_entry->status = FIB_LINK_STATUS_ACTIVE;
+		agent_send_fib_info(ctx->agent_manager, fib_entry, NULL, ctx);
+		free(signal.peer_cla_addr);
 		break;
 	case BP_SIGNAL_LINK_DOWN:
-		// XXX: We do not use the provided CLA address.
+		LOGF_DEBUG(
+			"BundleProcessor: Marking link to CLA address \"%s\" as inactive",
+			signal.peer_cla_addr
+		);
+		fib_remove_cla_addr(ctx->fib, signal.peer_cla_addr);
+		fib_entry = malloc(sizeof(struct fib_entry));
+		ASSERT(fib_entry != NULL);
+		if (fib_entry == NULL)
+			break;
+		// allocation ownership moved
+		fib_entry->cla_addr = signal.peer_cla_addr;
+		fib_entry->status = FIB_LINK_STATUS_TEARDOWN;
+		agent_send_fib_info(ctx->agent_manager, fib_entry, NULL, ctx);
+		free(fib_entry);
 		free(signal.peer_cla_addr);
 		break;
-	case BP_SIGNAL_CONTACT_OVER:
-		handle_contact_over(ctx, signal.contact);
+	case BP_SIGNAL_BUNDLE_BDM_DISPATCH:
+		execute_bdm_dispatch(
+			ctx,
+			signal.bundle,
+			signal.dispatch_result
+		);
+		for (int i = 0; i < signal.dispatch_result->next_hop_count; i++)
+			free(signal.dispatch_result->next_hops[i].node_id);
+		free(signal.dispatch_result);
+		break;
+	case BP_SIGNAL_FIB_UPDATE_REQUEST:
+		handle_fib_update_request(ctx, signal.fib_request);
 		break;
 	default:
 		LOGF_WARN(
@@ -387,19 +428,191 @@ static inline void handle_signal(
 	}
 }
 
-static void handle_contact_over(
-	const struct bp_context *const ctx, struct contact *contact)
+static void execute_bdm_dispatch(
+	struct bp_context *const ctx, struct bundle *const bundle,
+	const struct dispatch_result *const dispatch_result)
 {
-	hal_semaphore_take_blocking(ctx->cm_param.semaphore);
-	// NOTE: May invoke router via bundle_dangling!
-	routing_table_contact_passed(
-		contact,
-		(struct rescheduling_handle) {
-			.reschedule_func = bundle_resched_func,
-			.reschedule_func_context = ctx,
+	bool send_error = false;
+
+	// Dispatch failed or intentionally returned no next hop?
+	if (dispatch_result->next_hop_count == 0) {
+		switch (dispatch_result->orig_reason) {
+		default:
+			bundle_forwarding_contraindicated(
+				ctx,
+				bundle,
+				BUNDLE_SR_REASON_NO_KNOWN_ROUTE
+			);
+			break;
+		case DISPATCH_REASON_TX_FAILED:
+			bundle_forwarding_failed(
+				ctx,
+				bundle,
+				BUNDLE_SR_REASON_TRANSMISSION_CANCELED
+			);
+			break;
+		case DISPATCH_REASON_TX_SUCCEEDED:
+			bundle_forwarding_success(ctx, bundle);
+			break;
 		}
+		return;
+	}
+
+	for (int i = 0; i < dispatch_result->next_hop_count; i++) {
+		struct dispatch_next_hop nh = dispatch_result->next_hops[i];
+		const bool is_to_be_fragmented = (
+			(nh.fragment_length != 0 &&
+			 nh.fragment_length < bundle->payload_block->length)
+		);
+
+		if (is_to_be_fragmented) {
+			const uint64_t frag_offset_rel = (
+				bundle_is_fragmented(bundle)
+				? (nh.fragment_offset < bundle->fragment_offset
+				   ? bundle->fragment_offset
+				   : (nh.fragment_offset -
+				      bundle->fragment_offset))
+				: nh.fragment_offset
+			);
+			struct bundle *f = bundlefragmenter_fragment_bundle(
+				bundle,
+				frag_offset_rel,
+				nh.fragment_length
+			);
+
+			if (f == NULL) {
+				LOGF_WARN(
+					"BundleProcessor: Fragmentation failed for bundle %p to %s",
+					bundle,
+					nh.node_id
+				);
+				send_error = true;
+				continue;
+			}
+
+			if (send_bundle(ctx, f, nh.node_id) != UD3TN_OK) {
+				send_error = true;
+				bundle_free(f);
+			}
+		} else {
+			// NOTE: This function will not do any failure
+			// reporting, as a bundle may still be contained in
+			// the storage.
+			if (send_bundle(ctx, bundle, nh.node_id) != UD3TN_OK)
+				send_error = true;
+		}
+	}
+
+	if (send_error) {
+		// NOTE: IMPORTANT: This must only be executed once, as
+		// bundle_processor_inform will only keep free one slot and
+		// otherwise the looping notification will block.
+		if (agent_handover_to_dispatch(
+			ctx->agent_manager,
+			bundle,
+			DISPATCH_REASON_CLA_ENQUEUE_FAILED,
+			ctx
+		) != 0)
+			bundle_forwarding_failed(
+				ctx,
+				bundle,
+				BUNDLE_SR_REASON_TRANSMISSION_CANCELED
+			);
+	}
+}
+
+static void handle_fib_update_request(
+	struct bp_context *const ctx,
+	struct fib_association *fib_request)
+{
+	struct fib_entry *entry = fib_insert(
+		ctx->fib,
+		fib_request->node_id,
+		fib_request->cla_addr
 	);
-	hal_semaphore_release(ctx->cm_param.semaphore);
+
+	if (fib_request->desired_status == FIB_LINK_STATUS_ACTIVE) {
+		// Link establishment requested
+		struct cla_config *cla_config = cla_config_get(
+			entry->cla_addr
+		);
+
+		if (!cla_config) {
+			LOGF_WARN(
+				"BundleProcessor: Could not obtain CLA for address \"%s\"",
+				fib_request->cla_addr
+			);
+		} else {
+			LOGF_DEBUG(
+				"BundleProcessor: New FIB entry: \"%s\" -> \"%s\"",
+				fib_request->node_id,
+				fib_request->cla_addr
+			);
+			cla_config->vtable->cla_start_scheduled_contact(
+				cla_config,
+				fib_request->node_id,
+				fib_request->cla_addr
+			);
+		}
+
+		agent_send_fib_info(
+			ctx->agent_manager,
+			entry,
+			fib_request->node_id,
+			ctx
+		);
+	} else if (fib_request->desired_status == FIB_LINK_STATUS_TEARDOWN) {
+		// Link deestablishment requested
+		struct cla_config *cla_config = cla_config_get(
+			fib_request->cla_addr
+		);
+
+		if (!cla_config) {
+			LOGF_WARN(
+				"BundleProcessor: Could not obtain CLA for address \"%s\"",
+				fib_request->cla_addr
+			);
+		} else {
+			LOGF_DEBUG(
+				"BundleProcessor: Deleting FIB entry: \"%s\" -> \"%s\"",
+				fib_request->node_id,
+				fib_request->cla_addr
+			);
+			cla_config->vtable->cla_end_scheduled_contact(
+				cla_config,
+				fib_request->node_id,
+				fib_request->cla_addr
+			);
+		}
+
+		agent_send_fib_info(
+			ctx->agent_manager,
+			entry,
+			fib_request->node_id,
+			ctx
+		);
+
+		// Delete already if the CLA has no active connection.
+		if (entry->status != FIB_LINK_STATUS_ACTIVE)
+			fib_remove_cla_addr(
+				ctx->fib,
+				fib_request->cla_addr
+			);
+		fib_remove_node(ctx->fib, fib_request->node_id);
+	}
+
+	free(fib_request->node_id);
+	free(fib_request->cla_addr);
+	free(fib_request);
+}
+
+static bool send_fib_to_agent(void *context, const char *node_id,
+			      const struct fib_entry *link)
+{
+	struct bp_context *const ctx = context;
+
+	agent_send_fib_info(ctx->agent_manager, link, node_id, ctx);
+	return true;
 }
 
 /* BUNDLE HANDLING */
@@ -470,9 +683,56 @@ static enum ud3tn_result bundle_forward(
 	/* 5.4-1 */
 	bundle_add_rc(bundle, BUNDLE_RET_CONSTRAINT_FORWARD_PENDING);
 	bundle_rem_rc(bundle, BUNDLE_RET_CONSTRAINT_DISPATCH_PENDING, 0);
+
 	/* 5.4-2 */
-	if (send_bundle(ctx, bundle) != UD3TN_OK)
-		return UD3TN_FAIL;
+	// First, try to forward directly
+	char *dst_node_id = get_node_id(bundle->destination);
+	// struct fib_entry *dst_entry = fib_lookup_node(ctx->fib, dst_node_id);
+	int rv;
+
+	// TODO: Add a config option to enable direct delivery
+	// NOTE: This will need more fine-grained bundle filters for the storage
+	// if (dst_entry && dst_entry->status == FIB_LINK_STATUS_ACTIVE) {
+	//	if (send_bundle(ctx, bundle, dst_node_id) != UD3TN_OK) {
+	//		rv = agent_handover_to_dispatch(
+	//			ctx->agent_manager,
+	//			bundle,
+	//			DISPATCH_REASON_CLA_ENQUEUE_FAILED,
+	//			ctx
+	//		);
+	//	} else {
+	//		// ok, bundle was sent
+	//		rv = 0;
+	//	}
+	// } else if (dst_entry) {
+	//	rv = agent_handover_to_dispatch(
+	//		ctx->agent_manager,
+	//		bundle,
+	//		DISPATCH_REASON_LINK_INACTIVE,
+	//		ctx
+	//	);
+	// } else {
+	rv = agent_handover_to_dispatch(
+		ctx->agent_manager,
+		bundle,
+		DISPATCH_REASON_NO_FIB_ENTRY,
+		ctx
+	);
+	// }
+
+	free(dst_node_id);
+
+	// Could not dispatch externally
+	if (rv < 0) {
+		LOGF_WARN("BundleProcessor: External dispatch for bundle %p to \"%s\" failed.",
+		     bundle, bundle->destination);
+		bundle_forwarding_contraindicated(
+			ctx,
+			bundle,
+			BUNDLE_SR_REASON_NO_KNOWN_ROUTE
+		);
+	}
+
 	/* For steps after 5.4-2, see below */
 	return UD3TN_OK;
 }
@@ -481,6 +741,9 @@ static enum ud3tn_result bundle_forward(
 static void bundle_forwarding_success(
 	const struct bp_context *const ctx, struct bundle *bundle)
 {
+	if (bundle->forwarding_refcount != 0)
+		return;
+
 	if (HAS_FLAG(bundle->proc_flags, BUNDLE_FLAG_REPORT_FORWARDING)) {
 		/* See 5.4-6: reason code vs. unidirectional links */
 		send_status_report(
@@ -510,6 +773,14 @@ static void bundle_forwarding_failed(
 	const struct bp_context *const ctx,
 	struct bundle *bundle, enum bundle_status_report_reason reason)
 {
+	if (bundle->forwarding_refcount != 0) {
+		LOGF_DEBUG(
+			"BundleProcessor: Forwarding of bundle %p failed once but still enqueued for other peers",
+			bundle
+		);
+		return;
+	}
+
 	LOGF_INFO(
 		"BundleProcessor: Deleting bundle %p: Forwarding Failed",
 		bundle
@@ -910,7 +1181,7 @@ static void bundle_deliver_adu(const struct bp_context *const ctx, struct bundle
 				agent_id,
 				adu.length
 			);
-			agent_forward(agent_id, adu, ctx);
+			agent_forward(ctx->agent_manager, agent_id, adu, ctx);
 		} else if (record != NULL) {
 			LOGF_INFO(
 				"BundleProcessor: Received administrative record of unknown type %u, discarding.",
@@ -934,7 +1205,7 @@ static void bundle_deliver_adu(const struct bp_context *const ctx, struct bundle
 		agent_id,
 		adu.length
 	);
-	agent_forward(agent_id, adu, ctx);
+	agent_forward(ctx->agent_manager, agent_id, adu, ctx);
 }
 
 /* 5.13 (BPv7) */
@@ -980,28 +1251,6 @@ static void bundle_handle_custody_signal(
 	(void)signal;
 }
 
-/* RE-SCHEDULING */
-static void bundle_dangling(
-	const struct bp_context *const ctx, struct bundle *bundle)
-{
-	uint8_t resched = (FAILED_FORWARD_POLICY == POLICY_TRY_RE_SCHEDULE);
-
-	if (!resched) {
-		LOGF_INFO(
-			"BundleProcessor: Deleting bundle %p: Forwarding failed and policy indicates to drop it.",
-			bundle
-		);
-		bundle_delete(
-			ctx,
-			bundle,
-			BUNDLE_SR_REASON_TRANSMISSION_CANCELED
-		);
-	/* Send it to the router task again after evaluating policy. */
-	} else {
-		send_bundle(ctx, bundle);
-	}
-}
-
 /* HELPERS */
 
 static void send_status_report(
@@ -1040,74 +1289,78 @@ static void send_status_report(
 	}
 }
 
-static inline enum bundle_status_report_reason get_fail_reason(
-	enum router_result_status result)
-{
-	switch (result) {
-	case ROUTER_RESULT_NO_ROUTE:
-		return BUNDLE_SR_REASON_NO_KNOWN_ROUTE;
-	case ROUTER_RESULT_NO_MEMORY:
-		return BUNDLE_SR_REASON_DEPLETED_STORAGE;
-	case ROUTER_RESULT_EXPIRED:
-		return BUNDLE_SR_REASON_LIFETIME_EXPIRED;
-	case ROUTER_RESULT_NO_TIMELY_CONTACTS:
-	default:
-		return BUNDLE_SR_REASON_NO_TIMELY_CONTACT;
-	}
-}
-
-static inline const char *get_router_status_str(
-	enum router_result_status result)
-{
-	switch (result) {
-	case ROUTER_RESULT_OK:
-		return "Success";
-	case ROUTER_RESULT_NO_ROUTE:
-		return "No Route Found";
-	case ROUTER_RESULT_NO_MEMORY:
-		return "No Memory";
-	case ROUTER_RESULT_EXPIRED:
-		return "Expired";
-	case ROUTER_RESULT_NO_TIMELY_CONTACTS:
-	default:
-		return "No Timely Contact";
-	}
-}
-
 static enum ud3tn_result send_bundle(
-	const struct bp_context *const ctx, struct bundle *bundle)
+	const struct bp_context *const ctx, struct bundle *bundle,
+	const char *next_hop)
 {
-	hal_semaphore_take_blocking(ctx->cm_param.semaphore);
+	struct fib_entry *entry = fib_lookup_node(ctx->fib, next_hop);
 
-	enum router_result_status result = router_route_bundle(bundle);
-
-	hal_semaphore_release(ctx->cm_param.semaphore);
-
-	if (result == ROUTER_RESULT_OK) {
-		/* 5.4-4 */
-		/* We do not accept custody -> only inform CM */
-		wake_up_contact_manager(
-			ctx->cm_param.control_queue,
-			CM_SIGNAL_PROCESS_CURRENT_BUNDLES
+	if (entry == NULL) {
+		LOGF_INFO(
+			"BundleProcessor: No FIB entry for \"%s\"",
+			next_hop
 		);
-		return UD3TN_OK;
+		return UD3TN_FAIL;
 	}
 
-	LOGF_INFO(
-		"BundleProcessor: Routing bundle %p failed: %s",
-		bundle,
-		get_router_status_str(result)
-	);
-	if (result == ROUTER_RESULT_EXPIRED)
-		bundle_expired(ctx, bundle);
-	else
-		bundle_forwarding_contraindicated(
-			ctx,
-			bundle,
-			get_fail_reason(result)
+	if (entry->status != FIB_LINK_STATUS_ACTIVE) {
+		LOGF_INFO(
+			"BundleProcessor: Link toward \"%s\" is inactive",
+			next_hop
 		);
+		return UD3TN_FAIL;
+	}
 
-	return UD3TN_FAIL;
+	ASSERT(entry->cla_addr != NULL);
+	if (entry->cla_addr == NULL)
+		return UD3TN_FAIL;
+	// Try to obtain a handler
+	struct cla_config *cla_config = cla_config_get(entry->cla_addr);
+
+	if (!cla_config) {
+		LOGF_WARN("BundleProcessor: Could not obtain CLA for address \"%s\"",
+		     entry->cla_addr);
+		return UD3TN_FAIL;
+	}
+
+	struct cla_tx_queue tx_queue = cla_config->vtable->cla_get_tx_queue(
+		cla_config,
+		next_hop,
+		entry->cla_addr
+	);
+
+	if (!tx_queue.tx_queue_handle) {
+		LOGF_WARN("BundleProcessor: Could not obtain queue for TX to \"%s\" via \"%s\"",
+		     next_hop, entry->cla_addr);
+		return UD3TN_FAIL;
+	}
+
+	LOGF_DEBUG("BundleProcessor: Queuing bundle to \"%s\" for link with \"%s\".",
+	     bundle->destination, next_hop);
+
+	struct cla_contact_tx_task_command command = {
+		.type = TX_COMMAND_BUNDLE,
+		.bundle = bundle,
+	};
+
+	command.cla_address = strdup(entry->cla_addr);
+	ASSERT(command.cla_address);
+
+	bundle->forwarding_refcount++;
+
+	const enum ud3tn_result result = hal_queue_try_push_to_back(
+		tx_queue.tx_queue_handle,
+		&command,
+		BUNDLE_SEND_TIMEOUT_MS
+	);
+	hal_semaphore_release(tx_queue.tx_queue_sem); // taken by get_tx_queue
+
+	if (result != UD3TN_OK) {
+		bundle->forwarding_refcount--;
+		LOGF_INFO("BundleProcessor: Failed to send bundle %p", bundle);
+	}
+
+	return result;
 }
 
 /**
@@ -1293,27 +1546,4 @@ static void bundle_add_reassembled_as_known(
 	new_entry->deadline_ms = bundle_deadline_ms;
 	new_entry->next = *cur_entry;
 	*cur_entry = new_entry;
-}
-
-// Interaction with CM / RT
-
-// NOTE: This never blocks to prevent deadlocks.
-static void wake_up_contact_manager(QueueIdentifier_t cm_queue,
-				    enum contact_manager_signal cm_signal)
-{
-	if (hal_queue_try_push_to_back(cm_queue, &cm_signal, 0) == UD3TN_FAIL) {
-		// To be safe we let the CM re-check everything in this case.
-		cm_signal = (
-			CM_SIGNAL_UPDATE_CONTACT_LIST |
-			CM_SIGNAL_PROCESS_CURRENT_BUNDLES
-		);
-		hal_queue_override_to_back(cm_queue, &cm_signal);
-	}
-}
-
-static void bundle_resched_func(struct bundle *bundle, const void *ctx)
-{
-	const struct bp_context *bp_context = ctx;
-
-	bundle_dangling(bp_context, bundle);
 }

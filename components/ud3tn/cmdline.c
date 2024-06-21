@@ -2,7 +2,6 @@
 #include "ud3tn/cmdline.h"
 #include "ud3tn/common.h"
 #include "ud3tn/eid.h"
-#include "ud3tn/router.h"
 
 #include "platform/hal_io.h"
 
@@ -57,24 +56,25 @@ const struct ud3tn_cmdline_options *parse_cmdline(int argc, char *argv[])
 	result->aap_node = NULL;
 	result->aap_service = NULL;
 	result->aap2_socket = NULL;
+	result->aap2_bdm_secret = NULL;
 	result->bundle_version = DEFAULT_BUNDLE_VERSION;
 	result->status_reporting = false;
 	result->allow_remote_configuration = false;
 	result->exit_immediately = false;
 	result->lifetime_s = DEFAULT_BUNDLE_LIFETIME_S;
 	result->log_level = DEFAULT_LOG_LEVEL;
-	// The following values cannot be 0
-	result->mbs = 0;
 	// The strings are set afterwards if not provided as an option
 	result->eid = NULL;
 	result->cla_options = NULL;
+
+	const char *GETOPT_SHORTOPTS = ":a:b:c:e:l:L:p:s:S:x:rRhu";
 	int option_index = 0;
 
 	if (!argv || argc <= 1)
 		goto finish;
 
 	shorten_long_cli_options(argc, argv);
-	while ((opt = getopt(argc, argv, ":a:b:c:e:l:L:m:p:s:S:rRhu")) != -1) {
+	while ((opt = getopt(argc, argv, GETOPT_SHORTOPTS)) != -1) {
 		switch (opt) {
 		case 'a':
 			if (!optarg || strlen(optarg) < 1) {
@@ -129,13 +129,6 @@ const struct ud3tn_cmdline_options *parse_cmdline(int argc, char *argv[])
 			result->log_level = optarg[0] - '0';
 			LOG_LEVEL = optarg[0] - '0';
 			break;
-		case 'm':
-			if (parse_uint64(optarg, &result->mbs)
-					!= UD3TN_OK || !result->mbs) {
-				LOG_ERROR("Invalid maximum bundle size provided!");
-				return NULL;
-			}
-			break;
 		case 'p':
 			if (!optarg || strlen(optarg) < 1) {
 				LOG_ERROR("Invalid AAP port provided!");
@@ -167,6 +160,20 @@ const struct ud3tn_cmdline_options *parse_cmdline(int argc, char *argv[])
 			print_usage_text();
 			result->exit_immediately = true;
 			return result;
+		case 'x':
+			if (!optarg || strlen(optarg) == 0) {
+				LOG_ERROR("Invalid variable name for AAP 2.0 secret provided!");
+				return NULL;
+			}
+
+			const char *env = getenv(optarg);
+
+			if (!env || strlen(env) == 0) {
+				LOG_ERROR("No or invalid AAP 2.0 secret provided in environment!");
+				return NULL;
+			}
+			result->aap2_bdm_secret = strdup(env);
+			break;
 		case ':':
 			LOGF_ERROR(
 				"Required argument of option '%s' is missing",
@@ -242,6 +249,7 @@ static void shorten_long_cli_options(const int argc, char *argv[])
 		{"--aap-port", "-p"},
 		{"--aap-socket", "-s"},
 		{"--aap2-socket", "-S"},
+		{"--bdm-secret-var", "-x"},
 		{"--bp-version", "-b"},
 		{"--cla", "-c"},
 		{"--eid", "-e"},
@@ -272,12 +280,12 @@ static void print_usage_text(void)
 		"    [-a HOST, --aap-host HOST] [-p PORT, --aap-port PORT]\n"
 		"    [-b 6|7, --bp-version 6|7] [-c CLA_OPTIONS, --cla CLA_OPTIONS]\n"
 		"    [-e EID, --eid EID] [-h, --help] [-l SECONDS, --lifetime SECONDS]\n"
-		"    [-m BYTES, --max-bundle-size BYTES] [-r, --status-reports]\n"
-		"    [-R, --allow-remote-config] [-L " LOG_LEVELS ", --log-level " LOG_LEVELS "]\n"
+		"    [-r, --status-reports] [-R, --allow-remote-config]\n"
+		"    [-L " LOG_LEVELS ", --log-level " LOG_LEVELS "]\n"
 		"    [-s PATH --aap-socket PATH] [-S PATH --aap2-socket PATH]\n"
-		"    [-u, --usage]\n";
+		"    [-u, --usage] [-x, --bdm-secret-var]\n";
 
-	hal_io_message_printf(usage_text);
+	hal_io_message_printf("%s", usage_text);
 }
 
 static void print_help_text(void)
@@ -292,7 +300,6 @@ static void print_help_text(void)
 		"  -e, --eid EID               local endpoint identifier\n"
 		"  -h, --help                  print this text and exit\n"
 		"  -l, --lifetime SECONDS      lifetime of bundles created via AAP\n"
-		"  -m, --max-bundle-size BYTES bundle fragmentation threshold\n"
 		"  -p, --aap-port PORT         port number of the application agent service\n"
 		"  -r, --status-reports        enable status reporting\n"
 		"  -R, --allow-remote-config   allow configuration via bundles received from CLAs\n"
@@ -300,18 +307,18 @@ static void print_help_text(void)
 		"  -s, --aap-socket PATH       path to the UNIX domain socket of the application agent service\n"
 		"  -S, --aap2-socket PATH      path to the UNIX domain socket of the AAP 2.0 service\n"
 		"  -u, --usage                 print usage summary and exit\n"
+		"  -x, --bdm-secret-var VAR    restrict AAP 2.0 BDM functions to clients providing the secret in the given environment variable\n"
 		"\n"
 		"Default invocation: ud3tn \\\n"
 		"  -b " STR(DEFAULT_BUNDLE_VERSION) " \\\n"
 		"  -c " STR(DEFAULT_CLA_OPTIONS) " \\\n"
 		"  -e " DEFAULT_EID " \\\n"
-		"  -l " STR(DEFAULT_BUNDLE_LIFETIME) " \\\n"
+		"  -l " STR(DEFAULT_BUNDLE_LIFETIME_S) " \\\n"
 		"  -L " STR(DEFAULT_LOG_LEVEL) " \\\n"
-		"  -m %lu \\\n"
 		"  -s $PWD/" DEFAULT_AAP_SOCKET_FILENAME "\n"
 		"  -S $PWD/" DEFAULT_AAP2_SOCKET_FILENAME "\n"
 		"\n"
 		"Please report bugs to <contact@d3tn.com>.\n";
 
-	hal_io_message_printf(help_text, ROUTER_GLOBAL_MBS);
+	hal_io_message_printf("%s", help_text);
 }

@@ -4,8 +4,6 @@
 #include "ud3tn/cmdline.h"
 #include "ud3tn/common.h"
 #include "ud3tn/init.h"
-#include "ud3tn/result.h"
-#include "ud3tn/router.h"
 
 #include "aap2/aap2_agent.h"
 
@@ -31,6 +29,9 @@ uint8_t LOG_LEVEL = DEFAULT_LOG_LEVEL;
 static struct application_agent_config *aa_cfg;
 static struct aap2_agent_config *aa2_cfg;
 
+// Whether the uD3TN tasks were launched via start_tasks.
+static bool daemon_mode;
+
 void init(int argc, char *argv[])
 {
 	hal_platform_init(argc, argv);
@@ -52,15 +53,6 @@ void start_tasks(const struct ud3tn_cmdline_options *const opt)
 	LOGF_INFO("INIT: Configured to use EID \"%s\" and BPv%d",
 	     opt->eid, opt->bundle_version);
 
-	if (opt->mbs) {
-		struct router_config rc = router_get_config();
-
-		if (opt->mbs <= SIZE_MAX)
-			rc.global_mbs = (size_t)opt->mbs;
-
-		router_update_config(rc);
-	}
-
 	bundle_agent_interface.local_eid = opt->eid;
 
 	/* Initialize queues to communicate with the subsystems */
@@ -70,6 +62,18 @@ void start_tasks(const struct ud3tn_cmdline_options *const opt)
 	);
 	if (!bundle_agent_interface.bundle_signaling_queue) {
 		LOG_ERROR("INIT: Allocation of `bundle_signaling_queue` failed");
+		abort();
+	}
+
+	// NOTE: Must be called before launching the BP which calls the function
+	// to register agents from its thread.
+	struct agent_manager *am = agent_manager_create(
+		bundle_agent_interface.local_eid,
+		opt->aap2_bdm_secret
+	);
+
+	if (!am) {
+		LOG_ERROR("INIT: Agent Manager could not be initialized!");
 		abort();
 	}
 
@@ -88,10 +92,7 @@ void start_tasks(const struct ud3tn_cmdline_options *const opt)
 			opt->status_reporting;
 	bundle_processor_task_params->allow_remote_configuration =
 			opt->allow_remote_configuration;
-
-	// NOTE: Must be called before launching the BP which calls the function
-	// to register agents from its thread.
-	agent_manager_init(bundle_agent_interface.local_eid);
+	bundle_processor_task_params->agent_manager = am;
 
 	const enum ud3tn_result bp_task_result = hal_task_create(
 		bundle_processor_task,
@@ -152,11 +153,16 @@ void start_tasks(const struct ud3tn_cmdline_options *const opt)
 		LOG_ERROR("INIT: CLA subsystem could not be initialized!");
 		abort();
 	}
+
+	daemon_mode = true;
 }
 
 enum ud3tn_result start_os(void)
 {
 	enum ud3tn_result result = hal_task_start_scheduler();
-	cla_terminate_all();
+	if (daemon_mode) {
+		aap2_agent_terminate(aa2_cfg);
+		cla_terminate_all();
+	}
 	return result;
 }

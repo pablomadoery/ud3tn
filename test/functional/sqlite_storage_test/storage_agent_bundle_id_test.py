@@ -104,35 +104,12 @@ def aap2_recv(verify_pl):
             True,
         )
 
-def configure_sqlite_contact(aap2_client, duration):
+def configure_mtcp_contact(aap2_client, node, start, duration):
     config_msg = bytes(ConfigMessage(
-        "dtn://ud3tn2.dtn",
-        "sqlite",
-        contacts=[
-            make_contact(0, duration, 100000)
-        ],
-    ))
-
-    aap2_client.send_adu(
-        BundleADU(
-            dst_eid="dtn://ud3tn1.dtn/config",
-            payload_length=len(config_msg),
-            adu_flags=BundleADUFlags.BUNDLE_ADU_NORMAL,
-        ),
-        config_msg,
-    )
-
-    assert (
-        aap2_client.receive_response().response_status ==
-        ResponseStatus.RESPONSE_STATUS_SUCCESS
-    )
-
-def configure_mtcp_contact(aap2_client, duration):
-    config_msg = bytes(ConfigMessage(
-        "dtn://ud3tn2.dtn",
+        node,
         "mtcp:localhost:4225",
         contacts=[
-            make_contact(0, duration, 100000)
+            make_contact(start, duration, 100000)
         ],
     ))
 
@@ -140,7 +117,6 @@ def configure_mtcp_contact(aap2_client, duration):
         BundleADU(
             dst_eid="dtn://ud3tn1.dtn/config",
             payload_length=len(config_msg),
-            adu_flags=BundleADUFlags.BUNDLE_ADU_NORMAL,
         ),
         config_msg,
     )
@@ -150,46 +126,18 @@ def configure_mtcp_contact(aap2_client, duration):
         ResponseStatus.RESPONSE_STATUS_SUCCESS
     )
 
-def aap2_send_msg(aap2_client, msg):
+def aap2_send_msg(aap2_client, dst_node, msg):
     payload_bytes = msg.encode("utf-8")
     
     aap2_client.send_adu(
         BundleADU(
-            dst_eid="dtn://ud3tn2.dtn/bundlesink",
+            dst_eid=f"{dst_node}/bundlesink",
             payload_length=len(payload_bytes),
-            adu_flags=BundleADUFlags.BUNDLE_ADU_NORMAL,
         ),
         payload_bytes,
     )
 
     return aap2_client.receive_response()
-
-def aap2_send_storage_cmd(aap2_client, storage_operation, bundle_headers):
-    cmd = StorageCall()
-    cmd.operation = storage_operation
-    #cmd.metadata.eid_glob = "dtn://ud3tn*"
-    cmd.id.source_eid = bundle_headers.src_eid
-    cmd.id.destination_eid = bundle_headers.dst_eid
-    cmd.id.creation_timestamp = bundle_headers.creation_timestamp_ms
-    cmd.id.sequence_number = bundle_headers.sequence_number
-    cmd.id.fragment_offset = 0
-    cmd.id.payload_length = bundle_headers.payload_length    
-    cmd_bytes = cmd.SerializeToString()
-    proto_msg = encoder._VarintBytes(len(cmd_bytes)) + cmd_bytes
-
-    aap2_client.send_adu(
-        BundleADU(
-            dst_eid="dtn://ud3tn1.dtn/sqlite",
-            payload_length=len(proto_msg),
-            adu_flags=BundleADUFlags.BUNDLE_ADU_NORMAL,
-        ),
-        proto_msg,
-    )
-
-    assert (
-        aap2_client.receive_response().response_status ==
-        ResponseStatus.RESPONSE_STATUS_SUCCESS
-    )
 
 if __name__ == "__main__":
 
@@ -211,38 +159,48 @@ if __name__ == "__main__":
                 secret=None,
             )
 
-            configure_sqlite_contact(aap2_client, 2)
-            bundle_headers = aap2_send_msg(aap2_client, test_msg).bundle_headers
-            aap2_send_msg(aap2_client, "Saved, but neither sent nor deleted")
-                        
-            # Waiting for the end of the sqlite contact
-            sleep(3)
+            configure_mtcp_contact(aap2_client, "dtn://ud3tn2.dtn", 2, 1)
+            configure_mtcp_contact(aap2_client, "dtn://ud3tn3.dtn", 5, 2)
 
-            # Verify the bundle is stored in the database
+            # Verify no bundle is stored in the database
             rows = db.execute("SELECT * FROM bundles;").fetchall()
-            assert len(rows) == 2
+            assert len(rows) == 0, f"expected 0 bundles in DB, got {len(rows)}"
 
-            configure_mtcp_contact(aap2_client, 2)
-
-            aap2_send_storage_cmd(
+            resp = aap2_send_msg(
                 aap2_client,
-                StorageOperation.STORAGE_OPERATION_PUSH_BUNDLES,
-                bundle_headers
+                "dtn://ud3tn2.dtn",
+                test_msg,
+            )
+            assert (resp.response_status ==
+                    ResponseStatus.RESPONSE_STATUS_SUCCESS)
+            bundle_headers = resp.bundle_headers
+            aap2_send_msg(
+                aap2_client,
+                "dtn://ud3tn3.dtn",
+                "Saved, but neither sent nor deleted",
+            )
+            aap2_send_msg(
+                aap2_client,
+                "dtn://ud3tn4.dtn",
+                "Dropped immediately",
             )
 
-            #sleep(1)
+            # Give uD3TN some time to forward stuff to BDM and to storage
+            sleep(1)
 
-            aap2_send_storage_cmd(
-                aap2_client,
-                StorageOperation.STORAGE_OPERATION_DELETE_BUNDLES,
-                bundle_headers
-            )
+            # Verify the expected bundles are stored in the database
+            rows = db.execute("SELECT * FROM bundles;").fetchall()
+            assert len(rows) == 2, f"expected 2 bundles in DB, got {len(rows)}"
 
-            # Wait a second until μD3TN has completed the database transaction 
-            sleep(2)
-            # Verify the bundle is deleted from the database
+            # Wait for the start of the mtcp contact
+            sleep(1.5)
+
+            # Wait until after the end of the mtcp contact
+            sleep(1)
+
+            # Verify the bundle with `test_msg` is deleted from the database
             rows = db.execute("SELECT * FROM bundles;").fetchall()            
-            assert len(rows) == 1
+            assert len(rows) == 1, f"expected 1 bundle in DB, got {len(rows)}"
 
     recv_thread.join(timeout=1)
     if recv_thread.is_alive():

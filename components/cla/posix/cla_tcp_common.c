@@ -384,21 +384,21 @@ int cla_tcp_rate_limit_connection_attempts(
 
 	if (config->last_connection_attempt_ms + rt_limit_ms > now_ms) {
 		if (rt_max_attempts <= 0) {
-			LOGF_WARN(
+			LOGF_INFO(
 				"TCP: Last connection attempt was less than %llu ms ago, delaying next attempt.",
 				rt_limit_ms
 			);
 		} else {
 			if (config->last_connection_attempt_no >=
 					rt_max_attempts) {
-				LOGF_WARN(
+				LOGF_INFO(
 					"TCP: Final retry %d of %d failed.",
 					config->last_connection_attempt_no,
 					rt_max_attempts
 				);
 				return -1;
 			}
-			LOGF_WARN(
+			LOGF_INFO(
 				"TCP: Last connection attempt %d of %d was less than %llu ms ago, delaying next attempt.",
 				config->last_connection_attempt_no,
 				rt_max_attempts,
@@ -454,9 +454,16 @@ enum ud3tn_result cla_tcp_single_start_scheduled_contact(
 		hal_semaphore_release(tcp_config->contact_activity_sem);
 	tcp_config->num_active_contacts++;
 
+	bundle_processor_inform(
+		config->bundle_agent_interface->bundle_signaling_queue,
+		(struct bundle_processor_signal) {
+			.type = BP_SIGNAL_NEW_LINK_ESTABLISHED,
+			.peer_cla_addr = strdup(cla_addr),
+		}
+	);
+
 	// UNUSED
 	(void)eid;
-	(void)cla_addr;
 
 	return UD3TN_OK;
 }

@@ -44,9 +44,15 @@ struct htab *htab_alloc(const uint16_t slot_count)
 
 	struct htab *tab = (struct htab *)malloc(sizeof(struct htab));
 
+	if (!tab)
+		return NULL;
 	tab->slot_count = slot_count;
 	tab->elements = (struct htab_entrylist **)
 		malloc(sizeof(struct htab_entrylist *) * slot_count);
+	if (!tab->elements) {
+		free(tab);
+		return NULL;
+	}
 	for (i = 0; i < slot_count; i++)
 		tab->elements[i] = NULL;
 
@@ -119,14 +125,37 @@ static struct htab_entrylist **get_elist_ptr_by_hash(
 		return cur_elem;
 }
 
+static struct htab_entrylist *add_new_element(
+	struct htab *tab, const char *key, uint16_t shash,
+	const size_t key_length, void *valptr)
+{
+	struct htab_entrylist *new_elem = malloc(sizeof(struct htab_entrylist));
+
+	if (!new_elem)
+		return NULL;
+	new_elem->key = malloc(key_length + 1);
+	if (!new_elem->key) {
+		free(new_elem);
+		return NULL;
+	}
+	snprintf(new_elem->key, key_length + 1, "%s", key);
+	new_elem->value = valptr;
+	new_elem->next = NULL;
+
+	struct htab_entrylist **cur_elem = &(tab->elements[shash]);
+	while (*cur_elem != NULL)
+		cur_elem = &((*cur_elem)->next);
+
+	*cur_elem = new_elem;
+
+	return new_elem;
+}
+
 struct htab_entrylist *htab_add_known(
 	struct htab *tab, const char *key, const uint16_t hash,
 	const size_t key_length, void *valptr,
 	const uint8_t compare_ptr_only)
 {
-	struct htab_entrylist *new_elem, **cur_elem;
-	uint16_t shash;
-
 	ASSERT(tab != NULL);
 	if (!tab)
 		return NULL;
@@ -134,23 +163,12 @@ struct htab_entrylist *htab_add_known(
 	if (!tab->slot_count)
 		return NULL;
 
-	shash = hash % tab->slot_count;
+	const uint16_t shash = hash % tab->slot_count;
+
 	if (get_elist_ptr_by_hash(tab, shash, key, compare_ptr_only) != NULL)
 		return NULL;
 
-	new_elem = malloc(sizeof(struct htab_entrylist));
-	new_elem->key = malloc(key_length + 1);
-	snprintf(new_elem->key, key_length + 1, "%s", key);
-	new_elem->value = valptr;
-	new_elem->next = NULL;
-
-	cur_elem = &(tab->elements[shash]);
-	while (*cur_elem != NULL)
-		cur_elem = &((*cur_elem)->next);
-
-	*cur_elem = new_elem;
-
-	return new_elem;
+	return add_new_element(tab, key, shash, key_length, valptr);
 }
 
 struct htab_entrylist *htab_add(
@@ -160,6 +178,48 @@ struct htab_entrylist *htab_add(
 
 	return htab_add_known(
 		tab, key, HASHL(key, key_length), key_length, valptr, 0);
+}
+
+struct htab_entrylist *htab_update_known(
+	struct htab *tab, const char *key, const uint16_t hash,
+	const size_t key_length, void *valptr, void **prev,
+	const uint8_t compare_ptr_only)
+{
+	ASSERT(tab != NULL);
+	if (!tab)
+		return NULL;
+	ASSERT(tab->slot_count != 0);
+	if (!tab->slot_count)
+		return NULL;
+
+	const uint16_t shash = hash % tab->slot_count;
+
+	struct htab_entrylist **elist_ptr = get_elist_ptr_by_hash(
+		tab, shash, key, compare_ptr_only);
+
+	if (elist_ptr != NULL) {
+		// Found
+		void *old_value = (*elist_ptr)->value;
+
+		(*elist_ptr)->value = valptr;
+		if (prev)
+			*prev = old_value;
+		return *elist_ptr;
+	}
+
+	// Not found
+	if (prev)
+		*prev = NULL;
+	return add_new_element(tab, key, shash, key_length, valptr);
+}
+
+struct htab_entrylist *htab_update(
+	struct htab *tab, const char *key, void *valptr, void **prev)
+{
+	size_t key_length = strlen(key);
+
+	return htab_update_known(
+		tab, key, HASHL(key, key_length), key_length, valptr, prev, 0);
 }
 
 void *htab_get_known(

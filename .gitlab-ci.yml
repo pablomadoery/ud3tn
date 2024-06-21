@@ -88,13 +88,16 @@ build-library:
         - make posix-lib
         - gcc -I include/ -c components/daemon/main.c
         - gcc -o ud3tn -L. main.o -l:build/posix/libud3tn.so
-        - ./ud3tn --allow-remote-config &
+        - ./ud3tn -L 4 --allow-remote-config &
         - source /ud3tn_venv/bin/activate
         - pip install -e "pyd3tn"
         - pip install -e "python-ud3tn-utils"
         - while ! [ -r ./ud3tn.socket ]; do sleep 0.1; done
         - while ! [ -r ./ud3tn.aap2.socket ]; do sleep 0.1; done
+        - python tools/aap2/aap2_bdm_ud3tn_routing.py -vv & DISPATCHER_PID=$!
+        - sleep 1 # give the dispatcher some time to start
         - pytest test/integration
+        - kill -TERM $DISPATCHER_PID
 
 unit-test-posix-debug:
     stage: functional_test
@@ -142,12 +145,14 @@ unit-test-posix-freebsd:
         - bash test/dockerfiles/prepare_for_test.sh . /ud3tn_build TOOLCHAIN=clang sanitize-strict=yes
         - cd /ud3tn_build
         - rm -f ./ud3tn.socket ./ud3tn.aap2.socket
-        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn --allow-remote-config & UD3TN_PID=$!
+        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -L 4 --allow-remote-config & UD3TN_PID=$!
         - source /ud3tn_venv/bin/activate
         - pip install -e "pyd3tn"
         - pip install -e "python-ud3tn-utils"
         - while ! [ -r ./ud3tn.socket ]; do sleep 0.1; done
         - while ! [ -r ./ud3tn.aap2.socket ]; do sleep 0.1; done
+        - python tools/aap2/aap2_bdm_ud3tn_routing.py -vv & DISPATCHER_PID=$!
+        - sleep 1 # give the dispatcher some time to start
         - pytest test/integration
         - kill -TERM $UD3TN_PID
         - echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
@@ -169,12 +174,14 @@ integration-test-posix-thread-sanitizer:
         - bash test/dockerfiles/prepare_for_test.sh . /ud3tn_build TOOLCHAIN=clang sanitize=thread sanitize-strict=yes
         - cd /ud3tn_build
         - rm -f ./ud3tn.socket ./ud3tn.aap2.socket
-        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn --allow-remote-config & UD3TN_PID=$!
+        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -L 4 --allow-remote-config & UD3TN_PID=$!
         - source /ud3tn_venv/bin/activate
         - pip install -e "pyd3tn"
         - pip install -e "python-ud3tn-utils"
         - while ! [ -r ./ud3tn.socket ]; do sleep 0.1; done
         - while ! [ -r ./ud3tn.aap2.socket ]; do sleep 0.1; done
+        - python tools/aap2/aap2_bdm_ud3tn_routing.py -vv & DISPATCHER_PID=$!
+        - sleep 1 # give the dispatcher some time to start
         - pytest test/integration
         - kill -TERM $UD3TN_PID
         - echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
@@ -188,12 +195,16 @@ integration-test-posix-release:
         - bash test/dockerfiles/prepare_for_test.sh . /ud3tn_build type=release optimize=yes
         - cd /ud3tn_build
         - rm -f ./ud3tn.socket ./ud3tn.aap2.socket
-        - build/posix/ud3tn --allow-remote-config &
+        # NOTE: TEST_AAP2_BDM_SECRET is also recognized by the integration test
+        - export TEST_AAP2_BDM_SECRET=very_secure_secret
+        - build/posix/ud3tn -L 3 --bdm-secret-var TEST_AAP2_BDM_SECRET --allow-remote-config &
         - source /ud3tn_venv/bin/activate
         - pip install -e "pyd3tn"
         - pip install -e "python-ud3tn-utils"
         - while ! [ -r ./ud3tn.socket ]; do sleep 0.1; done
         - while ! [ -r ./ud3tn.aap2.socket ]; do sleep 0.1; done
+        - python tools/aap2/aap2_bdm_ud3tn_routing.py --secret "$TEST_AAP2_BDM_SECRET" -vv & DISPATCHER_PID=$!
+        - sleep 1 # give the dispatcher some time to start
         - pytest test/integration
 
 integration-test-posix-arm64:
@@ -208,11 +219,13 @@ integration-test-posix-macos:
     script:
         - make posix -j4 sanitize-strict=yes optimize=yes
         - rm -f ./ud3tn.socket ./ud3tn.aap2.socket
-        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn --allow-remote-config & UD3TN_PID=$!
+        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -L 4 --allow-remote-config & UD3TN_PID=$!
         - make virtualenv
         - source .venv/bin/activate
         - while ! [ -r ./ud3tn.socket ]; do sleep 0.1; done
         - while ! [ -r ./ud3tn.aap2.socket ]; do sleep 0.1; done
+        - python tools/aap2/aap2_bdm_ud3tn_routing.py -vv & DISPATCHER_PID=$!
+        - sleep 1 # give the dispatcher some time to start
         - pytest test/integration
         - kill -TERM $UD3TN_PID
         - echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
@@ -229,7 +242,7 @@ aap-test:
         - pip install -e "pyd3tn"
         - pip install -e "python-ud3tn-utils"
         - rm -f ./ud3tn.socket
-        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn & UD3TN1_PID=$!
+        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -L 4 & UD3TN1_PID=$!
         - while ! [ -r ./ud3tn.socket ]; do sleep 0.1; done
         - python tools/aap/aap_test.py
         - kill -TERM $UD3TN1_PID
@@ -253,11 +266,11 @@ aap2-test:
         - pip install -e "pyd3tn"
         - pip install -e "python-ud3tn-utils"
         - rm -f ./ud3tn.aap2.socket
-        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn & UD3TN1_PID=$!
+        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -L 4 & UD3TN1_PID=$!
         - while ! [ -r ./ud3tn.aap2.socket ]; do sleep 0.1; done
         - python tools/aap2/aap2_ping.py dtn://ud3tn.dtn/echo -t 1 -c 1
         - python tools/aap2/aap2_ping.py dtn://ud3tn.dtn/1 -a 1 -t 1 -c 1
-        - (sleep 1 && python tools/aap2/aap2_send.py -a 1 -s secret dtn://ud3tn.dtn/1 hello) & timeout 3 python tools/aap2/aap2_receive.py -a 1 -s secret -c 1 --verify-pl hello
+        - (sleep 1 && python tools/aap2/aap2_send.py -a 1 -s secret dtn://ud3tn.dtn/1 hello) & timeout -v 3 python tools/aap2/aap2_receive.py -a 1 -s secret -c 1 --verify-pl hello
         - kill -TERM $UD3TN1_PID
         - echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
         - wait $UD3TN1_PID
@@ -338,16 +351,19 @@ mtcp-test:
         - bash test/dockerfiles/prepare_for_test.sh . /ud3tn_build sanitize-strict=yes
         - cd /ud3tn_build
         - rm -f ./ud3tn.socket
-        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn --allow-remote-config & UD3TN_PID=$!
+        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -L 4 --allow-remote-config & UD3TN_PID=$!
         - source /ud3tn_venv/bin/activate
         - pip install -e "pyd3tn"
         - pip install -e "python-ud3tn-utils"
         - while ! [ -r ./ud3tn.socket ]; do sleep 0.1; done
         - while ! nc -z localhost 4224; do sleep 0.1; done
+        - python tools/aap2/aap2_bdm_ud3tn_routing.py -vv & DISPATCHER_PID=$!
+        - sleep 1 # give the dispatcher some time to start
         - python tools/cla/mtcp_test.py -t mtcp --payload TESTPAYLOAD &
         - timeout -v 5 python tools/cla/mtcp_sink.py --count 1 --verify-pl TESTPAYLOAD
         - sleep 0.2
         - kill -TERM $UD3TN_PID
+        - kill -TERM $DISPATCHER_PID
         - echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
         - wait $UD3TN_PID
 
@@ -360,8 +376,8 @@ fragment-reassembly-test:
         - cd /ud3tn_build
         - rm -f ./ud3tn1.socket
         - rm -f ./ud3tn2.socket
-        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -c "mtcp:*,4222" -e "dtn://ud3tn1.dtn/" -s ud3tn1.socket -S ud3tn1.aap2.socket & UD3TN1_PID=$!
-        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -c "mtcp:*,4223" -e "dtn://ud3tn2.dtn/" -s ud3tn2.socket -S ud3tn2.aap2.socket & UD3TN2_PID=$!
+        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -L 4 -c "sqlite:ud3tn1.sqlite;mtcp:*,4222" -e "dtn://ud3tn1.dtn/" -s ud3tn1.socket -S ud3tn1.aap2.socket & UD3TN1_PID=$!
+        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -L 4 -c "sqlite:ud3tn2.sqlite;mtcp:*,4223" -e "dtn://ud3tn2.dtn/" -s ud3tn2.socket -S ud3tn2.aap2.socket & UD3TN2_PID=$!
         - source /ud3tn_venv/bin/activate
         - pip install -e "pyd3tn"
         - pip install -e "python-ud3tn-utils"
@@ -369,11 +385,14 @@ fragment-reassembly-test:
         - while ! nc -z localhost 4223; do sleep 0.1; done
         - while ! [ -r ./ud3tn1.socket ]; do sleep 0.1; done
         - while ! [ -r ./ud3tn2.socket ]; do sleep 0.1; done
+        - python tools/aap2/aap2_bdm_ud3tn_routing.py -vv --socket ud3tn1.aap2.socket & DISPATCHER_PID=$!
+        - sleep 1 # give the dispatcher some time to start
         - python tools/aap/aap_config.py --socket ud3tn1.socket --schedule 2 1 140 --schedule 4 1 140 dtn://ud3tn2.dtn/ mtcp:localhost:4223
         - python tools/aap/aap_send.py --socket ud3tn1.socket dtn://ud3tn2.dtn/sink THISISAVERYLONGBUNDLEPAYLOADWHICHWILLBEFRAGMENTED -v
         - timeout -v 5 python tools/aap/aap_receive.py --socket ud3tn2.socket --agentid sink --count 1 --verify-pl THISISAVERYLONGBUNDLEPAYLOADWHICHWILLBEFRAGMENTED --newline -vv
         - kill -TERM $UD3TN1_PID
         - kill -TERM $UD3TN2_PID
+        - kill -TERM $DISPATCHER_PID
         - echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
         - wait $UD3TN1_PID
         - wait $UD3TN2_PID
@@ -386,9 +405,9 @@ ipv6-compatibility-test:
         - bash test/dockerfiles/prepare_for_test.sh . /ud3tn_build sanitize-strict=yes
         - cd /ud3tn_build
         # IPv6 and IPv4
-        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -c "mtcp:::,4222" -e "dtn://ud3tn1.dtn/" -a '::' -p 4242 -S ud3tn1.aap2.socket & UD3TN1_PID=$!
+        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -L 4 -c "sqlite:ud3tn1.sqlite;mtcp:::,4222" -e "dtn://ud3tn1.dtn/" -a '::' -p 4242 -S ud3tn1.aap2.socket & UD3TN1_PID=$!
         # IPv4-only
-        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -c "mtcp:::,4223" -e "dtn://ud3tn2.dtn/" -a '127.0.0.1' -p 4243 -S ud3tn2.aap2.socket & UD3TN2_PID=$!
+        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -L 4 -c "sqlite:ud3tn2.sqlite;mtcp:::,4223" -e "dtn://ud3tn2.dtn/" -a '127.0.0.1' -p 4243 -S ud3tn2.aap2.socket & UD3TN2_PID=$!
         # Create venv and wait for uD3TN ports to be open
         - source /ud3tn_venv/bin/activate
         - pip install -e "pyd3tn"
@@ -397,6 +416,8 @@ ipv6-compatibility-test:
         - while ! nc -z localhost 4223; do sleep 0.1; done
         - while ! nc -z localhost 4242; do sleep 0.1; done
         - while ! nc -z localhost 4243; do sleep 0.1; done
+        - python tools/aap2/aap2_bdm_ud3tn_routing.py -vv --socket ud3tn1.aap2.socket & DISPATCHER_PID=$!
+        - sleep 1 # give the dispatcher some time to start
         # Check v6 via AAP to ud3tn1 and via MTCP to ud3tn2
         - python tools/aap/aap_config.py --tcp '::1' 4242 --schedule 2 1 140 --schedule 4 1 140 dtn://ud3tn2.dtn/ 'mtcp:[::1]:4223'
         # Check v4 via AAP to ud3tn1
@@ -407,6 +428,7 @@ ipv6-compatibility-test:
         - "if timeout -v 1 python tools/aap/aap_test.py --tcp '::1' 4243; then echo 'Error: Should not be able to connect via IPv6 here.'; false; else true; fi"
         - kill -TERM $UD3TN1_PID
         - kill -TERM $UD3TN2_PID
+        - kill -TERM $DISPATCHER_PID
         - echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
         - wait $UD3TN1_PID
         - wait $UD3TN2_PID
@@ -476,16 +498,30 @@ integration-test-valgrind-memory-check:
         - bash test/dockerfiles/prepare_for_test.sh . /ud3tn_build
         - cd /ud3tn_build
         - rm -f ./ud3tn.socket ./ud3tn.aap2.socket
-        - UBSAN_OPTIONS=print_stacktrace=1 valgrind --leak-check=yes --error-exitcode=1 --errors-for-leak-kinds=definite build/posix/ud3tn --allow-remote-config & UD3TN_PID=$!
+        - UBSAN_OPTIONS=print_stacktrace=1 valgrind --leak-check=yes --error-exitcode=1 --errors-for-leak-kinds=definite build/posix/ud3tn -L 4 --allow-remote-config & UD3TN_PID=$!
         - source /ud3tn_venv/bin/activate
         - pip install -e "pyd3tn"
         - pip install -e "python-ud3tn-utils"
         - while ! [ -r ./ud3tn.socket ]; do sleep 0.1; done
         - while ! [ -r ./ud3tn.aap2.socket ]; do sleep 0.1; done
+        - python tools/aap2/aap2_bdm_ud3tn_routing.py -vv & DISPATCHER_PID=$!
+        - sleep 1 # give the dispatcher some time to start
         - pytest test/integration
         - kill -TERM $UD3TN_PID
+        - kill -TERM $DISPATCHER_PID
         - echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
         - wait $UD3TN_PID
+
+python-unittests:
+    stage: functional_test
+    when: always
+    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.8-bookworm
+    script:
+        - source /ud3tn_venv/bin/activate
+        - pip install -e "pyd3tn"
+        - pip install -e "python-ud3tn-utils"
+        - pytest pyd3tn/pyd3tn/*
+        - pytest tools/aap2/*
 
 license-check:
     stage: code_quality_test
@@ -526,8 +562,11 @@ coverage-test:
         - source /ud3tn_venv/bin/activate
         - while ! [ -r ./ud3tn.socket ]; do sleep 0.1; done
         - while ! [ -r ./ud3tn.aap2.socket ]; do sleep 0.1; done
+        - python tools/aap2/aap2_bdm_ud3tn_routing.py -vv & DISPATCHER_PID=$!
+        - sleep 1 # give the dispatcher some time to start
         - pytest test/integration
         - kill -TERM $UD3TN_PID
+        - kill -TERM $DISPATCHER_PID
         - echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
         - wait $UD3TN_PID
         - gcovr --xml-pretty --exclude-unreachable-branches --gcov-ignore-parse-errors --print-summary -o coverage.xml --root .

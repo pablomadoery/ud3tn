@@ -3,4 +3,3 @@
 
 BundleMetadataFilter.eid_glob       type:FT_POINTER
 CompoundBundleId.source_eid         type:FT_POINTER
-CompoundBundleId.destination_eid    type:FT_POINTER

@@ -14,6 +14,10 @@ CCSDS_TO_UNIX_OFFSET = (UNIX_EPOCH - CCSDS_EPOCH).total_seconds()
 CCSDS_TO_DTN_OFFSET = (DTN_EPOCH - CCSDS_EPOCH).total_seconds()
 
 
+class CommunicationError(Exception):
+    pass
+
+
 def ccsdstime():
     """Obtains the current CCSDS timestamp.
 
@@ -40,8 +44,12 @@ def sock_recv_raw(sock, count, timeout=None):
             ready = select.select([sock], [], [], timeout)
         else:
             ready = select.select([sock], [], [])
-        assert ready[0], "select operation ran into timeout"
+        if not ready[0]:
+            raise CommunicationError("select operation ran into timeout")
         r = sock.recv(count - len(buf))
-        assert len(r), "received 0 bytes (e.g. because the socket was closed)"
+        if not len(r):
+            raise CommunicationError(
+                "received 0 bytes (e.g. because the socket was closed)"
+            )
         buf += r
     return buf

@@ -1,4 +1,37 @@
-# AAP 2.0 application interface
+# AAP 2.0
+
+AAP is *the* interface for applications to interact with the µD3TN BPA.
+*Applications* in this context may be bundle sources/sinks, dispatchers ("BDMs"), discovery daemons, and other services controlling the BPA operations.
+
+[[_TOC_]]
+
+## Core Objectives of AAP 2.0
+
+- Sending and receiving bundles (incl. controlling necessary metadata)
+- Control the forwarding logic (FIB)
+- Inform applications of changes (new bundles, connections, etc.) asynchonously
+- Map received bundles to next hops (dispatch bundles - see the [paper](https://arxiv.org/abs/2209.05039) for details)
+
+**Additional requirements:**
+
+- It must be easy to write agents / apps (-> one interface without complex semantics)
+- Low overhead
+- Small set of dependencies
+- Option to port it to a microcontroller in the future
+
+**Notes:**
+
+- Please refer to [**the current Protobuf source**](../components/aap2/aap2.proto) for a definition of the messages and structures described here.
+- AAP 2.0 currently **excludes the handling of persistent storage and proactive fragmentation**. See the dedicated sections of this document on such considerations below - storage is assumed to be a specific type of CLA that gets an own "node ID", i.e., an EID via which it is reachable using bundles sent over AAP.
+- Some future extensions have been already considered but are not recommended for the first iteration for the sake of keeping it minimal. There are marked with `FUTURE EXTENSION`.
+
+## Vision
+
+AAP 2.0 should allow for drastically simplifying and increasing flexibility of the core of the Bundle Protocol Agent (BPA), by delegating all operations that are not essential for immediate bundle forwarding to its clients.
+
+![Anticipated architecture diagram for a BPA leveraging AAP 2.0](aap20-architecture-ncore.drawio.svg)
+
+## Interface Summary
 
 AAP 2.0 is an **RPC-like interface**: a command is sent, along with all data needed to process it, to the other party, which responds to it with some return value of a command-specific type.
 In extension to that, AAP 2.0 has the following properties:
@@ -50,6 +83,20 @@ The main message for exchanging bundle ADUs via AAP 2.0 is `BundleADU`. It trans
 - **Valid responses:** `SUCCESS` or `FAILURE`
 - **Remarks:** Used for sending _and_ receiving ADUs. The payload data are transmitted _after_ the serialized Protobuf message and require dedicated handling within the Client.
 
+### DispatchRequest (call)
+
+- **Issued by:** Initiator == Server (µD3TN)
+- **Valid in connection states:** Authenticated Passive Client (for BDM-authorized Clients)
+- **Valid responses:** `ACK` + `DispatchResult`
+- **Remarks:** Used for notifying the application about bundles and requesting dispatch operations by Clients that are Bundle Dispatcher Modules (BDM) - see also the [paper](https://arxiv.org/abs/2209.05039). Contains a `Bundle` and a `DispatchReason`.
+
+### Link (call)
+
+- **Issued by:** Initiator
+- **Valid in connection states:** Authenticated Active Client (for updating the FIB by FIB-authorized Clients) / Authenticated Passive Client (for pushing FIB updates to FIB-authorized Clients)
+- **Valid responses:** `SUCCESS` or `FAILURE`
+- **Remarks:** Used for configuring the FIB, i.e., initiating links (non-sub) _and_ receiving FIB updates (sub). Initially the whole FIB will be transmitted using multiple of these messages.
+
 ### Keepalive (call)
 
 To ensure a lively connection or proactively test its status, when using TCP for AAP 2.0, `Keepalive` messages should be issued by the Initiator (the Client if `is_subscriber == false`, otherwise µD3TN). The other peer should respond with an `AAPResponse` with `RESPONSE_STATUS_ACK`.
@@ -58,3 +105,108 @@ To ensure a lively connection or proactively test its status, when using TCP for
 - **Valid in connection states:** all
 - **Valid responses:** `ACK`
 - **Remarks:** Similar to TCPCLv4, these messages SHOULD be sent when using a TCP connection and when `keepalive_seconds` seconds have elapsed after the last message being received. After `keepalive_seconds * 2` have elapsed without receiving a `KEEPALIVE` message, the connection SHOULD be closed by the Responder.
+
+### DispatchResult (data structure)
+
+- **Issued by:** Client (app.) == Responder; not as individual message; part of `AAPResponse`
+- **Valid in connection states:** Authenticated Passive Client (as response from the Client)
+
+### Bundle (data structure)
+
+- **Issued by:** not as individual message; part of `DispatchRequest` and `AAPResponse`
+- **Remarks:** Used for notifying the application about bundles and associated metadata and requesting dispatch operations.
+
+---
+
+## Implementation Architecture Considerations
+
+### AAP 2.0 Application Agent
+
+The Application Agent for AAP 2.0 is mainly a multiplexer toward the BPA (and the storage "CLA", see below) that takes care of managing the runtime state of the application connections.
+In the implementation it is split into two parts: the "Agent Manager" that provides the multiplexer toward multiple application connections via individual queues and the "AAP 2.0 Agent" that implements the application interface and registers those queues with the "Agent Manager".
+
+**In sum, the AAP 2.0 Application Agent subsystem holds:**
+
+- A listening socket for accepting incoming connections via POSIX IPC or TCP (configured at launch of µD3TN).
+- A shared secret for administration (configured at launch of µD3TN).
+- The list of connected applications with their configuration and authorization (potentially just thread-local state of each connection thread).
+- A channel for communicating with the BPA and several channels/queues for communicating internally.
+
+### Bundle Protocol Agent
+
+The BPA is mainly a handler for Bundle Protocol processing details and a forwarder for the currently-active links of the bundle node. Also, it allows for connecting the applications through the Application Agent.
+
+**Note:**The interface between the BPA and the AA may be realized using either
+
+a) a bi-directional RPC interface with two queues
+    - The *Bundle Processor Queue* for sending commands and data (bundles, registraion requests, RPC calls) to the BP.
+    - The *Agent Queue*, which is present once per registered Agent (there are other agents e.g. for internal echo functionality). It is created by the Agent and provided in the initial registration request to the BP. The BP uses it to send RPC calls and data to the Agent.
+b) direct function calls, with the AA running in the BPA thread.
+
+Currently b) is the approach we consider for the first implementation.
+
+**Runtime state in the BPA related to the interface:**
+
+- List and state of AAP connections and subscriptions (type, filter, identification)
+- Forwarding Information Base (FIB)
+
+The **Forwarding Information Base** holds information about known _outgoing_ links of the BPA provided via connected CLAs.
+It stores the following fields for each entry:
+
+- Bundle filter (which bundles match the given FIB entry):
+    - 1st version: Next-hop Node ID (an EID)
+    - FUTURE EXTENSION: EID wildcard option, EID regex or globs
+    - FUTURE EXTENSION: other filters based on bundle headers and extension blocks
+- List of outgoing CLA links (1st version: single-element "list"):
+    - CLA address including CLA type/handle
+    - Link status: see `enum LinkStatus` in the `Link` message
+    - FUTURE EXTENSION: estimated expiry timestamp
+    - FUTURE EXTENSION: estimated remaining volume / data rate?
+- FUTURE EXTENSION: List of reachable next-hop EIDs
+
+<!-- NOTE: For FIB discussions also see the thread "Requirements and allowances between CLAs and endpoints" on the [dtn] list, starting 25 July 2023. -->
+
+The FIB in the first version is implemented as a hash table mapping EIDs of the administrative endpoints of possible next-hop nodes to the CLA address(es) they are reachable under.
+
+---
+
+## Bundle Storage Considerations
+
+The persistent bundle storage will be realized as a _special CLA_ that is used as a "default gateway" by the BPA.
+The storage itself also has a node ID and is, thus, a _bundle node_ from the perspective of the BPA, which allows for high flexibility, reduced implementation effort, and interesting future extension opportunities (e.g. delegating storage to another "real" node and making the used "bundle requests" a routing feature).
+Note that using a bundle storage only makes sense if a Bundle Dispatcher Module (BDM) is connected, as stored bundles need to be proactively called from storage by the BDM.
+
+**The planned mode of operation is:**
+
+1. BDM starts up
+2. BDM requests all bundle metadata from storage (by sending a bundle to it via the BPA)
+3. BDM requests all current links (FIB) from BPA
+4. BDM fills internal routing table for all bundles
+5. BDM asks storage (by sending a bundle to it via the BPA) to send all bundles for which a route exists to BPA
+6. BPA asks BDM for a next hop and BDM responds properly
+7. When new bundles arrive, the routing table is updated and step 6 is repeated without handing them to the storage first (the latter is only done if there is no next hop).
+
+**Storage interface:**
+
+- The interface of the storage is provided via messages contained in bundles addressed to its EID. In the first version, the storage will _not_ answer the calls.
+- All operations on the bundle storage take a filter that specify bundle metadata and the pattern (for each specified metadata field) that must match. This allows for maximum flexibility. It is expected that the storage leverages a database engine that can handle the filters natively. In the first version, the filter shall simply be a destination EID pattern.
+
+---
+
+## Fragmentation
+
+In the first version, fragmentation will not be supported. There are three ways for supporting bundle fragmentation in the future:
+
+1. Making it a sole feature of the bundle storage. In this case, the storage can be instructed to fragment a specified bundle (or bundles matching a specified filter) into parts of a specified maximum size. This, however, requires bundle handling logic and awareness of the inner structure of bundles in the storage.
+2. Making it a "special dispatch operation". This can be realized in either a one-step or two-step manner: Either the `DispatchResult` is made to return a list of fragments including their next hops or (simpler) it just returns a "fragmentation needed" flag and a target size for the fragments and µD3TN will trigger the dispatcher *again* after performing the fragmentation.
+3. Implementing reactive fragmentation in the CLA subsystem: When a connection terminates or a CLA otherwise decides to fragment a bundle, the part that was already sent and the rest of the bundle are split in memory and the Bundle Processor is informed afterward about the two new fragments. In response, the remainder of the reactively-fragmented bundle is passed through the forwarding logic again.
+
+---
+
+## Example AAP 2.0 Interactions
+
+This section documents some example interactions possible via AAP 2.0 integrated with the anticipated storage infrastructure, in the form of sequence diagrams.
+
+**BDM interaction initiating a link and dispatching bundles from storage:**
+
+![BDM interaction initiating a link and dispatching bundles from storage](figures/aap20-seq_link_dispatch.svg)

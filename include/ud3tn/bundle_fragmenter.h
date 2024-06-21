@@ -3,26 +3,27 @@
 #define BUNDLEFRAGMENTER_H_INCLUDED
 
 #include "ud3tn/bundle.h"
-#include "ud3tn/node.h"
 
 #include <stdbool.h>
 #include <stdint.h>
 
 
 /**
- * RFC 5050
- * --------
+ * Creates a new fragment of the given bundle.
  *
- * BPv7-bis
- * --------
- * @param bundle [description]
- * @return [description]
+ * @param bundle The bundle of which a fragment shall be created.
+ * @param fragment_offset The payload offset, relative to the provided bundle
+ *                        payload block (even if it is already a fragment),
+ *                        in bytes.
+ * @param fragment_length The fragment payload length in bytes.
+ *
+ * @return a new bundle, containing a copy of the specified part of the payload
+ *         plus extension blocks as defined by the Bundle Protocol, or NULL
+ *         in case of error.
  */
-struct bundle *bundlefragmenter_initialize_first_fragment(struct bundle *input);
-
-
 struct bundle *bundlefragmenter_fragment_bundle(
-	struct bundle *working_bundle, uint64_t first_max);
+	struct bundle *bundle,
+	uint64_t fragment_offset, uint64_t fragment_length);
 
 
 /**

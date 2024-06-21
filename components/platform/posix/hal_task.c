@@ -109,6 +109,14 @@ fail:
 	return UD3TN_FAIL;
 }
 
+enum ud3tn_result hal_task_wait(TaskIdentifier_t task_id)
+{
+	void *result;
+	int rv = pthread_join(task_id, &result);
+
+	return rv ? UD3TN_FAIL : UD3TN_OK;
+}
+
 enum ud3tn_result hal_task_start_scheduler(void)
 {
 	int sig;
@@ -126,7 +134,9 @@ enum ud3tn_result hal_task_start_scheduler(void)
 		LOG_ERRNO("HAL", "sigemptyset()", errno);
 		return UD3TN_FAIL;
 	}
-	if (sigaddset(&signal_set, SIGINT) == -1) {
+	// SIGINT is only caught in release builds to ensure debuggability.
+	// Note that debug builds will not exit cleanly on SIGINT!
+	if (!IS_DEBUG_BUILD && sigaddset(&signal_set, SIGINT) == -1) {
 		LOG_ERRNO("HAL", "sigaddset(SIGINT)", errno);
 		return UD3TN_FAIL;
 	}

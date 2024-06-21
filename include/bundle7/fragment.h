@@ -6,7 +6,8 @@
 
 #include <stdint.h>
 
-struct bundle *bundle7_fragment_bundle(struct bundle *working_bundle,
-	uint64_t first_max);
+struct bundle *bundle7_fragment_bundle(
+	struct bundle *bundle,
+	uint64_t fragment_offset, uint64_t fragment_length);
 
 #endif // BUNDLE7_FRAGMENT_H_INCLUDED

@@ -33,6 +33,8 @@ AAP2_SOCKET = os.environ.get(
 AAP2_AGENT_ID = "testagentaap2"
 AAP2_SECRET = "testsecret"
 TEST_AAP2 = os.environ.get("TEST_AAP2", "1") == "1"
+TEST_AAP2_ASYNC = TEST_AAP2 and os.environ.get("TEST_AAP2_ASYNC", "1") == "1"
+AAP2_BDM_SECRET = os.environ.get("TEST_AAP2_BDM_SECRET", None)
 
 UD3TN_EID = "dtn://ud3tn.dtn/"
 UD3TN_CONFIG_EP = UD3TN_EID + "config"

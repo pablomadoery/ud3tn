@@ -40,8 +40,14 @@ exit_handler() {
     echo ">>> uD3TN1 LOGFILE"
     cat "/tmp/ud3tn1.log" || true
     echo
+    echo ">>> uD3TN1 DISP LOGFILE"
+    cat "/tmp/disp_ud3tn1.log" || true
+    echo
     echo ">>> uD3TN2 LOGFILE"
     cat "/tmp/ud3tn2.log" || true
+    echo
+    echo ">>> uD3TN2 DISP LOGFILE"
+    cat "/tmp/disp_ud3tn2.log" || true
     echo
     echo ">>> DTN7 LOGFILE"
     cat "/tmp/dtn7.log" || true
@@ -57,13 +63,18 @@ trap exit_handler EXIT
 
 # Start first uD3TN instance (uD3TN1)
 echo "Starting first uD3TN instance ..."
-"$UD3TN_DIR/build/posix/ud3tn" --eid "$UD3TN1_EID" --bp-version "$BP_VERSION" --aap-port 4242 -S "$UD3TN_DIR/ud3tn1.aap2.socket" --cla "mtcp:127.0.0.1,4224" > /tmp/ud3tn1.log 2>&1 &
+"$UD3TN_DIR/build/posix/ud3tn" --eid "$UD3TN1_EID" --bp-version "$BP_VERSION" --aap-port 4242 -S "$UD3TN_DIR/ud3tn1.aap2.socket" --cla "sqlite:ud3tn1.sqlite;mtcp:127.0.0.1,4224" -L 4 > /tmp/ud3tn1.log 2>&1 &
 UD3TN1_PID=$!
 
 # Start second uD3TN instance (uD3TN2)
 echo "Starting second uD3TN instance ..."
-"$UD3TN_DIR/build/posix/ud3tn" --eid "$UD3TN2_EID" --bp-version "$BP_VERSION" --aap-port 4243 -S "$UD3TN_DIR/ud3tn2.aap2.socket" --cla "mtcp:127.0.0.1,4225" > /tmp/ud3tn2.log 2>&1 &
+"$UD3TN_DIR/build/posix/ud3tn" --eid "$UD3TN2_EID" --bp-version "$BP_VERSION" --aap-port 4243 -S "$UD3TN_DIR/ud3tn2.aap2.socket" --cla "sqlite:ud3tn2.sqlite;mtcp:127.0.0.1,4225" -L 4 > /tmp/ud3tn2.log 2>&1 &
 UD3TN2_PID=$!
+
+# Start compat. dispatchers for both instances
+python tools/aap2/aap2_bdm_ud3tn_routing.py -vv --socket "$UD3TN_DIR/ud3tn1.aap2.socket" > /tmp/disp_ud3tn1.log 2>&1 &
+python tools/aap2/aap2_bdm_ud3tn_routing.py -vv --socket "$UD3TN_DIR/ud3tn2.aap2.socket" > /tmp/disp_ud3tn2.log 2>&1 &
+sleep 1 # give the dispatchers some time to start
 
 # Start DTN7 instance (along with contact to uD3TN1 via config file for later use)
 echo "Starting DTN7 instance ..."
@@ -84,7 +95,7 @@ python "$UD3TN_DIR/tools/aap/aap_send.py" --tcp localhost 4242 "dtn://$DTN7_EID/
 
 # Set up DTN7 receiver
 sleep 5
-timeout 10 stdbuf -oL dtnrecv --endpoint "$DTN7_ENDPOINT" > /tmp/received_payload_1.txt
+timeout -v 10 stdbuf -oL dtnrecv --endpoint "$DTN7_ENDPOINT" > /tmp/received_payload_1.txt
 # Check if received payload is correct
 RECEIVED_PAYLOAD_1="$(cat /tmp/received_payload_1.txt)"
 echo "Received payload 1: $RECEIVED_PAYLOAD_1"
@@ -122,7 +133,7 @@ echo "Sending bundle from second uD3TN instance, via DTN7, to the first uD3TN in
 (sleep 1; python "$UD3TN_DIR/tools/aap/aap_send.py" --tcp localhost 4243 "$UD3TN1_EID$SINK_AGENTID" "$PAYLOAD") &
 
 # Set up uD3TN1 receiver (automatically verifies if the payload is correct)
-timeout 10 stdbuf -oL python "$UD3TN_DIR/tools/aap/aap_receive.py" --tcp localhost 4242 --agentid "$SINK_AGENTID" --count 1 --verify-pl "$PAYLOAD" --newline -vv > /tmp/received_payload_3.txt
+timeout -v 10 stdbuf -oL python "$UD3TN_DIR/tools/aap/aap_receive.py" --tcp localhost 4242 --agentid "$SINK_AGENTID" --count 1 --verify-pl "$PAYLOAD" --newline -vv > /tmp/received_payload_3.txt
 RECEIVED_PAYLOAD_3="$(cat /tmp/received_payload_3.txt)"
 echo "Received payload 3: $RECEIVED_PAYLOAD_3"
 

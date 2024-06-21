@@ -26,14 +26,20 @@
  *                      task will terminate cleanly as well
  * @param task_parameters Arbitrary data that is passed to the created task
  * @param detach Indicates whether the created thread should be detached
- * @param thread_id Pointer to the identifier of the created thread.
+ * @param task_id Pointer to the identifier of the created task.
  * @return a ud3tn_result indicating whether the operation was successful or not
  */
 enum ud3tn_result hal_task_create(
 	void (*task_function)(void *),
 	void *task_parameters,
 	bool detach,
-	TaskIdentifier_t *thread_id);
+	TaskIdentifier_t *task_id);
+
+/**
+ * @brief hal_task_wait Waits for the specified non-detached task to exit.
+ * @param task_id Pointer to the identifier of the created thread.
+ */
+enum ud3tn_result hal_task_wait(TaskIdentifier_t task_id);
 
 /**
  * @brief hal_task_start_scheduler Starts the task scheduler of the underlying

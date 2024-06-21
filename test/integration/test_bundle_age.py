@@ -39,7 +39,7 @@ def test_bundle_age():
             UD3TN_CONFIG_EP,
             bytes(ConfigMessage(
                 outgoing_eid,
-                f"mtcp:{outgoing_claaddr}",
+                "smtcp:",
                 contacts=[
                     make_contact(*SENDING_CONTACT),
                 ],
@@ -51,7 +51,7 @@ def test_bundle_age():
             UD3TN_CONFIG_EP,
             bytes(ConfigMessage(
                 incoming_eid,
-                f"smtcp:{incoming_claaddr}",
+                "smtcp:",
                 contacts=[
                     make_contact(*RECEIVING_CONTACT),
                 ],

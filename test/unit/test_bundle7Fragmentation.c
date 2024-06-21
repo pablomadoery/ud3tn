@@ -10,7 +10,7 @@
 #include <string.h>
 
 static struct bundle *bundle;
-static struct bundle *fragment;
+static struct bundle *fragment1, *fragment2;
 
 
 TEST_GROUP(bundle7Fragmentation);
@@ -18,7 +18,8 @@ TEST_GROUP(bundle7Fragmentation);
 TEST_SETUP(bundle7Fragmentation)
 {
 	bundle = NULL;
-	fragment = NULL;
+	fragment1 = NULL;
+	fragment2 = NULL;
 }
 
 TEST_TEAR_DOWN(bundle7Fragmentation)
@@ -26,8 +27,11 @@ TEST_TEAR_DOWN(bundle7Fragmentation)
 	if (bundle != NULL)
 		bundle_free(bundle);
 
-	if (fragment != NULL && bundle != fragment)
-		bundle_free(fragment);
+	if (fragment1 != NULL)
+		bundle_free(fragment1);
+
+	if (fragment2 != NULL)
+		bundle_free(fragment2);
 }
 
 TEST(bundle7Fragmentation, fragment_bundle)
@@ -114,17 +118,20 @@ TEST(bundle7Fragmentation, fragment_bundle)
 	//
 	//     13 = 7 + 6
 	//
-	uint64_t first_fragment_size = 47 + 7;
+	fragment1 = bundle7_fragment_bundle(bundle, 0, 7);
+	fragment2 = bundle7_fragment_bundle(bundle, 7, 6);
 
-	fragment = bundle7_fragment_bundle(bundle,
-		first_fragment_size);
-
-	TEST_ASSERT_NOT_EQUAL(bundle, fragment);
+	TEST_ASSERT_NOT_NULL(fragment1);
+	TEST_ASSERT_NOT_NULL(fragment2);
+	TEST_ASSERT_NOT_EQUAL(bundle, fragment1);
+	TEST_ASSERT_NOT_EQUAL(bundle, fragment2);
+	TEST_ASSERT_NOT_NULL(fragment1->payload_block);
+	TEST_ASSERT_NOT_NULL(fragment2->payload_block);
 
 	// 1st Fragment
 	//
 	// Previous Node Block
-	entry = bundle->blocks;
+	entry = fragment1->blocks;
 	TEST_ASSERT_NOT_NULL(entry);
 	TEST_ASSERT_EQUAL(BUNDLE_BLOCK_TYPE_PREVIOUS_NODE, entry->data->type);
 
@@ -136,27 +143,25 @@ TEST(bundle7Fragmentation, fragment_bundle)
 	// Payload Block
 	entry = entry->next;
 	TEST_ASSERT_NOT_NULL(entry);
-	TEST_ASSERT_EQUAL_PTR(bundle->payload_block, entry->data);
+	TEST_ASSERT_EQUAL_PTR(fragment1->payload_block, entry->data);
 	TEST_ASSERT_EQUAL(BUNDLE_BLOCK_TYPE_PAYLOAD, entry->data->type);
-	TEST_ASSERT_EQUAL(7, bundle->payload_block->length);
+	TEST_ASSERT_EQUAL(7, fragment1->payload_block->length);
 	TEST_ASSERT_NULL(entry->next);
 
 	// 2nd Fragment
 	//
-	TEST_ASSERT_NOT_NULL(fragment);
-	TEST_ASSERT_NOT_NULL(fragment->payload_block);
 
 	// Hop-Count Block
-	entry = fragment->blocks;
+	entry = fragment2->blocks;
 	TEST_ASSERT_NOT_NULL(entry);
 	TEST_ASSERT_EQUAL(BUNDLE_BLOCK_TYPE_HOP_COUNT, entry->data->type);
 
 	// Payload Block
 	entry = entry->next;
 	TEST_ASSERT_NOT_NULL(entry);
-	TEST_ASSERT_EQUAL_PTR(fragment->payload_block, entry->data);
+	TEST_ASSERT_EQUAL_PTR(fragment2->payload_block, entry->data);
 	TEST_ASSERT_EQUAL(BUNDLE_BLOCK_TYPE_PAYLOAD, entry->data->type);
-	TEST_ASSERT_EQUAL(6, fragment->payload_block->length);
+	TEST_ASSERT_EQUAL(6, fragment2->payload_block->length);
 	TEST_ASSERT_NULL(entry->next);
 }
 

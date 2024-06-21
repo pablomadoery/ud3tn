@@ -312,8 +312,7 @@ ssize_t tcp_send_all(const int socket, const void *const buffer,
 		if (r == 0)
 			return r;
 		if (r < 0) {
-			if (errno == EAGAIN || errno == EWOULDBLOCK ||
-					errno == EINTR)
+			if (errno == EINTR)
 				continue;
 			return r;
 		}
@@ -339,8 +338,7 @@ ssize_t tcp_recv_all(const int socket, void *const buffer, const size_t length)
 		if (r == 0)
 			return r;
 		if (r < 0) {
-			if (errno == EAGAIN || errno == EWOULDBLOCK ||
-					errno == EINTR)
+			if (errno == EINTR)
 				continue;
 			return r;
 		}

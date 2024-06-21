@@ -17,6 +17,7 @@ from .helpers import (
     AAP2_SECRET,
     AAP2_SOCKET,
     TEST_AAP2,
+    AAP2_BDM_SECRET,
 )
 
 WAIT_TIMEOUT = 3
@@ -52,10 +53,6 @@ def test_aap2_re_register():
         client.send(AAPMessage(keepalive=Keepalive()))
         response = client.receive_response()
         assert response.response_status == ResponseStatus.RESPONSE_STATUS_ACK
-    # Unfortunately there is a race condition with detecting socket closure -
-    # uD3TN might get notified of the dropped connection later than it receives
-    # the configuration message for the next connection.
-    time.sleep(1)
     client = AAP2UnixClient(address=AAP2_SOCKET)
     with client:
         client.configure(
@@ -66,21 +63,6 @@ def test_aap2_re_register():
         client.send(AAPMessage(keepalive=Keepalive()))
         response = client.receive_response()
         assert response.response_status == ResponseStatus.RESPONSE_STATUS_ACK
-
-
-@pytest.mark.skipif(not TEST_AAP2, reason="TEST_AAP2 disabled via environment")
-def test_aap2_close_on_send_to_sub():
-    sub_client = AAP2UnixClient(address=AAP2_SOCKET)
-    with sub_client:
-        sub_client.configure(
-            AAP2_AGENT_ID + "-b2",
-            subscribe=True,
-            secret=AAP2_SECRET,
-        )
-        # Test that a subscriber terminates if we send something without
-        # receiving a call previously (enforcement of comm. direction).
-        sub_client.send_response_status(ResponseStatus.RESPONSE_STATUS_SUCCESS)
-        _wait_until_connection_closed(sub_client.socket)
 
 
 @pytest.mark.skipif(not TEST_AAP2, reason="TEST_AAP2 disabled via environment")
@@ -104,30 +86,55 @@ def test_aap2_reconfigure():
 def test_aap2_fail_on_wrong_secret():
     rpc_client = AAP2UnixClient(address=AAP2_SOCKET)
     sub_client = AAP2UnixClient(address=AAP2_SOCKET)
-    with rpc_client:
-        with sub_client:
-            s1 = rpc_client.configure(
+    with rpc_client, sub_client:
+        s1 = rpc_client.configure(
+            AAP2_AGENT_ID + "-b5",
+            subscribe=False,
+        )
+        # Test reconfiguration with correct secret returning it correctly
+        s2 = sub_client.configure(
+            AAP2_AGENT_ID + "-b5",
+            subscribe=True,
+            secret=s1,
+        )
+        assert s1 == s2
+        # Test providing invalid secret
+        try:
+            rpc_client.configure(
                 AAP2_AGENT_ID + "-b5",
                 subscribe=False,
+                secret="test-invalid",
             )
-            # Test reconfiguration with correct secret returning it correctly
-            s2 = sub_client.configure(
-                AAP2_AGENT_ID + "-b5",
-                subscribe=True,
-                secret=s1,
-            )
-            assert s1 == s2
-            # Test providing invalid secret
-            try:
-                rpc_client.configure(
-                    AAP2_AGENT_ID + "-b5",
-                    subscribe=False,
-                    secret="test-invalid",
-                )
-            except AAP2OperationFailed:
-                pass
-            else:
-                assert False, "did not fail as expected"
+        except AAP2OperationFailed:
+            pass
+        else:
+            assert False, "did not fail as expected"
+
+
+@pytest.mark.skipif(AAP2_BDM_SECRET is None,
+                    reason="AAP2_BDM_SECRET not specified")
+def test_aap2_succeed_on_admin_secret():
+    rpc_client = AAP2UnixClient(address=AAP2_SOCKET)
+    sub_client = AAP2UnixClient(address=AAP2_SOCKET)
+    with rpc_client, sub_client:
+        s1 = rpc_client.configure(
+            AAP2_AGENT_ID + "-b5",
+            subscribe=False,
+        )
+        # Test reconfiguration with correct secret returning it correctly
+        s2 = sub_client.configure(
+            AAP2_AGENT_ID + "-b5",
+            subscribe=True,
+            secret=s1,
+        )
+        assert s1 == s2
+        # Test providing admin secret
+        s3 = rpc_client.configure(
+            AAP2_AGENT_ID + "-b5",
+            subscribe=False,
+            secret=AAP2_BDM_SECRET,
+        )
+        assert s3 == AAP2_BDM_SECRET
 
 
 @pytest.mark.skipif(not TEST_AAP2, reason="TEST_AAP2 disabled via environment")
@@ -175,56 +182,74 @@ def test_aap2_keepalive():
         _wait_until_connection_closed(sub_client.socket)
         t7 = time.time()
         assert t6 + AAP2_AGENT_TIMEOUT + TIMING_MARGIN >= t7
+    # Test RPC keepalive behavior
+    rpc_client = AAP2UnixClient(address=AAP2_SOCKET)
+    with rpc_client:
+        rpc_client.configure(
+            AAP2_AGENT_ID + "-b72",
+            subscribe=False,
+            keepalive_seconds=1,
+        )
+        rpc_client.send(AAPMessage(keepalive=Keepalive()))
+        response = rpc_client.receive_response()
+        assert response.response_status == ResponseStatus.RESPONSE_STATUS_ACK
+        # Test sending nothing -> uD3TN should close the connection after
+        # *twice* the configured timeout.
+        t8 = time.time()
+        _wait_until_connection_closed(rpc_client.socket)
+        t9 = time.time()
+        assert t8 + AAP2_AGENT_TIMEOUT + TIMING_MARGIN < t9
+        # There can be some tolerance for uD3TN to notice a closed connection.
+        assert t8 + AAP2_AGENT_TIMEOUT * 2 + TIMING_MARGIN * 5 >= t9
 
 
 @pytest.mark.skipif(not TEST_AAP2, reason="TEST_AAP2 disabled via environment")
 def test_aap2_bundle_ack():
     rpc_client = AAP2UnixClient(address=AAP2_SOCKET)
     sub_client = AAP2UnixClient(address=AAP2_SOCKET)
-    with rpc_client:
-        with sub_client:
-            s = rpc_client.configure(
-                AAP2_AGENT_ID + "-b8",
-                subscribe=False,
-            )
-            sub_client.configure(
-                AAP2_AGENT_ID + "-b8",
-                subscribe=True,
-                secret=s,
-            )
-            payload = b"testbundle"
-            rpc_client.send_adu(
-                BundleADU(
-                    dst_eid=rpc_client.eid,
-                    payload_length=len(payload),
-                ),
-                payload,
-            )
-            response = rpc_client.receive_response()
-            assert (response.response_status ==
-                    ResponseStatus.RESPONSE_STATUS_SUCCESS)
-            msg = sub_client.receive_msg()
-            adu_msg, bundle_data = sub_client.receive_adu(msg.adu)
-            # Check that reporting processing failure is ok and valid.
-            sub_client.send_response_status(
-                ResponseStatus.RESPONSE_STATUS_ERROR
-            )
-            # Send another ADU.
-            rpc_client.send_adu(
-                BundleADU(
-                    dst_eid=rpc_client.eid,
-                    payload_length=len(payload),
-                ),
-                payload,
-            )
-            response = rpc_client.receive_response()
-            assert (response.response_status ==
-                    ResponseStatus.RESPONSE_STATUS_SUCCESS)
-            msg = sub_client.receive_msg()
-            adu_msg, bundle_data = sub_client.receive_adu(msg.adu)
-            # Do not acknowledge the ADU and check that the agent closes
-            # the connection properly.
-            t1 = time.time()
-            _wait_until_connection_closed(sub_client.socket)
-            t2 = time.time()
-            assert t1 + AAP2_AGENT_TIMEOUT + TIMING_MARGIN >= t2
+    with rpc_client, sub_client:
+        s = rpc_client.configure(
+            AAP2_AGENT_ID + "-b8",
+            subscribe=False,
+        )
+        sub_client.configure(
+            AAP2_AGENT_ID + "-b8",
+            subscribe=True,
+            secret=s,
+        )
+        payload = b"testbundle"
+        rpc_client.send_adu(
+            BundleADU(
+                dst_eid=rpc_client.eid,
+                payload_length=len(payload),
+            ),
+            payload,
+        )
+        response = rpc_client.receive_response()
+        assert (response.response_status ==
+                ResponseStatus.RESPONSE_STATUS_SUCCESS)
+        msg = sub_client.receive_msg()
+        adu_msg, bundle_data = sub_client.receive_adu(msg.adu)
+        # Check that reporting processing failure is ok and valid.
+        sub_client.send_response_status(
+            ResponseStatus.RESPONSE_STATUS_ERROR
+        )
+        # Send another ADU.
+        rpc_client.send_adu(
+            BundleADU(
+                dst_eid=rpc_client.eid,
+                payload_length=len(payload),
+            ),
+            payload,
+        )
+        response = rpc_client.receive_response()
+        assert (response.response_status ==
+                ResponseStatus.RESPONSE_STATUS_SUCCESS)
+        msg = sub_client.receive_msg()
+        adu_msg, bundle_data = sub_client.receive_adu(msg.adu)
+        # Do not acknowledge the ADU and check that the agent closes
+        # the connection properly.
+        t1 = time.time()
+        _wait_until_connection_closed(sub_client.socket)
+        t2 = time.time()
+        assert t1 + AAP2_AGENT_TIMEOUT + TIMING_MARGIN >= t2

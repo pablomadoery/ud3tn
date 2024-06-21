@@ -7,7 +7,6 @@
 #include "ud3tn/bundle.h"
 #include "ud3tn/bundle_processor.h"
 #include "ud3tn/crc.h"
-#include "ud3tn/node.h"
 #include "ud3tn/result.h"
 
 #include "spp/spp_timecodes.h"
@@ -23,7 +22,7 @@
 
 // Length of the outgoing-bundle queue.
 #ifndef CONTACT_TX_TASK_QUEUE_LENGTH
-#define CONTACT_TX_TASK_QUEUE_LENGTH 3
+#define CONTACT_TX_TASK_QUEUE_LENGTH 100
 #endif // CONTACT_TX_TASK_QUEUE_LENGTH
 
 enum cla_begin_packet_result {
