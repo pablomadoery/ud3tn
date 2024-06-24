@@ -9,7 +9,7 @@ CHECKPATCH_FLAGS="--no-tree --terse --show-types --ignore AVOID_EXTERNS \
 --max-line-length=100 \
 --strict --ignore OPEN_ENDED_LINE --ignore PARENTHESIS_ALIGNMENT \
 --ignore LINE_SPACING --ignore COMPARISON_TO_NULL --ignore BIT_MACRO \
---ignore UNNECESSARY_PARENTHESES --ignore MACRO_WITH_FLOW_CONTROL"
+--ignore UNNECESSARY_PARENTHESES --ignore MACRO_ARG_REUSE"
 
 S=0
 
