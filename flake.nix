@@ -20,30 +20,12 @@
       let
         pkgs = import nixpkgs { system = "x86_64-linux"; };
       in
-      pkgs.mkShell {
-
-        hardeningDisable = [ "all" ];
-
-        packages = with self.packages.x86_64-linux; with pkgs; [
-          # self
-          pyd3tn
-          python-ud3tn-utils
-          ud3tn
-          # nixpkgs
-          clang-tools
-          gdb
-          llvmPackages.libcxxClang
-          nixpkgs-fmt
-          protobuf
-          python3Packages.flake8
-          python3Packages.pip
-          python3Packages.protobuf
-          python3Packages.pytest
-          python3Packages.setuptools
-          sqlite
-        ];
-      };
+      import ./nix/shell.nix { pkgs = pkgs.extend self.overlays.default; };
 
     formatter.x86_64-linux = nixpkgs.legacyPackages.x86_64-linux.nixpkgs-fmt;
+
+    overlays.default = final: prev: {
+      inherit (self.packages.${final.system}) ud3tn pyd3tn python-ud3tn-utils;
+    };
   };
 }
