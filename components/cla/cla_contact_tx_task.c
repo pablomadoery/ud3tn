@@ -79,7 +79,6 @@ static enum ud3tn_result send_packet_data_callback(
 {
 	struct cla_param *p = cla_param;
 
-	// FIXME: Result is ignored!
 	return p->cla_send_fun(p->link, data, length);
 }
 
