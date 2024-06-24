@@ -172,10 +172,12 @@ def _parse_eid_list(eid_list: str) -> Set[str]:
     return {match_obj.group(1)} | _parse_eid_list(match_obj.group(2))
 
 
-def _parse_contact_list(contact_list: str, next_hop_node_id: str,
-                        next_hop_cla_addr: str,
-                        reachable_eids_at_node: Set[str]
-                        ) -> Set[ContactDefinition]:
+def _parse_contact_list(
+    contact_list: str,
+    next_hop_node_id: str,
+    next_hop_cla_addr: str,
+    reachable_eids_at_node: Set[str]
+) -> Set[ContactDefinition]:
     if contact_list is None:
         return set()
     match_obj = CONTACT_LIST_PARSE_REGEX.match(contact_list)
@@ -232,9 +234,11 @@ def _contact_overlaps(c1: ContactDefinition, c2: ContactDefinition) -> bool:
     )
 
 
-def _adjust_existing_contacts(global_contact_set: Set[ContactDefinition],
-                              next_hop_node_id: str,
-                              contact_set_to_add: Set[ContactDefinition]):
+def _adjust_existing_contacts(
+    global_contact_set: Set[ContactDefinition],
+    next_hop_node_id: str,
+    contact_set_to_add: Set[ContactDefinition]
+):
     # if any of the contacts to add overlaps, remove (-> replace) the existing
     # but extend the "reachable EIDs" set in the new contact to add
     contacts_to_remove = set()
@@ -249,9 +253,10 @@ def _adjust_existing_contacts(global_contact_set: Set[ContactDefinition],
     return contacts_to_remove
 
 
-def _decode_cfg_msg(global_contact_set: Set[ContactDefinition],
-                    adu_msg: Any, payload: bytes
-                    ) -> Tuple[Set[ContactDefinition], Set[ContactDefinition]]:
+def _decode_cfg_msg(
+    global_contact_set: Set[ContactDefinition],
+    adu_msg: Any, payload: bytes
+) -> Tuple[Set[ContactDefinition], Set[ContactDefinition]]:
     operation, nh_node_id, contact_set = _parse_config(
         payload.decode("utf-8")
     )
@@ -284,8 +289,9 @@ def _decode_cfg_msg(global_contact_set: Set[ContactDefinition],
     return contacts_to_add, contacts_to_remove
 
 
-def _rebuild_fwd_dict(contact_set: Set[ContactDefinition]
-                      ) -> Dict[str, Set[ContactDefinition]]:
+def _rebuild_fwd_dict(
+    contact_set: Set[ContactDefinition]
+) -> Dict[str, Set[ContactDefinition]]:
     fwd_dict: Dict[str, Set[ContactDefinition]] = {}
     for contact in contact_set:
         for reachable_node_id in contact.reachable_eids:
@@ -304,11 +310,11 @@ def _contact_time_to_loop_time(ct: int) -> int:
     return ct + UNIX_TO_DTN_OFFSET
 
 
-def _get_cur_remaining_contact_capacity(c: ContactDefinition,
-                                        t: float,
-                                        capmap: Dict[ContactDefinition,
-                                                     Dict[BundleIDType, int]]
-                                        ) -> int:
+def _get_cur_remaining_contact_capacity(
+    c: ContactDefinition,
+    t: float,
+    capmap: Dict[ContactDefinition, Dict[BundleIDType, int]]
+) -> int:
     ct = _loop_time_to_contact_time(t)
     if ct >= c.end:
         return 0
@@ -326,14 +332,14 @@ def _get_cur_remaining_contact_capacity(c: ContactDefinition,
 
 # NOTE this function is also used for re-scheduling (only in this case,
 # fragment_offset and fragment_length are set).
-def _calc_bundle_schedule(fwd_dict: Dict[str, Set[ContactDefinition]],
-                          capmap: Dict[ContactDefinition, Dict[BundleIDType,
-                                                               int]],
-                          bid: BundleIDType,
-                          # allow to override the following for re-scheduling
-                          fragment_offset: int = 0,
-                          fragment_length: int = 0,
-                          ) -> FragmentDispatchSetType:
+def _calc_bundle_schedule(
+    fwd_dict: Dict[str, Set[ContactDefinition]],
+    capmap: Dict[ContactDefinition, Dict[BundleIDType, int]],
+    bid: BundleIDType,
+    # allow to override the following for re-scheduling
+    fragment_offset: int = 0,
+    fragment_length: int = 0,
+) -> FragmentDispatchSetType:
     # Main dispatch logic for a new bundle
     dst_node_id = get_node_id(bid.dst_eid)
     next_hop_contacts = fwd_dict.get(dst_node_id, None)
@@ -453,10 +459,12 @@ def _build_storage_call(op: StorageOperation, bid: BundleIDType) -> bytes:
     return proto_encoder._VarintBytes(len(cmd_bytes)) + cmd_bytes
 
 
-async def _send_storage_call(aap2_rpc_client: AAP2AsyncClient,
-                             storage_agent_eid: str,
-                             op: StorageOperation,
-                             bid: BundleIDType):
+async def _send_storage_call(
+    aap2_rpc_client: AAP2AsyncClient,
+    storage_agent_eid: str,
+    op: StorageOperation,
+    bid: BundleIDType
+):
     payload = _build_storage_call(
         op,
         bid,
@@ -473,9 +481,11 @@ async def _send_storage_call(aap2_rpc_client: AAP2AsyncClient,
     )
 
 
-async def _push_bundle_from_storage(aap2_rpc_client: AAP2AsyncClient,
-                                    storage_agent_eid: str,
-                                    bid: BundleIDType):
+async def _push_bundle_from_storage(
+    aap2_rpc_client: AAP2AsyncClient,
+    storage_agent_eid: str,
+    bid: BundleIDType
+):
     await _send_storage_call(
         aap2_rpc_client,
         storage_agent_eid,
@@ -484,9 +494,11 @@ async def _push_bundle_from_storage(aap2_rpc_client: AAP2AsyncClient,
     )
 
 
-async def _delete_bundle_from_storage(aap2_rpc_client: AAP2AsyncClient,
-                                      storage_agent_eid: str,
-                                      bid: BundleIDType):
+async def _delete_bundle_from_storage(
+    aap2_rpc_client: AAP2AsyncClient,
+    storage_agent_eid: str,
+    bid: BundleIDType
+):
     await _send_storage_call(
         aap2_rpc_client,
         storage_agent_eid,
@@ -495,10 +507,12 @@ async def _delete_bundle_from_storage(aap2_rpc_client: AAP2AsyncClient,
     )
 
 
-async def _bundle_transmission(aap2_rpc_client: AAP2AsyncClient,
-                               storage_agent_eid: str,
-                               contact: ContactDefinition,
-                               queue: asyncio.Queue):
+async def _bundle_transmission(
+    aap2_rpc_client: AAP2AsyncClient,
+    storage_agent_eid: str,
+    contact: ContactDefinition,
+    queue: asyncio.Queue
+):
     while True:
         try:
             bid = await queue.get()
@@ -536,15 +550,15 @@ async def _bundle_transmission(aap2_rpc_client: AAP2AsyncClient,
             raise
 
 
-async def _reschedule_bundles(aap2_rpc_client: AAP2AsyncClient,
-                              storage_agent_eid: str,
-                              fwd_dict: Dict[str, Set[ContactDefinition]],
-                              capmap: Dict[ContactDefinition,
-                                           Dict[BundleIDType, int]],
-                              scheduled_bundles: SchedDictType,
-                              sched_db: SchedDBType,
-                              contact: ContactDefinition,
-                              ):
+async def _reschedule_bundles(
+    aap2_rpc_client: AAP2AsyncClient,
+    storage_agent_eid: str,
+    fwd_dict: Dict[str, Set[ContactDefinition]],
+    capmap: Dict[ContactDefinition, Dict[BundleIDType, int]],
+    scheduled_bundles: SchedDictType,
+    sched_db: SchedDBType,
+    contact: ContactDefinition,
+):
     queue, sched_set, _ = sched_db[contact]
     # 1. get all bundle IDs from the scheduling queue for the contact
     # Note that every bundle may be scheduled just in part for that contact,
@@ -594,18 +608,18 @@ async def _reschedule_bundles(aap2_rpc_client: AAP2AsyncClient,
             scheduled_bundles[bid].update(fragment_results)
 
 
-async def _schedule_contact(aap2_rpc_client: AAP2AsyncClient,
-                            storage_agent_eid: str,
-                            active_contacts: Set[ContactDefinition],
-                            contact: ContactDefinition,
-                            contact_queue: asyncio.Queue,
-                            flsm: FIBLinkStatusManager,
-                            fwd_dict: Dict[str, Set[ContactDefinition]],
-                            capmap: Dict[ContactDefinition,
-                                         Dict[BundleIDType, int]],
-                            scheduled_bundles: SchedDictType,
-                            sched_db: SchedDBType,
-                            ):
+async def _schedule_contact(
+    aap2_rpc_client: AAP2AsyncClient,
+    storage_agent_eid: str,
+    active_contacts: Set[ContactDefinition],
+    contact: ContactDefinition,
+    contact_queue: asyncio.Queue,
+    flsm: FIBLinkStatusManager,
+    fwd_dict: Dict[str, Set[ContactDefinition]],
+    capmap: Dict[ContactDefinition, Dict[BundleIDType, int]],
+    scheduled_bundles: SchedDictType,
+    sched_db: SchedDBType,
+):
     start_time_loop = _contact_time_to_loop_time(contact.start)
     end_time_loop = _contact_time_to_loop_time(contact.end)
     logger.debug(
@@ -684,12 +698,12 @@ async def _schedule_contact(aap2_rpc_client: AAP2AsyncClient,
             pass
 
 
-async def _dispatch_scheduled_bundle(scheduled_bundles: SchedDictType,
-                                     sched_db: SchedDBType,
-                                     active_contacts: Set[ContactDefinition],
-                                     bid: BundleIDType
-                                     ) -> Tuple[DispatchResult,
-                                                FragmentDispatchSetType]:
+async def _dispatch_scheduled_bundle(
+    scheduled_bundles: SchedDictType,
+    sched_db: SchedDBType,
+    active_contacts: Set[ContactDefinition],
+    bid: BundleIDType
+) -> Tuple[DispatchResult, FragmentDispatchSetType]:
     # Extract the set next hop + fragmentation settings from the
     # active contacts and then dispatch it there...
     fragment_dispatch_commands = set()
@@ -727,12 +741,14 @@ async def _dispatch_scheduled_bundle(scheduled_bundles: SchedDictType,
     return disp_result, fragment_dispatch_commands
 
 
-def _schedule_bundle(bid: BundleIDType,
-                     fwd_dict: Dict[str, Set[ContactDefinition]],
-                     capmap: Dict[ContactDefinition, Dict[BundleIDType, int]],
-                     scheduled_bundles: SchedDictType,
-                     sched_db: SchedDBType,
-                     storage_node_id: str) -> DispatchResult:
+def _schedule_bundle(
+    bid: BundleIDType,
+    fwd_dict: Dict[str, Set[ContactDefinition]],
+    capmap: Dict[ContactDefinition, Dict[BundleIDType, int]],
+    scheduled_bundles: SchedDictType,
+    sched_db: SchedDBType,
+    storage_node_id: str
+) -> DispatchResult:
     try:
         fragment_results = _calc_bundle_schedule(
             fwd_dict,
@@ -769,15 +785,16 @@ def _schedule_bundle(bid: BundleIDType,
         )
 
 
-async def _dispatch_bundle(bid: BundleIDType,
-                           active_contacts: Set[ContactDefinition],
-                           scheduled_bundles: SchedDictType,
-                           sched_db: SchedDBType,
-                           stored_bundles: Set[BundleIDType],
-                           aap2_rpc_client: AAP2AsyncClient,
-                           storage_agent_eid: str,
-                           prevent_loops: bool,
-                           ) -> DispatchResult:
+async def _dispatch_bundle(
+    bid: BundleIDType,
+    active_contacts: Set[ContactDefinition],
+    scheduled_bundles: SchedDictType,
+    sched_db: SchedDBType,
+    stored_bundles: Set[BundleIDType],
+    aap2_rpc_client: AAP2AsyncClient,
+    storage_agent_eid: str,
+    prevent_loops: bool,
+) -> DispatchResult:
     if bid not in stored_bundles:
         logger.debug(
             "Bundle %s not stored (dropped on re-scheduling?), ignoring",
@@ -815,20 +832,19 @@ async def _dispatch_bundle(bid: BundleIDType,
     return dispatch_result
 
 
-async def _process_dispatch_event(dr: DispatchEvent,
-                                  fwd_dict: Dict[str,
-                                                 Set[ContactDefinition]],
-                                  capmap: Dict[ContactDefinition,
-                                               Dict[BundleIDType, int]],
-                                  scheduled_bundles: SchedDictType,
-                                  sched_db: SchedDBType,
-                                  stored_bundles: Set[BundleIDType],
-                                  active_contacts: Set[ContactDefinition],
-                                  aap2_rpc_client: AAP2AsyncClient,
-                                  storage_agent_eid: str,
-                                  storage_node_id: str,
-                                  prevent_loops: bool,
-                                  ) -> DispatchResult:
+async def _process_dispatch_event(
+    dr: DispatchEvent,
+    fwd_dict: Dict[str, Set[ContactDefinition]],
+    capmap: Dict[ContactDefinition, Dict[BundleIDType, int]],
+    scheduled_bundles: SchedDictType,
+    sched_db: SchedDBType,
+    stored_bundles: Set[BundleIDType],
+    active_contacts: Set[ContactDefinition],
+    aap2_rpc_client: AAP2AsyncClient,
+    storage_agent_eid: str,
+    storage_node_id: str,
+    prevent_loops: bool,
+) -> DispatchResult:
     bdl = dr.bundle
     bid = _bundle_id(bdl, dr.additional_information)
     reason = dr.reason
@@ -888,17 +904,18 @@ async def _process_dispatch_event(dr: DispatchEvent,
     return None
 
 
-def _process_config(adu: BundleADU,
-                    payload: bytes,
-                    contact_set: Set[ContactDefinition],
-                    fwd_dict: Dict[str, Set[ContactDefinition]],
-                    capmap: Dict[ContactDefinition, Dict[BundleIDType, int]],
-                    scheduled_bundles: SchedDictType,
-                    sched_db: SchedDBType,
-                    active_contacts: Set[ContactDefinition],
-                    flsm: FIBLinkStatusManager,
-                    storage_agent_eid: str,
-                    ) -> Dict[str, Set[ContactDefinition]]:
+def _process_config(
+    adu: BundleADU,
+    payload: bytes,
+    contact_set: Set[ContactDefinition],
+    fwd_dict: Dict[str, Set[ContactDefinition]],
+    capmap: Dict[ContactDefinition, Dict[BundleIDType, int]],
+    scheduled_bundles: SchedDictType,
+    sched_db: SchedDBType,
+    active_contacts: Set[ContactDefinition],
+    flsm: FIBLinkStatusManager,
+    storage_agent_eid: str,
+) -> Dict[str, Set[ContactDefinition]]:
     logger.debug(
         "Processing new configuration message from %s",
         adu.src_eid,
@@ -952,10 +969,13 @@ def _update_link_info(flsm: FIBLinkStatusManager, link: Link):
     )
 
 
-async def run_compat_bdm(aap2_sub_client: AAP2AsyncClient,
-                         aap2_rpc_client: AAP2AsyncClient,
-                         storage_agent_eid: str, storage_node_id: str,
-                         prevent_loops: bool):
+async def run_compat_bdm(
+    aap2_sub_client: AAP2AsyncClient,
+    aap2_rpc_client: AAP2AsyncClient,
+    storage_agent_eid: str,
+    storage_node_id: str,
+    prevent_loops: bool
+):
     contact_set: Set[ContactDefinition] = set()
     active_contacts: Set[ContactDefinition] = set()
     # scheduled_bundles: Dict[BundleIDType, Set[ContactDefinition]] = {}
@@ -1015,11 +1035,15 @@ async def run_compat_bdm(aap2_sub_client: AAP2AsyncClient,
         ))
 
 
-async def execute_bdm(aap2_sub_client: AAP2AsyncClient,
-                      aap2_rpc_client: AAP2AsyncClient,
-                      agentid: str, secret: str,
-                      storage_agent_eid: Optional[str], storage_node_id: str,
-                      prevent_loops: bool):
+async def execute_bdm(
+    aap2_sub_client: AAP2AsyncClient,
+    aap2_rpc_client: AAP2AsyncClient,
+    agentid: str,
+    secret: str,
+    storage_agent_eid: Optional[str],
+    storage_node_id: str,
+    prevent_loops: bool
+):
     async with aap2_sub_client, aap2_rpc_client:
         is_ipn = aap2_sub_client.is_ipn_eid
         default_config_agent_id = (
