@@ -19,6 +19,7 @@ from ud3tn_utils.aap import AAPUnixClient
 from ud3tn_utils.aap2 import (
     AAP2TCPClient,
     AAP2UnixClient,
+    AuthType,
     BundleADU,
     BundleADUFlags,
     ResponseStatus,
@@ -119,6 +120,7 @@ def configure_mtcp_contact(aap2_client, node, start, duration):
         BundleADU(
             dst_eid="dtn://ud3tn1.dtn/config",
             payload_length=len(config_msg),
+            adu_flags=[BundleADUFlags.BUNDLE_ADU_WITH_BDM_AUTH],
         ),
         config_msg,
     )
@@ -170,6 +172,7 @@ if __name__ == "__main__":
             None,
             subscribe=False,
             secret=None,
+            auth_type=AuthType.AUTH_TYPE_BUNDLE_DISPATCH,
         )
 
         configure_mtcp_contact(aap2_client, "dtn://ud3tn2.dtn", 2, 1)

@@ -76,10 +76,10 @@ sleep 1
 UD3TN4_PID=$!
 
 # Start compat. dispatchers for all instances
-python tools/aap2/aap2_bdm_ud3tn_routing.py -vv --socket "$UD3TN_DIR/ud3tn1.aap2.socket" > /tmp/disp_lower1.log 2>&1 &
-python tools/aap2/aap2_bdm_ud3tn_routing.py -vv --socket "$UD3TN_DIR/ud3tn2.aap2.socket" > /tmp/disp_upper1.log 2>&1 &
-python tools/aap2/aap2_bdm_ud3tn_routing.py -vv --socket "$UD3TN_DIR/ud3tn3.aap2.socket" > /tmp/disp_lower2.log 2>&1 &
-python tools/aap2/aap2_bdm_ud3tn_routing.py -vv --socket "$UD3TN_DIR/ud3tn4.aap2.socket" > /tmp/disp_upper2.log 2>&1 &
+python tools/aap2/aap2_bdm_ud3tn_routing.py -vv --insecure-config --socket "$UD3TN_DIR/ud3tn1.aap2.socket" > /tmp/disp_lower1.log 2>&1 &
+python tools/aap2/aap2_bdm_ud3tn_routing.py -vv --insecure-config --socket "$UD3TN_DIR/ud3tn2.aap2.socket" > /tmp/disp_upper1.log 2>&1 &
+python tools/aap2/aap2_bdm_ud3tn_routing.py -vv --insecure-config --socket "$UD3TN_DIR/ud3tn3.aap2.socket" > /tmp/disp_lower2.log 2>&1 &
+python tools/aap2/aap2_bdm_ud3tn_routing.py -vv --insecure-config --socket "$UD3TN_DIR/ud3tn4.aap2.socket" > /tmp/disp_upper2.log 2>&1 &
 sleep 1 # give the dispatchers some time to start
 
 trap exit_handler EXIT
