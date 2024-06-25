@@ -35,11 +35,23 @@ enum fib_link_status {
 };
 
 /**
+ * Additional properties/flags that can be assigned to a Link to alter the
+ * behavior of the internal forwarding logic.
+ */
+enum fib_link_flags {
+	// No additional flag assigned to the Link.
+	FIB_LINK_FLAG_NONE = 0,
+	// The Link is directly usable, without BDM interaction/confirmation.
+	FIB_LINK_FLAG_DIRECT = 1,
+};
+
+/**
  * The data structure used for managing a Link in the FIB.
  */
 struct fib_entry {
 	const char *cla_addr;
 	enum fib_link_status status;
+	enum fib_link_flags flags;
 };
 
 /**

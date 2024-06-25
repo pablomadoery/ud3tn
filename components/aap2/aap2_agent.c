@@ -433,7 +433,8 @@ static void agent_fib_update(const struct fib_entry *const entry,
 
 	entry_dup.node_id = node_id ? strdup(node_id) : NULL;
 	entry_dup.cla_addr = strdup(entry->cla_addr);
-	entry_dup.desired_status = entry->status;
+	entry_dup.status = entry->status;
+	entry_dup.flags = entry->flags;
 
 	ASSERT(entry_dup.cla_addr != NULL);
 	if (!entry_dup.cla_addr) {
@@ -811,21 +812,27 @@ static aap2_ResponseStatus process_link_msg(
 	if (!req)
 		return aap2_ResponseStatus_RESPONSE_STATUS_ERROR;
 
-	// Intended status. Only ACTIVE and TEARDOWN are valid here.
+	// Intended status. UNSPECIFIED means to only create the mapping,
+	// and not create or change any existing CLA state.
 	switch (msg->status) {
 	case aap2_LinkStatus_LINK_STATUS_ACTIVE:
-		req->desired_status = FIB_LINK_STATUS_ACTIVE;
+		req->status = FIB_LINK_STATUS_ACTIVE;
 		break;
 	case aap2_LinkStatus_LINK_STATUS_TEARDOWN:
-		req->desired_status = FIB_LINK_STATUS_TEARDOWN;
+		req->status = FIB_LINK_STATUS_TEARDOWN;
 		break;
 	case aap2_LinkStatus_LINK_STATUS_UNSPECIFIED:
-		req->desired_status = FIB_LINK_STATUS_UNSPECIFIED;
+		req->status = FIB_LINK_STATUS_UNSPECIFIED;
 		break;
 	default:
 		free(req);
 		return aap2_ResponseStatus_RESPONSE_STATUS_INVALID_REQUEST;
 	}
+
+	if (msg->flag == aap2_LinkFlags_LINK_FLAG_DIRECT)
+		req->flags = FIB_LINK_FLAG_DIRECT;
+	else
+		req->flags = FIB_LINK_FLAG_NONE;
 
 	req->cla_addr = msg->peer_cla_addr;
 	// take ownership
@@ -1273,7 +1280,7 @@ static int send_fib_update_from_queue(
 	msg.which_msg = aap2_AAPMessage_link_tag;
 	msg.msg.link.peer_cla_addr = data.cla_addr;
 	msg.msg.link.peer_node_id = data.node_id;
-	switch (data.desired_status) { // TODO: it is not desired here!
+	switch (data.status) {
 	case FIB_LINK_STATUS_UNSPECIFIED:
 		msg.msg.link.status = aap2_LinkStatus_LINK_STATUS_REQUESTED;
 		break;
@@ -1287,11 +1294,13 @@ static int send_fib_update_from_queue(
 		msg.msg.link.status = aap2_LinkStatus_LINK_STATUS_UNSPECIFIED;
 		break;
 	}
+	if (data.flags & FIB_LINK_FLAG_DIRECT)
+		msg.msg.link.flag = aap2_LinkFlags_LINK_FLAG_DIRECT;
 
 	LOGF_DEBUG(
-		"AAP2Agent: Pushing FIB update for \"%s\" via \"%s\", status = %d",
+		"AAP2Agent: Pushing FIB update for \"%s\" via \"%s\", status = %d, flags = 0x%x",
 		data.node_id ? data.node_id : "(null)",
-		data.cla_addr, data.desired_status
+		data.cla_addr, data.status, data.flags
 	);
 
 	const int socket_fd = config->socket_fd;

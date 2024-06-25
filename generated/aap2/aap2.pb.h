@@ -36,7 +36,7 @@ typedef enum _aap2_BundleADUFlags {
 typedef enum _aap2_DispatchReason {
     /* Invalid. */
     aap2_DispatchReason_DISPATCH_REASON_UNSPECIFIED = 0,
-    /* Destination EID was not found in FIB. */
+    /* No direct-dispatch link was found for the destination EID in the FIB. */
     aap2_DispatchReason_DISPATCH_REASON_NO_FIB_ENTRY = 1,
     /* The link that should be used is currently not active or unusable. */
     aap2_DispatchReason_DISPATCH_REASON_LINK_INACTIVE = 2,
@@ -58,14 +58,20 @@ typedef enum _aap2_LinkStatus {
     /* The link has been requested (e.g., via AAP) but the CLA has not yet
  confirmed a connection (first status for scheduled links). */
     aap2_LinkStatus_LINK_STATUS_REQUESTED = 1,
-    /* The link has been detected by a CLA but insufficient information exists
- to use the associated FIB entry (first status for opportunistic links). */
-    aap2_LinkStatus_LINK_STATUS_DETECTED = 2,
     /* The link is present and available for forwarding bundles. */
     aap2_LinkStatus_LINK_STATUS_ACTIVE = 3,
     /* Deletion of the link is requested. */
     aap2_LinkStatus_LINK_STATUS_TEARDOWN = 4
 } aap2_LinkStatus;
+
+/* Additional properties that can be assigned to a Link. */
+typedef enum _aap2_LinkFlags {
+    /* No additional flags are assigned to the Link. */
+    aap2_LinkFlags_LINK_FLAG_NONE = 0,
+    /* A Link that will be directly used, without dispatching through a BDM, in
+ case the destination node ID was resolved to it and its status is ACTIVE. */
+    aap2_LinkFlags_LINK_FLAG_DIRECT = 1
+} aap2_LinkFlags;
 
 /* Definition of the status codes for an AAPResponse to be associated with. */
 typedef enum _aap2_ResponseStatus {
@@ -218,6 +224,8 @@ typedef struct _aap2_Link {
     /* The identification of a CLA plus CLA-specific address to reach the
  next-hop bundle node. */
     char *peer_cla_addr;
+    /* Additional properties assigned to this Link. */
+    aap2_LinkFlags flag;
 } aap2_Link;
 
 /* A message that should be regularly sent by the current Initiator and must be
@@ -316,6 +324,10 @@ extern "C" {
 #define _aap2_LinkStatus_MAX aap2_LinkStatus_LINK_STATUS_TEARDOWN
 #define _aap2_LinkStatus_ARRAYSIZE ((aap2_LinkStatus)(aap2_LinkStatus_LINK_STATUS_TEARDOWN+1))
 
+#define _aap2_LinkFlags_MIN aap2_LinkFlags_LINK_FLAG_NONE
+#define _aap2_LinkFlags_MAX aap2_LinkFlags_LINK_FLAG_DIRECT
+#define _aap2_LinkFlags_ARRAYSIZE ((aap2_LinkFlags)(aap2_LinkFlags_LINK_FLAG_DIRECT+1))
+
 #define _aap2_ResponseStatus_MIN aap2_ResponseStatus_RESPONSE_STATUS_UNSPECIFIED
 #define _aap2_ResponseStatus_MAX aap2_ResponseStatus_RESPONSE_STATUS_UNAUTHORIZED
 #define _aap2_ResponseStatus_ARRAYSIZE ((aap2_ResponseStatus)(aap2_ResponseStatus_RESPONSE_STATUS_UNAUTHORIZED+1))
@@ -331,6 +343,7 @@ extern "C" {
 #define aap2_DispatchRequest_reason_ENUMTYPE aap2_DispatchReason
 
 #define aap2_Link_status_ENUMTYPE aap2_LinkStatus
+#define aap2_Link_flag_ENUMTYPE aap2_LinkFlags
 
 
 #define aap2_AAPResponse_response_status_ENUMTYPE aap2_ResponseStatus
@@ -346,7 +359,7 @@ extern "C" {
 #define aap2_Bundle_init_default                 {NULL, NULL, 0, 0, 0, 0, 0, 0}
 #define aap2_BundleDispatchInfo_init_default     {0, 0, 0, 0, 0}
 #define aap2_DispatchRequest_init_default        {false, aap2_Bundle_init_default, _aap2_DispatchReason_MIN, false, aap2_BundleDispatchInfo_init_default}
-#define aap2_Link_init_default                   {_aap2_LinkStatus_MIN, NULL, NULL}
+#define aap2_Link_init_default                   {_aap2_LinkStatus_MIN, NULL, NULL, _aap2_LinkFlags_MIN}
 #define aap2_Keepalive_init_default              {0}
 #define aap2_AAPResponse_init_default            {_aap2_ResponseStatus_MIN, false, aap2_DispatchResult_init_default, false, aap2_Bundle_init_default}
 #define aap2_DispatchResult_init_default         {0, NULL}
@@ -358,7 +371,7 @@ extern "C" {
 #define aap2_Bundle_init_zero                    {NULL, NULL, 0, 0, 0, 0, 0, 0}
 #define aap2_BundleDispatchInfo_init_zero        {0, 0, 0, 0, 0}
 #define aap2_DispatchRequest_init_zero           {false, aap2_Bundle_init_zero, _aap2_DispatchReason_MIN, false, aap2_BundleDispatchInfo_init_zero}
-#define aap2_Link_init_zero                      {_aap2_LinkStatus_MIN, NULL, NULL}
+#define aap2_Link_init_zero                      {_aap2_LinkStatus_MIN, NULL, NULL, _aap2_LinkFlags_MIN}
 #define aap2_Keepalive_init_zero                 {0}
 #define aap2_AAPResponse_init_zero               {_aap2_ResponseStatus_MIN, false, aap2_DispatchResult_init_zero, false, aap2_Bundle_init_zero}
 #define aap2_DispatchResult_init_zero            {0, NULL}
@@ -396,6 +409,7 @@ extern "C" {
 #define aap2_Link_status_tag                     1
 #define aap2_Link_peer_node_id_tag               2
 #define aap2_Link_peer_cla_addr_tag              3
+#define aap2_Link_flag_tag                       4
 #define aap2_AAPMessage_welcome_tag              1
 #define aap2_AAPMessage_config_tag               2
 #define aap2_AAPMessage_adu_tag                  3
@@ -484,7 +498,8 @@ X(a, STATIC,   OPTIONAL, MESSAGE,  additional_information,   3)
 #define aap2_Link_FIELDLIST(X, a) \
 X(a, STATIC,   SINGULAR, UENUM,    status,            1) \
 X(a, POINTER,  SINGULAR, STRING,   peer_node_id,      2) \
-X(a, POINTER,  SINGULAR, STRING,   peer_cla_addr,     3)
+X(a, POINTER,  SINGULAR, STRING,   peer_cla_addr,     3) \
+X(a, STATIC,   SINGULAR, UENUM,    flag,              4)
 #define aap2_Link_CALLBACK NULL
 #define aap2_Link_DEFAULT NULL
 

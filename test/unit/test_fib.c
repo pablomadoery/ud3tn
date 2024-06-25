@@ -41,12 +41,15 @@ TEST(fib, fib_insert_lookup_remove_link)
 	TEST_ASSERT_NOT_EQUAL(TEST_CLA_ADDR_1, r->cla_addr);
 	TEST_ASSERT_EQUAL_STRING(TEST_CLA_ADDR_1, r->cla_addr);
 	TEST_ASSERT_EQUAL(FIB_LINK_STATUS_UNSPECIFIED, r->status);
+	TEST_ASSERT_EQUAL(FIB_LINK_FLAG_NONE, r->flags);
 	r->status = FIB_LINK_STATUS_ACTIVE;
+	r->flags = FIB_LINK_FLAG_DIRECT;
 	// Try to insert it twice
 	r2 = fib_insert_link(fib, TEST_CLA_ADDR_1);
 	TEST_ASSERT_EQUAL_PTR(r, r2);
 	TEST_ASSERT_EQUAL_STRING(TEST_CLA_ADDR_1, r->cla_addr);
 	TEST_ASSERT_EQUAL(FIB_LINK_STATUS_ACTIVE, r->status);
+	TEST_ASSERT_EQUAL(FIB_LINK_FLAG_DIRECT, r->flags);
 	r2 = fib_lookup_cla_addr(fib, TEST_CLA_ADDR_1);
 	TEST_ASSERT_EQUAL_PTR(r, r2);
 	// Add a second element
@@ -95,6 +98,7 @@ TEST(fib, fib_insert_lookup_remove_node)
 	TEST_ASSERT_NOT_EQUAL(TEST_CLA_ADDR_1, r->cla_addr);
 	TEST_ASSERT_EQUAL_STRING(TEST_CLA_ADDR_1, r->cla_addr);
 	TEST_ASSERT_EQUAL(FIB_LINK_STATUS_UNSPECIFIED, r->status);
+	TEST_ASSERT_EQUAL(FIB_LINK_FLAG_NONE, r->flags);
 	r->status = FIB_LINK_STATUS_ACTIVE;
 	// Try to insert it twice
 	r2 = fib_insert(fib, TEST_NODE_ID_1, TEST_CLA_ADDR_1);

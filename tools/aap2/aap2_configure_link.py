@@ -10,6 +10,7 @@ from ud3tn_utils.aap2 import (
     AAPMessage,
     AuthType,
     Link,
+    LinkFlags,
     LinkStatus,
     ResponseStatus,
 )
@@ -28,6 +29,11 @@ if __name__ == "__main__":
     parser.add_argument(
         "CLA_ADDR",
         help="the CLA address used to reach the next hop",
+    )
+    parser.add_argument(
+        "-i", "--indirect",
+        action="store_true",
+        help="do not set the DIRECT flag (require BDM dispatch for the link)",
     )
     parser.add_argument(
         "-d", "--delete",
@@ -68,6 +74,10 @@ if __name__ == "__main__":
         )
         aap2_client.send(AAPMessage(link=Link(
             status=target_link_status,
+            flag=(
+                LinkFlags.LINK_FLAG_NONE if args.indirect
+                else LinkFlags.LINK_FLAG_DIRECT
+            ),
             peer_node_id=args.NODE_ID,
             peer_cla_addr=args.CLA_ADDR,
         )))

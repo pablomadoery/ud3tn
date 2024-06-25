@@ -402,6 +402,7 @@ static inline void handle_signal(
 		// allocation ownership moved
 		fib_entry->cla_addr = signal.peer_cla_addr;
 		fib_entry->status = FIB_LINK_STATUS_TEARDOWN;
+		fib_entry->flags = FIB_LINK_FLAG_NONE;
 		agent_send_fib_info(ctx->agent_manager, fib_entry, NULL, ctx);
 		free(fib_entry);
 		free(signal.peer_cla_addr);
@@ -531,7 +532,9 @@ static void handle_fib_update_request(
 		fib_request->cla_addr
 	);
 
-	if (fib_request->desired_status == FIB_LINK_STATUS_ACTIVE) {
+	entry->flags = fib_request->flags;
+
+	if (fib_request->status == FIB_LINK_STATUS_ACTIVE) {
 		// Link establishment requested
 		struct cla_config *cla_config = cla_config_get(
 			entry->cla_addr
@@ -561,7 +564,7 @@ static void handle_fib_update_request(
 			fib_request->node_id,
 			ctx
 		);
-	} else if (fib_request->desired_status == FIB_LINK_STATUS_TEARDOWN) {
+	} else if (fib_request->status == FIB_LINK_STATUS_TEARDOWN) {
 		// Link deestablishment requested
 		struct cla_config *cla_config = cla_config_get(
 			fib_request->cla_addr
@@ -687,38 +690,36 @@ static enum ud3tn_result bundle_forward(
 	/* 5.4-2 */
 	// First, try to forward directly
 	char *dst_node_id = get_node_id(bundle->destination);
-	// struct fib_entry *dst_entry = fib_lookup_node(ctx->fib, dst_node_id);
-	int rv;
+	struct fib_entry *dst_entry = fib_lookup_node(ctx->fib, dst_node_id);
+	int rv = -1;
+	enum bundle_dispatch_reason dr = DISPATCH_REASON_NO_FIB_ENTRY;
 
-	// TODO: Add a config option to enable direct delivery
-	// NOTE: This will need more fine-grained bundle filters for the storage
-	// if (dst_entry && dst_entry->status == FIB_LINK_STATUS_ACTIVE) {
-	//	if (send_bundle(ctx, bundle, dst_node_id) != UD3TN_OK) {
-	//		rv = agent_handover_to_dispatch(
-	//			ctx->agent_manager,
-	//			bundle,
-	//			DISPATCH_REASON_CLA_ENQUEUE_FAILED,
-	//			ctx
-	//		);
-	//	} else {
-	//		// ok, bundle was sent
-	//		rv = 0;
-	//	}
-	// } else if (dst_entry) {
-	//	rv = agent_handover_to_dispatch(
-	//		ctx->agent_manager,
-	//		bundle,
-	//		DISPATCH_REASON_LINK_INACTIVE,
-	//		ctx
-	//	);
-	// } else {
-	rv = agent_handover_to_dispatch(
-		ctx->agent_manager,
-		bundle,
-		DISPATCH_REASON_NO_FIB_ENTRY,
-		ctx
-	);
-	// }
+	if (dst_entry && HAS_FLAG(dst_entry->flags, FIB_LINK_FLAG_DIRECT)) {
+		LOGF_DEBUG(
+			"BundleProcessor: Attempting direct dispatch for bundle %p via link to %s (status = %d).",
+			bundle,
+			dst_entry->cla_addr,
+			dst_entry->status
+		);
+		if (dst_entry->status == FIB_LINK_STATUS_ACTIVE) {
+			if (send_bundle(ctx, bundle, dst_node_id) == UD3TN_OK) {
+				// ok, bundle was sent
+				rv = 0;
+			} else {
+				dr = DISPATCH_REASON_CLA_ENQUEUE_FAILED;
+			}
+		} else {
+			dr = DISPATCH_REASON_LINK_INACTIVE;
+		}
+	}
+
+	if (rv != 0)
+		rv = agent_handover_to_dispatch(
+			ctx->agent_manager,
+			bundle,
+			dr,
+			ctx
+		);
 
 	free(dst_node_id);
 

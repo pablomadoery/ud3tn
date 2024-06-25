@@ -46,7 +46,8 @@ struct agent_manager_parameters {
 struct fib_association {
 	char *node_id;
 	char *cla_addr;
-	enum fib_link_status desired_status;
+	enum fib_link_status status;
+	enum fib_link_flags flags;
 };
 
 struct bundle_processor_signal {

@@ -192,7 +192,7 @@ enum DispatchReason {
   // Invalid.
   DISPATCH_REASON_UNSPECIFIED = 0;
 
-  // Destination EID was not found in FIB.
+  // No direct-dispatch link was found for the destination EID in the FIB.
   DISPATCH_REASON_NO_FIB_ENTRY = 1;
 
   // The link that should be used is currently not active or unusable.
@@ -260,16 +260,22 @@ enum LinkStatus {
   // confirmed a connection (first status for scheduled links).
   LINK_STATUS_REQUESTED = 1;
 
-  // The link has been detected by a CLA but insufficient information exists
-  // to use the associated FIB entry (first status for opportunistic links).
-  LINK_STATUS_DETECTED = 2;
-
   // The link is present and available for forwarding bundles.
   LINK_STATUS_ACTIVE = 3;
 
   // Deletion of the link is requested.
   LINK_STATUS_TEARDOWN = 4;
 }
+
+// Additional properties that can be assigned to a Link.
+enum LinkFlags {
+  // No additional flags are assigned to the Link.
+  LINK_FLAG_NONE = 0;
+
+  // A Link that will be directly used, without dispatching through a BDM, in
+  // case the destination node ID was resolved to it and its status is ACTIVE.
+  LINK_FLAG_DIRECT = 1;
+};
 
 // Message for initiating or informing about CLA link status changes.
 message Link {
@@ -283,14 +289,20 @@ message Link {
   // next-hop bundle node.
   string peer_cla_addr = 3;
 
+  // Additional properties assigned to this Link.
+  LinkFlags flag = 4;
+
   // NOTE: FUTURE EXTENSION: Allow for multiple CLA addresses for peers
   // reachable via multiple interfaces. In the meantime, this is represented
   // using multiple Links.
   // repeated string peer_cla_addr = 3;
 
+  // NOTE: FUTURE EXTENSION: If more flags exist in LinkFlag.
+  // repeated LinkFlag flags = 4;
+
   // NOTE: FUTURE EXTENSION: Store the expected remaining volume transferrable
   // via the Link, to enable e.g. fragmentation.
-  // uint64 remaining_volume_bytes = 4;
+  // uint64 remaining_volume_bytes = 5;
 }
 
 // NOTE: FUTURE EXTENSION:

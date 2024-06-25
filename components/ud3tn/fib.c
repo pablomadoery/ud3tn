@@ -108,6 +108,7 @@ struct fib_entry *fib_insert_link(struct fib *const fib,
 			return NULL;
 		}
 		entry->status = FIB_LINK_STATUS_UNSPECIFIED;
+		entry->flags = FIB_LINK_FLAG_NONE;
 		if (!htab_add(&fib->cla_addr_htab, cla_addr, entry)) {
 			free_fib_entry(entry);
 			return NULL;
