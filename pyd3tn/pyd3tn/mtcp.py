@@ -30,11 +30,19 @@ class MTCPSocket(object):
 
     def disconnect(self):
         """Close an MTCP connection."""
-        logger.debug(
-            "MTCP: Terminate connection to %s:%d",
-            *self.sock.getpeername(),
-        )
-        self.sock.shutdown(socket.SHUT_RDWR)
+        try:
+            logger.debug(
+                "MTCP: Terminate connection to %s:%d",
+                *self.sock.getpeername(),
+            )
+            self.sock.shutdown(socket.SHUT_RDWR)
+        except OSError as e:
+            # Socket may be disconnected already
+            logger.debug(
+                "MTCP: Closing socket immediately, system reported %s",
+                e,
+            )
+            pass
         self.sock.close()
 
     def send_bundle(self, bundle):
