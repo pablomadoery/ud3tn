@@ -53,6 +53,8 @@ struct application_agent_config {
 	uint64_t lifetime_ms;
 
 	int listen_socket;
+
+	bool override_bdm_auth;
 };
 
 struct application_agent_comm_config {
@@ -342,9 +344,12 @@ static int16_t process_aap_message(
 			config,
 			time_ms
 		);
-		struct bundle *bundle = agent_create_forward_bundle(
-			config->parent->bundle_agent_interface,
+		const struct bundle_agent_interface *const bai = (
+			config->parent->bundle_agent_interface
+		);
+		struct bundle *bundle = agent_create_bundle(
 			config->parent->bp_version,
+			bai->local_eid,
 			config->registered_agent_id,
 			msg.eid,
 			time_ms,
@@ -358,23 +363,37 @@ static int16_t process_aap_message(
 				: 0
 			)
 		);
-		// Pointer responsibility was taken by create_forward_bundle
+		// Pointer responsibility was taken by agent_create_bundle
 		msg.payload = NULL;
 
 		if (!bundle) {
 			LOG_ERROR("AppAgent: Bundle creation failed!");
 			response.type = AAP_MESSAGE_NACK;
-		} else {
-			LOGF_DEBUG("AppAgent: Injected new bundle %p.", bundle);
-			response.type = AAP_MESSAGE_SENDCONFIRM;
-			response.bundle_id = (
-				1ULL << 63 | // reserved bit MUST be 1
-				0ULL << 62 | // Format: with-timestamp
-				// 46-bit creation timestamp, see #60
-				(time_ms & 0x00003FFFFFFFFFFFULL) << 16 |
-				(seqnum & 0xFFFF) // 16-bit seqnum
-			);
+			break;
 		}
+
+		if (config->parent->override_bdm_auth) {
+			LOG_DEBUG("AppAgent: Assigning BDM auth. flag to new bundle, as insecure configuration is allowed!");
+			bundle->bdm_auth_validated = true;
+		}
+
+		bundle_processor_inform(
+			bai->bundle_signaling_queue,
+			(struct bundle_processor_signal){
+				.type = BP_SIGNAL_BUNDLE_LOCAL_DISPATCH,
+				.bundle = bundle,
+			}
+		);
+
+		LOGF_DEBUG("AppAgent: Injected new bundle %p.", bundle);
+		response.type = AAP_MESSAGE_SENDCONFIRM;
+		response.bundle_id = (
+			1ULL << 63 | // reserved bit MUST be 1
+			0ULL << 62 | // Format: with-timestamp
+			// 46-bit creation timestamp, see #60
+			(time_ms & 0x00003FFFFFFFFFFFULL) << 16 |
+			(seqnum & 0xFFFF) // 16-bit seqnum
+		);
 
 		break;
 
@@ -585,7 +604,8 @@ struct application_agent_config *application_agent_setup(
 	const struct bundle_agent_interface *bundle_agent_interface,
 	const char *socket_path,
 	const char *node, const char *service,
-	const uint8_t bp_version, uint64_t lifetime_ms)
+	const uint8_t bp_version, uint64_t lifetime_ms,
+	const bool override_bdm_auth)
 {
 	struct application_agent_config *const config = malloc(
 		sizeof(struct application_agent_config)
@@ -627,6 +647,7 @@ struct application_agent_config *application_agent_setup(
 	config->bundle_agent_interface = bundle_agent_interface;
 	config->bp_version = bp_version;
 	config->lifetime_ms = lifetime_ms;
+	config->override_bdm_auth = override_bdm_auth;
 
 	const enum ud3tn_result task_creation_result = hal_task_create(
 		application_agent_listener_task,

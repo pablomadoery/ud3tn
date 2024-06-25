@@ -125,7 +125,8 @@ void start_tasks(const struct ud3tn_cmdline_options *const opt)
 		opt->aap_node,
 		opt->aap_service,
 		opt->bundle_version,
-		opt->lifetime_s * 1000
+		opt->lifetime_s * 1000,
+		opt->allow_remote_configuration
 	);
 
 	if (!aa_cfg) {
