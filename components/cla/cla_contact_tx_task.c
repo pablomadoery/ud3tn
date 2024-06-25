@@ -74,13 +74,12 @@ struct cla_param {
 	enum ud3tn_result (*cla_send_fun)(struct cla_link *, const void *, size_t);
 };
 
-static void send_packet_data_callback(
+static enum ud3tn_result send_packet_data_callback(
 	void *cla_param, const void *data, const size_t length)
 {
 	struct cla_param *p = cla_param;
 
-	// FIXME: Result is ignored!
-	p->cla_send_fun(p->link, data, length);
+	return p->cla_send_fun(p->link, data, length);
 }
 
 static void cla_contact_tx_task(void *param)

@@ -3,23 +3,28 @@
 #include "bundle6/bundle6.h"
 #include "bundle6/serializer.h"
 
+#include "ud3tn/result.h"
+
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
 
-#define write_bytes(bytes, data) \
-	write(cla_obj, data, bytes)
-#define serialize_u16(buffer, value) do { \
-	__typeof__(buffer) *_buffer = &(buffer); \
-	write_bytes(sdnv_write_u16(*_buffer, value), *_buffer); \
+#define write_bytes(success_var, bytes, data) do { \
+	if ((success_var) && write(cla_obj, data, bytes) != UD3TN_OK) \
+		(success_var) = false; \
 } while (0)
-#define serialize_u32(buffer, value) do { \
+#define serialize_u16(success_var, buffer, value) do { \
 	__typeof__(buffer) *_buffer = &(buffer); \
-	write_bytes(sdnv_write_u32(*_buffer, value), *_buffer); \
+	write_bytes(success_var, sdnv_write_u16(*_buffer, value), *_buffer); \
 } while (0)
-#define serialize_u64(buffer, value) do { \
+#define serialize_u32(success_var, buffer, value) do { \
 	__typeof__(buffer) *_buffer = &(buffer); \
-	write_bytes(sdnv_write_u64(*_buffer, value), *_buffer); \
+	write_bytes(success_var, sdnv_write_u32(*_buffer, value), *_buffer); \
+} while (0)
+#define serialize_u64(success_var, buffer, value) do { \
+	__typeof__(buffer) *_buffer = &(buffer); \
+	write_bytes(success_var, sdnv_write_u64(*_buffer, value), *_buffer); \
 } while (0)
 
 struct eid_reference {
@@ -29,7 +34,7 @@ struct eid_reference {
 
 enum ud3tn_result bundle6_serialize(
 	struct bundle *bundle,
-	void (*write)(void *cla_obj, const void *, const size_t),
+	enum ud3tn_result (*write)(void *cla_obj, const void *, const size_t),
 	void *cla_obj)
 {
 	uint8_t buffer[MAX_SDNV_SIZE];
@@ -40,15 +45,20 @@ enum ud3tn_result bundle6_serialize(
 	);
 	char *dict = malloc(dict_desc->dict_length_bytes);
 
-	if (dict == NULL)
+	if (dict == NULL) {
+		free(dict_desc);
 		return UD3TN_FAIL;
+	}
 
 	bundle6_serialize_dictionary(dict, dict_desc);
 
+	// Indicates whether the serialization process can continue
+	bool ok = true;
+
 	/* Write version field */
-	write_bytes(1, &(bundle->protocol_version));
+	write_bytes(ok, 1, &(bundle->protocol_version));
 	/* Write SDNV values up to dictionary length */
-	serialize_u32(buffer, bundle->proc_flags & (
+	serialize_u32(ok, buffer, bundle->proc_flags & (
 		/* Only RFC 5050 flags */
 		BUNDLE_FLAG_IS_FRAGMENT
 		| BUNDLE_FLAG_ADMINISTRATIVE_RECORD
@@ -64,33 +74,33 @@ enum ud3tn_result bundle6_serialize(
 		| BUNDLE_FLAG_REPORT_DELIVERY
 		| BUNDLE_FLAG_REPORT_DELETION
 	));
-	serialize_u32(buffer, bundle->primary_block_length);
-	serialize_u16(buffer,
+	serialize_u32(ok, buffer, bundle->primary_block_length);
+	serialize_u16(ok, buffer,
 		      dict_desc->destination_eid_info.dict_scheme_offset);
-	serialize_u16(buffer,
+	serialize_u16(ok, buffer,
 		      dict_desc->destination_eid_info.dict_ssp_offset);
-	serialize_u16(buffer,
+	serialize_u16(ok, buffer,
 		      dict_desc->source_eid_info.dict_scheme_offset);
-	serialize_u16(buffer,
+	serialize_u16(ok, buffer,
 		      dict_desc->source_eid_info.dict_ssp_offset);
-	serialize_u16(buffer,
+	serialize_u16(ok, buffer,
 		      dict_desc->report_to_eid_info.dict_scheme_offset);
-	serialize_u16(buffer,
+	serialize_u16(ok, buffer,
 		      dict_desc->report_to_eid_info.dict_ssp_offset);
-	serialize_u16(buffer,
+	serialize_u16(ok, buffer,
 		      dict_desc->custodian_eid_info.dict_scheme_offset);
-	serialize_u16(buffer,
+	serialize_u16(ok, buffer,
 		      dict_desc->custodian_eid_info.dict_ssp_offset);
-	serialize_u64(buffer, bundle->creation_timestamp_ms / 1000); // ms -> s
-	serialize_u64(buffer, bundle->sequence_number);
-	serialize_u64(buffer, bundle->lifetime_ms / 1000); // ms -> s
-	serialize_u16(buffer, dict_desc->dict_length_bytes);
+	serialize_u64(ok, buffer, bundle->creation_timestamp_ms / 1000);
+	serialize_u64(ok, buffer, bundle->sequence_number);
+	serialize_u64(ok, buffer, bundle->lifetime_ms / 1000);
+	serialize_u16(ok, buffer, dict_desc->dict_length_bytes);
 	/* Write dictionary byte array */
-	write_bytes(dict_desc->dict_length_bytes, dict);
+	write_bytes(ok, dict_desc->dict_length_bytes, dict);
 	/* Write remaining SDNV values */
 	if (HAS_FLAG(bundle->proc_flags, BUNDLE_FLAG_IS_FRAGMENT)) {
-		serialize_u32(buffer, bundle->fragment_offset);
-		serialize_u32(buffer, bundle->total_adu_length);
+		serialize_u32(ok, buffer, bundle->fragment_offset);
+		serialize_u32(ok, buffer, bundle->total_adu_length);
 	}
 
 	/* Serialize bundle blocks */
@@ -98,9 +108,9 @@ enum ud3tn_result bundle6_serialize(
 	struct endpoint_list *cur_ref;
 	int eid_idx = 0;
 
-	while (cur_entry != NULL) {
-		write_bytes(1, &cur_entry->data->type);
-		serialize_u32(buffer, cur_entry->data->flags);
+	while (ok && cur_entry != NULL) {
+		write_bytes(ok, 1, &cur_entry->data->type);
+		serialize_u32(ok, buffer, cur_entry->data->flags);
 		if (HAS_FLAG(cur_entry->data->flags,
 			BUNDLE_V6_BLOCK_FLAG_HAS_EID_REF_FIELD)
 		) {
@@ -110,24 +120,23 @@ enum ud3tn_result bundle6_serialize(
 			for (cur_ref = cur_entry->data->eid_refs; cur_ref;
 			     cur_ref = cur_ref->next, eid_ref_cnt++)
 				;
-			serialize_u16(buffer, eid_ref_cnt);
+			serialize_u16(ok, buffer, eid_ref_cnt);
 			// Write out the refs
 			for (int c = 0; c < eid_ref_cnt; c++, eid_idx++) {
 				struct bundle6_eid_info eid_info =
 					dict_desc->eid_references[c];
-				serialize_u16(buffer,
+				serialize_u16(ok, buffer,
 					      eid_info.dict_scheme_offset);
-				serialize_u16(buffer,
+				serialize_u16(ok, buffer,
 					      eid_info.dict_ssp_offset);
 			}
 		}
-		serialize_u32(buffer, cur_entry->data->length);
-		write_bytes(cur_entry->data->length, cur_entry->data->data);
+		serialize_u32(ok, buffer, cur_entry->data->length);
+		write_bytes(ok, cur_entry->data->length, cur_entry->data->data);
 		cur_entry = cur_entry->next;
 	}
 
 	free(dict);
 	free(dict_desc);
-
-	return UD3TN_OK;
+	return ok ? UD3TN_OK : UD3TN_FAIL;
 }

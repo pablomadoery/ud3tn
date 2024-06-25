@@ -123,7 +123,7 @@ static uint32_t bundle7_filter_protocol_proc_flags(const struct bundle *bundle)
 
 enum ud3tn_result bundle7_serialize(
 	struct bundle *bundle,
-	void (*write)(void *cla_obj, const void *, const size_t),
+	enum ud3tn_result (*write)(void *cla_obj, const void *, const size_t),
 	void *cla_obj)
 {
 	// Assert that the bundle has correct version
@@ -156,7 +156,9 @@ enum ud3tn_result bundle7_serialize(
 		bundle7_filter_protocol_proc_flags(bundle));
 	cbor_encode_uint(&encoder, bundle->crc_type);
 
-	write(cla_obj, buffer, cbor_encoder_get_buffer_size(&encoder, buffer));
+	if (write(cla_obj, buffer,
+		  cbor_encoder_get_buffer_size(&encoder, buffer)) != UD3TN_OK)
+		goto fail;
 	feed_crc(&crc, bundle->crc_type, buffer + 1,
 		cbor_encoder_get_buffer_size(&encoder, buffer + 1));
 
@@ -164,24 +166,27 @@ enum ud3tn_result bundle7_serialize(
 	written = bundle7_eid_serialize(bundle->destination,
 		buffer, BUFFER_SIZE);
 	if (written <= 0)
-		return UD3TN_FAIL;
-	write(cla_obj, buffer, written);
+		goto fail;
+	if (write(cla_obj, buffer, written) != UD3TN_OK)
+		goto fail;
 	feed_crc(&crc, bundle->crc_type, buffer, written);
 
 	// Source EID
 	written = bundle7_eid_serialize(bundle->source,
 		buffer, BUFFER_SIZE);
 	if (written <= 0)
-		return UD3TN_FAIL;
-	write(cla_obj, buffer, written);
+		goto fail;
+	if (write(cla_obj, buffer, written) != UD3TN_OK)
+		goto fail;
 	feed_crc(&crc, bundle->crc_type, buffer, written);
 
 	// Report-To EID
 	written = bundle7_eid_serialize(bundle->report_to,
 		buffer, BUFFER_SIZE);
 	if (written <= 0)
-		return UD3TN_FAIL;
-	write(cla_obj, buffer, written);
+		goto fail;
+	if (write(cla_obj, buffer, written) != UD3TN_OK)
+		goto fail;
 	feed_crc(&crc, bundle->crc_type, buffer, written);
 
 	// Creation Timestamp
@@ -205,7 +210,9 @@ enum ud3tn_result bundle7_serialize(
 		write_crc(&encoder, bundle->crc_type, &crc);
 	}
 
-	write(cla_obj, buffer, cbor_encoder_get_buffer_size(&encoder, buffer));
+	if (write(cla_obj, buffer,
+		  cbor_encoder_get_buffer_size(&encoder, buffer)) != UD3TN_OK)
+		goto fail;
 
 	// ----------------
 	// Extension Blocks
@@ -239,12 +246,15 @@ enum ud3tn_result bundle7_serialize(
 		cbor_encode_uint(&encoder, block->length);
 		buffer[bytes_before_length] |= 0x40; // uint -> bytestring
 
-		write(cla_obj, buffer, cbor_encoder_get_buffer_size(&encoder,
-								    buffer));
+		if (write(cla_obj, buffer,
+			  cbor_encoder_get_buffer_size(&encoder,
+						       buffer)) != UD3TN_OK)
+			goto fail;
 		feed_crc(&crc, block->crc_type, buffer,
 			 cbor_encoder_get_buffer_size(&encoder, buffer));
 
-		write(cla_obj, block->data, block->length);
+		if (write(cla_obj, block->data, block->length) != UD3TN_OK)
+			goto fail;
 		feed_crc(&crc, block->crc_type,
 			 block->data, block->length);
 
@@ -255,8 +265,10 @@ enum ud3tn_result bundle7_serialize(
 			// Calculate and CRC checksum for extension block
 			write_crc(&encoder, block->crc_type, &crc);
 
-			write(cla_obj, buffer,
-			      cbor_encoder_get_buffer_size(&encoder, buffer));
+			if (write(cla_obj, buffer,
+				  cbor_encoder_get_buffer_size(&encoder, buffer)
+				  ) != UD3TN_OK)
+				goto fail;
 		}
 
 		cur_block = cur_block->next;
@@ -264,9 +276,13 @@ enum ud3tn_result bundle7_serialize(
 
 	// CBOR "break"
 	buffer[0] = 0xff;
-	write(cla_obj, buffer, 1);
+	if (write(cla_obj, buffer, 1) != UD3TN_OK)
+		goto fail;
 
 	free(buffer);
-
 	return UD3TN_OK;
+
+fail:
+	free(buffer);
+	return UD3TN_FAIL;
 }

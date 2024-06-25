@@ -458,7 +458,7 @@ struct bundle_block *bundle_block_find_first_by_type(
  */
 enum ud3tn_result bundle_serialize(
 	struct bundle *bundle,
-	void (*write)(void *cla_obj, const void *, const size_t),
+	enum ud3tn_result (*write)(void *cla_obj, const void *, const size_t),
 	void *cla_obj);
 
 struct bundle_unique_identifier bundle_get_unique_identifier(

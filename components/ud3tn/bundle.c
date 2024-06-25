@@ -369,18 +369,16 @@ struct bundle_block_list *bundle_block_list_dup(struct bundle_block_list *e)
 
 enum ud3tn_result bundle_serialize(
 	struct bundle *bundle,
-	void (*write)(void *cla_obj, const void *, const size_t),
+	enum ud3tn_result (*write)(void *cla_obj, const void *, const size_t),
 	void *cla_obj)
 {
 	switch (bundle->protocol_version) {
 	// RFC 5050
 	case 6:
-		bundle6_serialize(bundle, write, cla_obj);
-		break;
+		return bundle6_serialize(bundle, write, cla_obj);
 	// BPv7
 	case 7:
-		bundle7_serialize(bundle, write, cla_obj);
-		break;
+		return bundle7_serialize(bundle, write, cla_obj);
 	default:
 		return UD3TN_FAIL;
 	}
