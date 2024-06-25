@@ -25,8 +25,8 @@ struct sqlite_agent_params {
 	QueueIdentifier_t cla_queue;
 };
 
-int sqlite_agent_setup(
-	const struct bundle_agent_interface *const,
+enum ud3tn_result sqlite_agent_setup(
+	const struct bundle_agent_interface *const bai,
 	struct sqlite_agent_params *params
 );
 
