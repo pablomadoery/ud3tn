@@ -17,8 +17,8 @@ typedef enum _aap2_AuthType {
     aap2_AuthType_AUTH_TYPE_DEFAULT = 0,
     /* Allow for changing the FIB (non-sub) or receiving FIB updates (sub). */
     aap2_AuthType_AUTH_TYPE_FIB_CONTROL = 1,
-    /* Allow for dispatching bundles (sub) or sending bundles from arbitrary
- source endpoints (non-sub). */
+    /* Allow for dispatching bundles (sub) or sending bundles with the flag
+ `BUNDLE_ADU_WITH_BDM_AUTH` (non-sub). */
     aap2_AuthType_AUTH_TYPE_BUNDLE_DISPATCH = 2,
     /* Allow for receiving FIB updates and dispatching bundles. */
     aap2_AuthType_AUTH_TYPE_FIB_AND_DISPATCH = 3
@@ -29,7 +29,15 @@ typedef enum _aap2_BundleADUFlags {
     /* No flags set - normal transmission request. */
     aap2_BundleADUFlags_BUNDLE_ADU_NORMAL = 0,
     /* The bundle ADU is a BIBE protocol data unit - request BIBE transmission. */
-    aap2_BundleADUFlags_BUNDLE_ADU_BPDU = 1
+    aap2_BundleADUFlags_BUNDLE_ADU_BPDU = 1,
+    /* The client that sent the ADU is authenticated as BDM and this can be
+ ensured by µD3TN. If set when sending ADUs, this requests µD3TN to
+ check this condition and associate the ADU with the given flag, such that
+ it is set when the ADU is received (locally) again. If set in a received
+ ADU, it has been ensured by µD3TN that the sender has been authenticated
+ appropriately. This can be used to securely implement clients that perform
+ administrative actions (e.g., configuring contacts in a BDM). */
+    aap2_BundleADUFlags_BUNDLE_ADU_WITH_BDM_AUTH = 2
 } aap2_BundleADUFlags;
 
 /* The reason why a DispatchEvent was triggered. */
@@ -152,7 +160,8 @@ typedef struct _aap2_BundleADU {
  enclosed immediately _after_ the Protobuf message. */
     uint64_t payload_length;
     /* Flags defining specific behavior for the bundle ADU, e.g., for BIBE. */
-    aap2_BundleADUFlags adu_flags;
+    pb_size_t adu_flags_count;
+    aap2_BundleADUFlags adu_flags[2];
 } aap2_BundleADU;
 
 /* Message informing a BDM Client about a received or newly-created
@@ -212,7 +221,8 @@ typedef struct _aap2_BundleDispatchInfo {
  (e.g., in the case of the "TX_SUCCEEDED" reason code, it is often not
  desired to dispatch the bundle again). */
 typedef struct _aap2_DispatchEvent {
-    /* The bundle to dispatch. */
+    /* The bundle to dispatch. Note that this refers to the original bundle when
+ reporting TX success/failure for previously-created fragments. */
     bool has_bundle;
     aap2_Bundle bundle;
     /* Specifies why the BDM is triggered this time. */
@@ -325,8 +335,8 @@ extern "C" {
 #define _aap2_AuthType_ARRAYSIZE ((aap2_AuthType)(aap2_AuthType_AUTH_TYPE_FIB_AND_DISPATCH+1))
 
 #define _aap2_BundleADUFlags_MIN aap2_BundleADUFlags_BUNDLE_ADU_NORMAL
-#define _aap2_BundleADUFlags_MAX aap2_BundleADUFlags_BUNDLE_ADU_BPDU
-#define _aap2_BundleADUFlags_ARRAYSIZE ((aap2_BundleADUFlags)(aap2_BundleADUFlags_BUNDLE_ADU_BPDU+1))
+#define _aap2_BundleADUFlags_MAX aap2_BundleADUFlags_BUNDLE_ADU_WITH_BDM_AUTH
+#define _aap2_BundleADUFlags_ARRAYSIZE ((aap2_BundleADUFlags)(aap2_BundleADUFlags_BUNDLE_ADU_WITH_BDM_AUTH+1))
 
 #define _aap2_DispatchReason_MIN aap2_DispatchReason_DISPATCH_REASON_UNSPECIFIED
 #define _aap2_DispatchReason_MAX aap2_DispatchReason_DISPATCH_REASON_TX_SUCCEEDED
@@ -367,7 +377,7 @@ extern "C" {
 #define aap2_AAPMessage_init_default             {0, {aap2_Welcome_init_default}}
 #define aap2_Welcome_init_default                {NULL}
 #define aap2_ConnectionConfig_init_default       {0, _aap2_AuthType_MIN, NULL, NULL, 0}
-#define aap2_BundleADU_init_default              {NULL, NULL, 0, 0, 0, _aap2_BundleADUFlags_MIN}
+#define aap2_BundleADU_init_default              {NULL, NULL, 0, 0, 0, 0, {_aap2_BundleADUFlags_MIN, _aap2_BundleADUFlags_MIN}}
 #define aap2_Bundle_init_default                 {NULL, NULL, 0, 0, 0, 0, 0, 0}
 #define aap2_BundleDispatchInfo_init_default     {0, 0, 0, 0, 0, NULL, NULL}
 #define aap2_DispatchEvent_init_default          {false, aap2_Bundle_init_default, _aap2_DispatchReason_MIN, false, aap2_BundleDispatchInfo_init_default}
@@ -379,7 +389,7 @@ extern "C" {
 #define aap2_AAPMessage_init_zero                {0, {aap2_Welcome_init_zero}}
 #define aap2_Welcome_init_zero                   {NULL}
 #define aap2_ConnectionConfig_init_zero          {0, _aap2_AuthType_MIN, NULL, NULL, 0}
-#define aap2_BundleADU_init_zero                 {NULL, NULL, 0, 0, 0, _aap2_BundleADUFlags_MIN}
+#define aap2_BundleADU_init_zero                 {NULL, NULL, 0, 0, 0, 0, {_aap2_BundleADUFlags_MIN, _aap2_BundleADUFlags_MIN}}
 #define aap2_Bundle_init_zero                    {NULL, NULL, 0, 0, 0, 0, 0, 0}
 #define aap2_BundleDispatchInfo_init_zero        {0, 0, 0, 0, 0, NULL, NULL}
 #define aap2_DispatchEvent_init_zero             {false, aap2_Bundle_init_zero, _aap2_DispatchReason_MIN, false, aap2_BundleDispatchInfo_init_zero}
@@ -475,7 +485,7 @@ X(a, POINTER,  SINGULAR, STRING,   dst_eid,           2) \
 X(a, STATIC,   SINGULAR, UINT64,   creation_timestamp_ms,   3) \
 X(a, STATIC,   SINGULAR, UINT64,   sequence_number,   4) \
 X(a, STATIC,   SINGULAR, UINT64,   payload_length,    5) \
-X(a, STATIC,   SINGULAR, UENUM,    adu_flags,         6)
+X(a, STATIC,   REPEATED, UENUM,    adu_flags,         6)
 #define aap2_BundleADU_CALLBACK NULL
 #define aap2_BundleADU_DEFAULT NULL
 

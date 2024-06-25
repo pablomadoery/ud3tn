@@ -46,6 +46,7 @@ static inline void bundle_reset_internal(struct bundle *bundle)
 	bundle->forwarding_refcount = 0;
 	bundle->forwarding_failed = false;
 	bundle->parent = NULL;
+	bundle->bdm_auth_validated = false;
 }
 
 struct bundle *bundle_init(void)
@@ -554,6 +555,7 @@ struct bundle_adu bundle_adu_init(const struct bundle *bundle)
 	bundle_adu.length = 0;
 	bundle_adu.bundle_creation_timestamp_ms = bundle->creation_timestamp_ms;
 	bundle_adu.bundle_sequence_number = bundle->sequence_number;
+	bundle_adu.bdm_auth_validated = bundle->bdm_auth_validated;
 
 	return bundle_adu;
 }

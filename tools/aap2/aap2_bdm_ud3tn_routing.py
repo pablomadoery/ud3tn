@@ -25,6 +25,7 @@ from ud3tn_utils.aap2 import (
     AuthType,
     Bundle,
     BundleADU,
+    BundleADUFlags,
     BundleDispatchInfo,
     DispatchReason,
     DispatchEvent,
@@ -474,6 +475,7 @@ async def _send_storage_call(
             BundleADU(
                 dst_eid=storage_agent_eid,
                 payload_length=len(payload),
+                adu_flags=[BundleADUFlags.BUNDLE_ADU_WITH_BDM_AUTH],
             ),
             payload,
         )).response_status ==
@@ -1061,7 +1063,7 @@ async def execute_bdm(
             agentid or default_config_agent_id,
             subscribe=False,
             secret=secret,
-            auth_type=AuthType.AUTH_TYPE_FIB_CONTROL,
+            auth_type=AuthType.AUTH_TYPE_FIB_AND_DISPATCH,
         )
         if storage_agent_eid is None:
             if aap2_rpc_client.is_ipn_eid:

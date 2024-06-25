@@ -233,18 +233,41 @@ TEST(agent_manager, reg)
 	rv = agent_register(am, testagent1);
 	TEST_ASSERT_NOT_EQUAL(AGENT_NO_INVALID, rv);
 	TEST_ASSERT_EQUAL(rv, agent_deregister(am, rv));
+	// other direction
+	testagent1.bdm_callback = NULL;
+	testagent1.is_subscriber = false;
+	rv = agent_register(am, testagent1);
+	TEST_ASSERT_NOT_EQUAL(AGENT_NO_INVALID, rv);
+	TEST_ASSERT_EQUAL(rv, agent_deregister(am, rv));
 	// test wrong secret
 	testagent1.trx_callback = am_test_trx;
+	testagent1.bdm_callback = am_test_bdm;
 	testagent1.secret = "my-secret-123";
 	rv = agent_register(am, testagent1);
 	TEST_ASSERT_EQUAL(AGENT_NO_INVALID, rv);
+	testagent1.is_subscriber = true;
+	rv = agent_register(am, testagent1);
+	TEST_ASSERT_EQUAL(AGENT_NO_INVALID, rv);
 	testagent1.auth_bdm = false;
+	testagent1.is_subscriber = true;
+	rv = agent_register(am, testagent1);
+	TEST_ASSERT_EQUAL(AGENT_NO_INVALID, rv);
+	testagent1.is_subscriber = false;
 	rv = agent_register(am, testagent1);
 	TEST_ASSERT_EQUAL(AGENT_NO_INVALID, rv);
 	testagent1.auth_fib = false;
+	testagent1.is_subscriber = true;
 	rv = agent_register(am, testagent1); // no auth specified
 	TEST_ASSERT_EQUAL(AGENT_NO_INVALID, rv);
+	testagent1.is_subscriber = false;
+	rv = agent_register(am, testagent1);
+	TEST_ASSERT_EQUAL(AGENT_NO_INVALID, rv);
 	testagent1.auth_trx = true;
+	testagent1.is_subscriber = true;
+	rv = agent_register(am, testagent1);
+	TEST_ASSERT_NOT_EQUAL(AGENT_NO_INVALID, rv);
+	TEST_ASSERT_EQUAL(rv, agent_deregister(am, rv));
+	testagent1.is_subscriber = false;
 	rv = agent_register(am, testagent1);
 	TEST_ASSERT_NOT_EQUAL(AGENT_NO_INVALID, rv);
 	TEST_ASSERT_EQUAL(rv, agent_deregister(am, rv));

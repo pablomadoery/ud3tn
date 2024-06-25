@@ -242,6 +242,15 @@ static void sqlite_agent_callback(struct bundle_adu data, void *p, const void *b
 	QueueIdentifier_t cla_queue = ((struct sqlite_agent_params *)p)->cla_queue;
 	StorageCall storage_call = StorageCall_init_default;
 
+	if (!data.bdm_auth_validated) {
+		LOGF_WARN(
+			"SQLiteAgent: Incoming bundle ADU (from: \"%s\") not authorized",
+			data.source
+		);
+		pb_release(StorageCall_fields, &storage_call);
+		goto done;
+	}
+
 	parse_storage_call(data.payload, data.length, &storage_call);
 	char *eid_glob = storage_call.bundle_filter.metadata.eid_glob;
 
@@ -277,6 +286,7 @@ static void sqlite_agent_callback(struct bundle_adu data, void *p, const void *b
 		break;
 	}
 
+done:
 	// Free allocated data
 	bundle_adu_free_members(data);
 }

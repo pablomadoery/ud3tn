@@ -50,7 +50,7 @@ def run_aap_recv(aap2_client, max_count, output, verify_pl, newline):
         enc = False
         err = False
 
-        if (adu_msg.adu_flags & BundleADUFlags.BUNDLE_ADU_BPDU) != 0:
+        if BundleADUFlags.BUNDLE_ADU_BPDU in adu_msg.adu_flags:
             payload = cbor.loads(bundle_data)
             bundle = Bundle.parse(payload[2])
             payload = bundle.payload_block.data

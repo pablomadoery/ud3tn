@@ -41,6 +41,7 @@ struct agent_manager {
 	struct agent_list *fib_sub_entry_node;
 	struct agent_list *fib_rpc_entry_node;
 	struct agent_list *bdm_sub_entry_node;
+	struct agent_list *bdm_rpc_entry_node;
 
 	char *local_nid;
 	enum eid_scheme local_eid_scheme;
@@ -93,6 +94,7 @@ struct agent_manager *agent_manager_create(const char *const local_nid,
 	am->fib_sub_entry_node = NULL;
 	am->fib_rpc_entry_node = NULL;
 	am->bdm_sub_entry_node = NULL;
+	am->bdm_rpc_entry_node = NULL;
 	am->next_agent_no = 1;
 
 	return am;
@@ -117,6 +119,7 @@ void agent_manager_free(struct agent_manager *am)
 	agent_list_free(am->fib_sub_entry_node);
 	agent_list_free(am->fib_rpc_entry_node);
 	agent_list_free(am->bdm_sub_entry_node);
+	agent_list_free(am->bdm_rpc_entry_node);
 	free((void *)am->local_nid);
 	free((void *)am->adm_secret);
 	free(am);
@@ -263,16 +266,23 @@ static int agent_register_fib(struct agent_manager *am, struct agent agent)
 
 static int agent_register_bdm(struct agent_manager *am, struct agent agent)
 {
-	ASSERT(agent.bdm_callback != NULL);
+	struct agent_list **const al_ptr = (
+		agent.is_subscriber
+		? &am->bdm_sub_entry_node
+		: &am->bdm_rpc_entry_node
+	);
+
+	if (agent.is_subscriber)
+		ASSERT(agent.bdm_callback != NULL);
 
 	if (!agent_has_adm_permission(am, agent, true)) {
-		LOG_WARN("AgentManager: Invalid secret provided for FIB access!");
+		LOG_WARN("AgentManager: Invalid secret provided for BDM access!");
 		return -1;
 	}
 
-	if (am->bdm_sub_entry_node) {
+	if (*al_ptr) {
 		struct agent *const ag_conflict = (
-			&am->bdm_sub_entry_node->agent_data
+			&(*al_ptr)->agent_data
 		);
 
 		if (ag_conflict->is_alive_callback != NULL &&
@@ -281,7 +291,7 @@ static int agent_register_bdm(struct agent_manager *am, struct agent agent)
 				"AgentManager: Existing agent for BDM commands reported a broken connection, dropping it."
 			);
 			agent_drop_from_list(
-				&am->bdm_sub_entry_node,
+				al_ptr,
 				ag_conflict->agent_no
 			);
 		} else {
@@ -290,11 +300,12 @@ static int agent_register_bdm(struct agent_manager *am, struct agent agent)
 		}
 	}
 
-	if (agent_list_add_entry(&am->bdm_sub_entry_node, agent)) // adding failed
+	if (agent_list_add_entry(al_ptr, agent)) // adding failed
 		return -1;
 
 	LOGF_INFO(
-		"AgentManager: Agent for dispatching bundles registered with no. %llu",
+		"AgentManager: Agent for %s registered with no. %llu",
+		agent.is_subscriber ? "dispatching bundles" : "dispatch RPC",
 		agent.agent_no
 	);
 
@@ -336,9 +347,6 @@ agent_no_t agent_register(struct agent_manager *am, struct agent agent)
 		if (agent.is_subscriber && !agent.bdm_callback) {
 			LOG_WARN("AgentManager: Cannot register a BDM subscriber without BDM callback!");
 			goto fail;
-		} else if (!agent.is_subscriber) {
-			LOG_WARN("AgentManager: Cannot register dispatch agent - wrong direction of control specified!");
-			goto fail;
 		}
 		if (agent_register_bdm(am, agent))
 			goto fail;
@@ -362,6 +370,7 @@ agent_no_t agent_deregister(struct agent_manager *am, agent_no_t agent_no)
 	result += !agent_drop_from_list(&am->fib_sub_entry_node, agent_no);
 	result += !agent_drop_from_list(&am->fib_rpc_entry_node, agent_no);
 	result += !agent_drop_from_list(&am->bdm_sub_entry_node, agent_no);
+	result += !agent_drop_from_list(&am->bdm_rpc_entry_node, agent_no);
 
 	if (result == 0) {
 		LOGF_WARN(

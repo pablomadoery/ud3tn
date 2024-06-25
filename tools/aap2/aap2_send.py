@@ -8,6 +8,7 @@ import cbor
 from ud3tn_utils.aap2 import (
     AAP2TCPClient,
     AAP2UnixClient,
+    AuthType,
     BundleADU,
     BundleADUFlags,
     ResponseStatus,
@@ -68,6 +69,11 @@ if __name__ == "__main__":
         help="the payload of the created bundle, (default: read from STDIN)",
     )
     parser.add_argument(
+        "--bdm-auth",
+        action="store_true",
+        help=("request the BUNDLE_ADU_WITH_BDM_AUTH flag to be set, e.g., to "
+              "manage BDMs (needs the administrative secret to be set)"))
+    parser.add_argument(
         "--bibe-source",
         default=None,
         help=("if set, the payload will be encapsulated twice using BIBE, "
@@ -104,6 +110,10 @@ if __name__ == "__main__":
             args.agentid,
             subscribe=False,
             secret=args.secret,
+            auth_type=(
+                AuthType.AUTH_TYPE_DEFAULT if not args.bdm_auth
+                else AuthType.AUTH_TYPE_BUNDLE_DISPATCH
+            ),
         )
         logger.info("Assigned agent secret: '%s'", secret)
         if is_bibe:
@@ -112,9 +122,11 @@ if __name__ == "__main__":
                 args.bibe_destination,
                 payload,
             )
-            flags = BundleADUFlags.BUNDLE_ADU_BPDU
+            flags = [BundleADUFlags.BUNDLE_ADU_BPDU]
         else:
-            flags = BundleADUFlags.BUNDLE_ADU_NORMAL
+            flags = [BundleADUFlags.BUNDLE_ADU_NORMAL]
+        if args.bdm_auth:
+            flags += [BundleADUFlags.BUNDLE_ADU_WITH_BDM_AUTH]
         aap2_client.send_adu(
             BundleADU(
                 dst_eid=args.dest_eid,
