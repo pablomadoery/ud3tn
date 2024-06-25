@@ -2,11 +2,13 @@
 # SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
 # encoding: utf-8
 
+import argparse
+import contextlib
 import logging
 import os
 import shutil
 import subprocess
-import sqlite3 
+import sqlite3
 import sys
 import threading
 from time import sleep
@@ -128,7 +130,7 @@ def configure_mtcp_contact(aap2_client, node, start, duration):
 
 def aap2_send_msg(aap2_client, dst_node, msg):
     payload_bytes = msg.encode("utf-8")
-    
+
     aap2_client.send_adu(
         BundleADU(
             dst_eid=f"{dst_node}/bundlesink",
@@ -141,9 +143,16 @@ def aap2_send_msg(aap2_client, dst_node, msg):
 
 if __name__ == "__main__":
 
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--db-file",
+        help="SQLite database file",
+    )
+    args = parser.parse_args()
+
     logger = logging.getLogger(__name__)
     logger.setLevel(logging.DEBUG)
-    
+
     test_dir = os.environ["TEST_DIR"]
     test_msg = "uD3TN SQLite storage test"
 
@@ -151,55 +160,62 @@ if __name__ == "__main__":
     recv_thread = threading.Thread(target=aap2_recv, args=(test_msg,))
     recv_thread.start()
 
-    with AAP2UnixClient(address="ud3tn.aap2.socket") as aap2_client:
-        with sqlite3.connect(f"{test_dir}/test.sqlite") as db:
-            secret = aap2_client.configure(
-                None,
-                subscribe=False,
-                secret=None,
-            )
+    if args.db_file:
+        db_ctx = contextlib.closing(sqlite3.connect(f"{test_dir}/test.sqlite"))
+    else:
+        db_ctx = contextlib.nullcontext()
 
-            configure_mtcp_contact(aap2_client, "dtn://ud3tn2.dtn", 2, 1)
-            configure_mtcp_contact(aap2_client, "dtn://ud3tn3.dtn", 5, 2)
+    with AAP2UnixClient(address="ud3tn.aap2.socket") as aap2_client, db_ctx as db:
+        secret = aap2_client.configure(
+            None,
+            subscribe=False,
+            secret=None,
+        )
 
-            # Verify no bundle is stored in the database
+        configure_mtcp_contact(aap2_client, "dtn://ud3tn2.dtn", 2, 1)
+        configure_mtcp_contact(aap2_client, "dtn://ud3tn3.dtn", 5, 2)
+
+        # Verify no bundle is stored in the database
+        if db:
             rows = db.execute("SELECT * FROM bundles;").fetchall()
             assert len(rows) == 0, f"expected 0 bundles in DB, got {len(rows)}"
 
-            resp = aap2_send_msg(
-                aap2_client,
-                "dtn://ud3tn2.dtn",
-                test_msg,
-            )
-            assert (resp.response_status ==
-                    ResponseStatus.RESPONSE_STATUS_SUCCESS)
-            bundle_headers = resp.bundle_headers
-            aap2_send_msg(
-                aap2_client,
-                "dtn://ud3tn3.dtn",
-                "Saved, but neither sent nor deleted",
-            )
-            aap2_send_msg(
-                aap2_client,
-                "dtn://ud3tn4.dtn",
-                "Dropped immediately",
-            )
+        resp = aap2_send_msg(
+            aap2_client,
+            "dtn://ud3tn2.dtn",
+            test_msg,
+        )
+        assert (resp.response_status ==
+                ResponseStatus.RESPONSE_STATUS_SUCCESS)
+        bundle_headers = resp.bundle_headers
+        aap2_send_msg(
+            aap2_client,
+            "dtn://ud3tn3.dtn",
+            "Saved, but neither sent nor deleted",
+        )
+        aap2_send_msg(
+            aap2_client,
+            "dtn://ud3tn4.dtn",
+            "Dropped immediately",
+        )
 
-            # Give uD3TN some time to forward stuff to BDM and to storage
-            sleep(1)
+        # Give uD3TN some time to forward stuff to BDM and to storage
+        sleep(1)
 
-            # Verify the expected bundles are stored in the database
+        # Verify the expected bundles are stored in the database
+        if db:
             rows = db.execute("SELECT * FROM bundles;").fetchall()
             assert len(rows) == 2, f"expected 2 bundles in DB, got {len(rows)}"
 
-            # Wait for the start of the mtcp contact
-            sleep(1.5)
+        # Wait for the start of the mtcp contact
+        sleep(1.5)
 
-            # Wait until after the end of the mtcp contact
-            sleep(1)
+        # Wait until after the end of the mtcp contact
+        sleep(1)
 
-            # Verify the bundle with `test_msg` is deleted from the database
-            rows = db.execute("SELECT * FROM bundles;").fetchall()            
+        # Verify the bundle with `test_msg` is deleted from the database
+        if db:
+            rows = db.execute("SELECT * FROM bundles;").fetchall()
             assert len(rows) == 1, f"expected 1 bundle in DB, got {len(rows)}"
 
     recv_thread.join(timeout=1)
