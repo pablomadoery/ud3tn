@@ -44,6 +44,7 @@ from ud3tn_utils.storage_agent import (
 )
 from helpers import (
     add_common_parser_arguments,
+    get_secret_from_args,
     initialize_logger,
     DEFAULT_CONFIG_AGENT_ID_DTN,
     DEFAULT_CONFIG_AGENT_ID_IPN,
@@ -1155,7 +1156,7 @@ if __name__ == "__main__":
         aap2_sub_client,
         aap2_rpc_client,
         args.agentid,
-        args.secret,
+        get_secret_from_args(args),
         args.storage_agent_eid,
         args.storage_node_id,
         args.prevent_loops,

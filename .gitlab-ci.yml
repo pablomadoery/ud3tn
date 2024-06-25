@@ -203,7 +203,7 @@ integration-test-posix-release:
         - pip install -e "python-ud3tn-utils"
         - while ! [ -r ./ud3tn.socket ]; do sleep 0.1; done
         - while ! [ -r ./ud3tn.aap2.socket ]; do sleep 0.1; done
-        - python tools/aap2/aap2_bdm_ud3tn_routing.py --secret "$TEST_AAP2_BDM_SECRET" --insecure-config -vv & DISPATCHER_PID=$!
+        - python tools/aap2/aap2_bdm_ud3tn_routing.py --secret-var TEST_AAP2_BDM_SECRET --insecure-config -vv & DISPATCHER_PID=$!
         - sleep 1 # give the dispatcher some time to start
         - pytest test/integration
 

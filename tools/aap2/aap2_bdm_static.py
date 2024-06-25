@@ -18,7 +18,11 @@ from ud3tn_utils.aap2 import (
     DispatchResult,
     ResponseStatus,
 )
-from helpers import add_common_parser_arguments, initialize_logger
+from helpers import (
+    add_common_parser_arguments,
+    get_secret_from_args,
+    initialize_logger,
+)
 
 # Which DispatchReason values we accept for bundles to be forwarded
 # (in other cases they are dropped).
@@ -94,7 +98,7 @@ if __name__ == "__main__":
         secret = aap2_client.configure(
             args.agentid,
             subscribe=True,
-            secret=args.secret,
+            secret=get_secret_from_args(args),
             auth_type=AuthType.AUTH_TYPE_BUNDLE_DISPATCH,
         )
         logger.info("AAP 2.0 agent registered and configured as BDM!")

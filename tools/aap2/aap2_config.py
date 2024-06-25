@@ -14,11 +14,10 @@ from ud3tn_utils.aap2 import (
 )
 from ud3tn_utils.config import ConfigMessage, make_contact
 from helpers import (
-    add_agentid_parser_argument,
-    add_socket_group_parser_arguments,
-    add_verbosity_parser_argument,
-    initialize_logger,
+    add_common_parser_arguments,
     get_config_eid,
+    get_secret_from_args,
+    initialize_logger,
 )
 
 
@@ -28,9 +27,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(
         description="configure a contact via uD3TN's AAP 2.0 interface",
     )
-    add_agentid_parser_argument(parser)
-    add_socket_group_parser_arguments(parser)
-    add_verbosity_parser_argument(parser)
+    add_common_parser_arguments(parser)
     parser.add_argument(
         "--dest_eid",
         default=None,
@@ -87,6 +84,7 @@ if __name__ == "__main__":
         secret = aap2_client.configure(
             args.agentid,
             subscribe=False,
+            secret=get_secret_from_args(args),
             auth_type=AuthType.AUTH_TYPE_BUNDLE_DISPATCH,
         )
         logger.info("Assigned agent secret: '%s'", secret)

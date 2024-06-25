@@ -13,7 +13,11 @@ from ud3tn_utils.aap2 import (
     BundleADUFlags,
     ResponseStatus,
 )
-from helpers import add_common_parser_arguments, initialize_logger
+from helpers import (
+    add_common_parser_arguments,
+    get_secret_from_args,
+    initialize_logger,
+)
 from pyd3tn.bundle7 import (
     BibeProtocolDataUnit,
     Bundle,
@@ -109,7 +113,7 @@ if __name__ == "__main__":
         secret = aap2_client.configure(
             args.agentid,
             subscribe=False,
-            secret=args.secret,
+            secret=get_secret_from_args(args),
             auth_type=(
                 AuthType.AUTH_TYPE_DEFAULT if not args.bdm_auth
                 else AuthType.AUTH_TYPE_BUNDLE_DISPATCH
