@@ -93,6 +93,8 @@ struct aap2_agent_comm_config {
 struct dispatch_info {
 	struct bundle *bundle;
 	enum bundle_dispatch_reason reason;
+	char *orig_node_id;
+	char *orig_cla_addr;
 };
 
 enum aap2_agent_command_type {
@@ -388,6 +390,8 @@ static void agent_msg_recv(struct bundle_adu data, void *param,
 
 static bool agent_dispatch(struct bundle *const bundle,
 			   enum bundle_dispatch_reason reason,
+			   const char *orig_node_id,
+			   const char *orig_cla_addr,
 			   void *param, const void *bp_context)
 {
 	(void)bp_context;
@@ -399,15 +403,23 @@ static bool agent_dispatch(struct bundle *const bundle,
 	LOGF_DEBUG("AAP2Agent: Got Bundle dispatch request for bundle %p with dst = \"%s\" and reason code %d, triggering BDM.",
 		   bundle, bundle->destination, (int)reason);
 
-	struct dispatch_info dispatch_info;
-
-	dispatch_info.bundle = bundle;
-	dispatch_info.reason = reason;
+	struct dispatch_info dispatch_info = {
+		.bundle = bundle,
+		.reason = reason,
+		.orig_node_id = orig_node_id ? strdup(orig_node_id) : NULL,
+		.orig_cla_addr = orig_cla_addr ? strdup(orig_cla_addr) : NULL,
+	};
 
 	struct aap2_agent_command cmd = {
 		.type = AAP2_ACMD_DISPATCH,
 		.disp_info = dispatch_info,
 	};
+
+#ifdef __clang_analyzer__
+	// Silence false positive sending things through queue.
+	free(dispatch_info.orig_node_id);
+	free(dispatch_info.orig_cla_addr);
+#endif
 
 	hal_queue_push_to_back(config->agent_queue, &cmd);
 
@@ -1104,9 +1116,9 @@ static int dispatch_from_queue(struct aap2_agent_comm_config *const config,
 	struct dispatch_result *dispatch_result;
 
 	aap2_AAPMessage msg = aap2_AAPMessage_init_default;
-	aap2_DispatchRequest *req = &msg.msg.dispatch_request;
+	aap2_DispatchEvent *req = &msg.msg.dispatch_event;
 
-	msg.which_msg = aap2_AAPMessage_dispatch_request_tag;
+	msg.which_msg = aap2_AAPMessage_dispatch_event_tag;
 	req->bundle.src_eid = data.bundle->source;
 	req->bundle.dst_eid = data.bundle->destination;
 	req->bundle.creation_timestamp_ms = data.bundle->creation_timestamp_ms;
@@ -1133,10 +1145,12 @@ static int dispatch_from_queue(struct aap2_agent_comm_config *const config,
 			data.bundle
 		);
 	}
-	di->request_time_ms = hal_time_get_timestamp_ms();
+	di->dispatch_time_ms = hal_time_get_timestamp_ms();
 	di->expiration_time_ms = bundle_get_expiration_time_ms(
 		data.bundle
 	);
+	di->dispatched_to_node_id = data.orig_node_id;
+	di->dispatched_to_cla_addr = data.orig_cla_addr;
 	req->has_additional_information = true;
 
 	switch (data.reason) {
@@ -1167,6 +1181,9 @@ static int dispatch_from_queue(struct aap2_agent_comm_config *const config,
 		aap2_AAPMessage_fields,
 		&msg
 	);
+
+	free(data.orig_node_id);
+	free(data.orig_cla_addr);
 
 	if (send_result < 0)
 		goto failure;

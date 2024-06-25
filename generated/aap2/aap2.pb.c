@@ -24,7 +24,7 @@ PB_BIND(aap2_Bundle, aap2_Bundle, AUTO)
 PB_BIND(aap2_BundleDispatchInfo, aap2_BundleDispatchInfo, AUTO)
 
 
-PB_BIND(aap2_DispatchRequest, aap2_DispatchRequest, AUTO)
+PB_BIND(aap2_DispatchEvent, aap2_DispatchEvent, AUTO)
 
 
 PB_BIND(aap2_Link, aap2_Link, AUTO)

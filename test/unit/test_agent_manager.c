@@ -18,7 +18,7 @@ static const char *VALID_DEMUX_CHARS_PLUS_SPACE = (
 );
 
 static struct agent_manager *am, *am2;
-static void *test_ptr1, *test_ptr2, *test_ptr3, *test_ptr4;
+static void *test_ptr1, *test_ptr2, *test_ptr3, *test_ptr4, *test_ptr5;
 
 TEST_GROUP(agent_manager);
 
@@ -30,6 +30,7 @@ TEST_SETUP(agent_manager)
 	test_ptr2 = malloc(1);
 	test_ptr3 = malloc(1);
 	test_ptr4 = malloc(1);
+	test_ptr5 = malloc(1);
 }
 
 TEST_TEAR_DOWN(agent_manager)
@@ -40,6 +41,7 @@ TEST_TEAR_DOWN(agent_manager)
 	free(test_ptr2);
 	free(test_ptr3);
 	free(test_ptr4);
+	free(test_ptr5);
 }
 
 TEST(agent_manager, create_free)
@@ -99,11 +101,15 @@ static void am_test_fib(const struct fib_entry *fib_entry, const char *node_id,
 
 static bool am_test_bdm(struct bundle *bundle,
 			enum bundle_dispatch_reason reason,
+			const char *node_id,
+			const char *cla_addr,
 			void *param, const void *bp_context)
 {
 	TEST_ASSERT_EQUAL_PTR(test_ptr1, param);
 	TEST_ASSERT_EQUAL_PTR(test_ptr2, bp_context);
 	TEST_ASSERT_EQUAL_PTR(test_ptr3, bundle);
+	TEST_ASSERT_EQUAL_PTR(test_ptr4, node_id);
+	TEST_ASSERT_EQUAL_PTR(test_ptr5, cla_addr);
 	TEST_ASSERT_EQUAL(DISPATCH_REASON_TX_FAILED, reason);
 	return true;
 }
@@ -293,6 +299,8 @@ TEST(agent_manager, fwd_to_sub)
 		am,
 		test_ptr3,
 		DISPATCH_REASON_TX_FAILED,
+		test_ptr4,
+		test_ptr5,
 		test_ptr2
 	);
 	TEST_ASSERT_EQUAL(-1, rvi); // unregistered as BDM agent
@@ -305,6 +313,8 @@ TEST(agent_manager, fwd_to_sub)
 		am,
 		test_ptr3,
 		DISPATCH_REASON_TX_FAILED,
+		test_ptr4,
+		test_ptr5,
 		test_ptr2
 	);
 	TEST_ASSERT_EQUAL(0, rvi);

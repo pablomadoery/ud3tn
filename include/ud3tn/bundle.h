@@ -182,9 +182,11 @@ struct bundle {
 
 	// Reference counter tracking how many copies were sent to TX tasks.
 	int forwarding_refcount;
-	// true if we already got a BDM response,
-	// false when attempting direct delivery
-	bool dispatched_externally;
+	// Set to true on an unhandled TX failure (i.e., one not resolved via
+	// re-dispatch). In that case we declare forwarding failure.
+	bool forwarding_failed;
+	// The parent bundle, if the bundle is a local fragment.
+	struct bundle *parent;
 };
 
 struct bundle_unique_identifier {

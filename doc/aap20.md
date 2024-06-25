@@ -83,12 +83,12 @@ The main message for exchanging bundle ADUs via AAP 2.0 is `BundleADU`. It trans
 - **Valid responses:** `SUCCESS` or `FAILURE`
 - **Remarks:** Used for sending _and_ receiving ADUs. The payload data are transmitted _after_ the serialized Protobuf message and require dedicated handling within the Client.
 
-### DispatchRequest (call)
+### DispatchEvent (call)
 
 - **Issued by:** Initiator == Server (µD3TN)
 - **Valid in connection states:** Authenticated Passive Client (for BDM-authorized Clients)
 - **Valid responses:** `ACK` + `DispatchResult`
-- **Remarks:** Used for notifying the application about bundles and requesting dispatch operations by Clients that are Bundle Dispatcher Modules (BDM) - see also the [paper](https://arxiv.org/abs/2209.05039). Contains a `Bundle` and a `DispatchReason`.
+- **Remarks:** Used for notifying the application about bundles and facilitating dispatch operations by Clients that are Bundle Dispatcher Modules (BDM) - see also the [paper](https://arxiv.org/abs/2209.05039). Contains a `Bundle`, a `DispatchReason`, and a `BundleDispatchInfo` providing additional information.
 
 ### Link (call)
 
@@ -113,8 +113,13 @@ To ensure a lively connection or proactively test its status, when using TCP for
 
 ### Bundle (data structure)
 
-- **Issued by:** not as individual message; part of `DispatchRequest` and `AAPResponse`
-- **Remarks:** Used for notifying the application about bundles and associated metadata and requesting dispatch operations.
+- **Issued by:** not as individual message; part of `DispatchEvent` and `AAPResponse`
+- **Remarks:** Used for notifying the application about bundles and associated metadata.
+
+### BundleDispatchInfo (data structure)
+
+- **Issued by:** not as individual message; part of `DispatchEvent` and `AAPResponse`
+- **Remarks:** Used providing additional information about bundles that can be dispatched to the BDM, e.g., for purposes of fragmentation.
 
 ---
 

@@ -53,6 +53,8 @@ static void prepare_bundle_for_forwarding(struct bundle *bundle)
 static void bp_inform_tx(QueueIdentifier_t signaling_queue,
 			 struct bundle *const b,
 			 struct cla_link *const link,
+			 char *node_id,
+			 char *cla_addr,
 			 const bool success)
 {
 	bundle_processor_inform(
@@ -64,7 +66,9 @@ static void bp_inform_tx(QueueIdentifier_t signaling_queue,
 				: BP_SIGNAL_TRANSMISSION_FAILURE
 			),
 			.bundle = b,
-			.peer_cla_addr = cla_get_cla_addr_from_link(link),
+			// NOTE: Ownership for both is transferred to BP!
+			.peer_node_id = node_id,
+			.peer_cla_addr = cla_addr,
 		}
 	);
 }
@@ -133,11 +137,17 @@ static void cla_contact_tx_task(void *param)
 		if (s == UD3TN_OK)
 			s = vtable->cla_end_packet(link);
 
+		// NOTE that we own both cmd.node_id and cmd.cla_address, as the
+		// BP copies it before sending the signal, because the original
+		// copy may be deleted in the meantime. We hand the ownership
+		// back to the BP.
 		if (begin_packet_result == CLA_BEGIN_PACKET_DONE || s == UD3TN_OK) {
 			bp_inform_tx(
 				signaling_queue,
 				b,
 				link,
+				cmd.node_id,
+				cmd.cla_address,
 				true
 			);
 		} else {
@@ -145,6 +155,8 @@ static void cla_contact_tx_task(void *param)
 				signaling_queue,
 				b,
 				link,
+				cmd.node_id,
+				cmd.cla_address,
 				false
 			);
 		}
@@ -152,10 +164,6 @@ static void cla_contact_tx_task(void *param)
 
 		if (rate_sleep_time_ms)
 			hal_task_delay(rate_sleep_time_ms);
-
-		// Free the attached CLA address - a copy is made by the
-		// BPA because the original copy may be deleted in the meantime.
-		free(cmd.cla_address);
 	}
 
 	// Lock the queue before we start to free it
@@ -164,15 +172,14 @@ static void cla_contact_tx_task(void *param)
 	// Consume the rest of the queue
 	while (hal_queue_receive(link->tx_queue_handle, &cmd, 0) != UD3TN_FAIL) {
 		if (cmd.type == TX_COMMAND_BUNDLE) {
-			struct bundle *b = cmd.bundle;
-
 			bp_inform_tx(
 				signaling_queue,
-				b,
+				cmd.bundle,
 				link,
+				cmd.node_id,
+				cmd.cla_address,
 				false
 			);
-			free(cmd.cla_address);
 		}
 	}
 

@@ -17,6 +17,7 @@ enum cla_contact_tx_task_command_type {
 struct cla_contact_tx_task_command {
 	enum cla_contact_tx_task_command_type type;
 	struct bundle *bundle;
+	char *node_id;
 	char *cla_address;
 };
 

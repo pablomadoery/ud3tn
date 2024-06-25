@@ -441,6 +441,8 @@ int agent_send_fib_info(struct agent_manager *am,
 int agent_handover_to_dispatch(struct agent_manager *am,
 			       struct bundle *bundle,
 			       enum bundle_dispatch_reason reason,
+			       const char *orig_node_id,
+			       const char *orig_cla_addr,
 			       const void *bp_context)
 {
 	if (!am->bdm_sub_entry_node) {
@@ -458,6 +460,8 @@ int agent_handover_to_dispatch(struct agent_manager *am,
 			ag_ptr->bdm_callback(
 				bundle,
 				reason,
+				orig_node_id,
+				orig_cla_addr,
 				ag_ptr->param,
 				bp_context
 			) ? 0 : -1
