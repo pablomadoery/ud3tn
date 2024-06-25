@@ -10,7 +10,7 @@ import dataclasses
 import re
 import time
 
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 from google.protobuf.internal import encoder as proto_encoder
 
@@ -256,7 +256,8 @@ def _adjust_existing_contacts(
 
 def _decode_cfg_msg(
     global_contact_set: Set[ContactDefinition],
-    adu_msg: Any, payload: bytes
+    adu_msg: BundleADU,
+    payload: bytes,
 ) -> Tuple[Set[ContactDefinition], Set[ContactDefinition]]:
     operation, nh_node_id, contact_set = _parse_config(
         payload.decode("utf-8")
@@ -296,7 +297,14 @@ def _rebuild_fwd_dict(
     fwd_dict: Dict[str, Set[ContactDefinition]] = {}
     for contact in contact_set:
         for reachable_node_id in contact.reachable_eids:
-            normalized_node_id = get_node_id(reachable_node_id)
+            try:
+                normalized_node_id = get_node_id(reachable_node_id)
+            except ValueError:
+                logger.info(
+                    "Cannot get node ID for EID \"%s\", skipping",
+                    reachable_node_id,
+                )
+                continue
             if normalized_node_id not in fwd_dict:
                 fwd_dict[normalized_node_id] = set()
             fwd_dict[normalized_node_id].add(contact)
@@ -342,10 +350,13 @@ def _calc_bundle_schedule(
     fragment_length: int = 0,
 ) -> FragmentDispatchSetType:
     # Main dispatch logic for a new bundle
-    dst_node_id = get_node_id(bid.dst_eid)
+    try:
+        dst_node_id = get_node_id(bid.dst_eid)
+    except ValueError:
+        raise ScheduleException("cannot determine next-hop node ID")
     next_hop_contacts = fwd_dict.get(dst_node_id, None)
     if not next_hop_contacts:
-        raise ScheduleException()
+        raise ScheduleException("no next hops found")
     # Try to schedule
     bundle_first_fragment_min_size_bytes = bid.min_frag_size_first
     bundle_last_fragment_min_size_bytes = bid.min_frag_size_last
@@ -422,7 +433,7 @@ def _calc_bundle_schedule(
         if frag_remaining_payload <= 0:
             break
     if frag_remaining_payload > 0:
-        raise ScheduleException()
+        raise ScheduleException("insufficient contact volume available")
     return set(fragment_results)
 
 
@@ -585,11 +596,15 @@ async def _reschedule_bundles(
                 fps,
             )
             if len(fragment_results) == 0:
-                raise ScheduleException()
-        except ScheduleException:
+                raise ScheduleException("no route found")
+        except ScheduleException as e:
             # any part failed -> drop it everywhere
             # drop from storage -> other parts may be pushed but do not arrive
-            logger.info("Could not re-schedule Bundle %s, deleting!", bid)
+            logger.info(
+                "Could not re-schedule Bundle %s, deleting: %s",
+                bid,
+                e,
+            )
             await _delete_bundle_from_storage(
                 aap2_rpc_client,
                 storage_agent_eid,
@@ -758,10 +773,11 @@ def _schedule_bundle(
             bid,
         )
         if len(fragment_results) == 0:
-            raise ScheduleException()
-    except ScheduleException:
+            raise ScheduleException("no route found")
+    except ScheduleException as e:
         logger.debug(
-            "Could not schedule bundle, issuing empty dispatch",
+            "Could not schedule bundle, issuing empty dispatch: %s",
+            e,
         )
         # Drop bundle if we cannot schedule it (v0.13 behavior)
         # Dropping means generating the dispatch response worked
