@@ -917,11 +917,20 @@ def _process_config(
     active_contacts: Set[ContactDefinition],
     flsm: FIBLinkStatusManager,
     storage_agent_eid: str,
+    insecure_config: bool,
 ) -> Dict[str, Set[ContactDefinition]]:
     logger.debug(
         "Processing new configuration message from %s",
         adu.src_eid,
     )
+    if (BundleADUFlags.BUNDLE_ADU_WITH_BDM_AUTH not in adu.adu_flags
+            and not insecure_config):
+        logger.warning(
+            "Flag `BUNDLE_ADU_WITH_BDM_AUTH` not set for received config "
+            "message and `--insecure-config` argument is not set, thus, "
+            "dropping message as we cannot validate it is secure"
+        )
+        return fwd_dict
     add_set, rm_set = _decode_cfg_msg(
         contact_set,
         adu,
@@ -976,7 +985,8 @@ async def run_compat_bdm(
     aap2_rpc_client: AAP2AsyncClient,
     storage_agent_eid: str,
     storage_node_id: str,
-    prevent_loops: bool
+    prevent_loops: bool,
+    insecure_config: bool,
 ):
     contact_set: Set[ContactDefinition] = set()
     active_contacts: Set[ContactDefinition] = set()
@@ -1022,6 +1032,7 @@ async def run_compat_bdm(
                 active_contacts,
                 flsm,
                 storage_agent_eid,
+                insecure_config,
             )
             # Update in-place as contact tasks may hold a reference!
             fwd_dict.clear()
@@ -1044,7 +1055,8 @@ async def execute_bdm(
     secret: str,
     storage_agent_eid: Optional[str],
     storage_node_id: str,
-    prevent_loops: bool
+    prevent_loops: bool,
+    insecure_config: bool,
 ):
     async with aap2_sub_client, aap2_rpc_client:
         is_ipn = aap2_sub_client.is_ipn_eid
@@ -1078,6 +1090,7 @@ async def execute_bdm(
             storage_agent_eid,
             storage_node_id,
             prevent_loops,
+            insecure_config,
         )
 
 
@@ -1104,6 +1117,14 @@ if __name__ == "__main__":
         action="store_true",
         help="keep bundle references, so we find and drop looping bundles",
     )
+    parser.add_argument(
+        "--insecure-config",
+        action="store_true",
+        help=(
+            "do not check that the sender of a config bundle is local and has "
+            "authenticated with the administrative / BDM credential"
+        ),
+    )
 
     args = parser.parse_args()
     logger = initialize_logger(args.verbosity)
@@ -1122,6 +1143,7 @@ if __name__ == "__main__":
         args.storage_agent_eid,
         args.storage_node_id,
         args.prevent_loops,
+        args.insecure_config,
     ))
 
 
