@@ -280,7 +280,7 @@ static int agent_register_bdm(struct agent_manager *am, struct agent agent)
 		return -1;
 	}
 
-	if (*al_ptr) {
+	if (agent.is_subscriber && *al_ptr) {
 		struct agent *const ag_conflict = (
 			&(*al_ptr)->agent_data
 		);
@@ -295,7 +295,7 @@ static int agent_register_bdm(struct agent_manager *am, struct agent agent)
 				ag_conflict->agent_no
 			);
 		} else {
-			LOG_WARN("AgentManager: Only one BDM agent is allowed at the moment and one is already registered!");
+			LOG_WARN("AgentManager: Only one subscribing BDM agent is allowed at the moment and one is already registered!");
 			return -1;
 		}
 	}

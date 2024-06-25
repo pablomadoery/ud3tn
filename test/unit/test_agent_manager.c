@@ -232,13 +232,22 @@ TEST(agent_manager, reg)
 	testagent1.bdm_callback = am_test_bdm;
 	rv = agent_register(am, testagent1);
 	TEST_ASSERT_NOT_EQUAL(AGENT_NO_INVALID, rv);
+	// 2nd sub. BDM should NOT work
+	testagent2 = testagent1;
+	rv2 = agent_register(am, testagent2);
+	TEST_ASSERT_EQUAL(AGENT_NO_INVALID, rv2);
 	TEST_ASSERT_EQUAL(rv, agent_deregister(am, rv));
 	// other direction
 	testagent1.bdm_callback = NULL;
 	testagent1.is_subscriber = false;
 	rv = agent_register(am, testagent1);
 	TEST_ASSERT_NOT_EQUAL(AGENT_NO_INVALID, rv);
+	// 2nd RPC BDM should work
+	testagent2 = testagent1;
+	rv2 = agent_register(am, testagent2);
+	TEST_ASSERT_NOT_EQUAL(AGENT_NO_INVALID, rv2);
 	TEST_ASSERT_EQUAL(rv, agent_deregister(am, rv));
+	TEST_ASSERT_EQUAL(rv2, agent_deregister(am, rv2));
 	// test wrong secret
 	testagent1.trx_callback = am_test_trx;
 	testagent1.bdm_callback = am_test_bdm;
