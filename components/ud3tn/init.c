@@ -148,6 +148,10 @@ void start_tasks(const struct ud3tn_cmdline_options *const opt)
 			      opt->mbs < max_bundle_size_bytes))
 		max_bundle_size_bytes = opt->mbs;
 
+	if (max_bundle_size_bytes != 0)
+		LOGF_INFO("INIT: Limiting maximum bundle size to %llu bytes.",
+			  max_bundle_size_bytes);
+
 	aa2_cfg = aap2_agent_setup(
 		&bundle_agent_interface,
 		opt->aap2_socket,
