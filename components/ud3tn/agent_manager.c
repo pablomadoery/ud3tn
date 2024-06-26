@@ -128,9 +128,7 @@ void agent_manager_free(struct agent_manager *am)
 static inline bool agent_has_sink_permission(struct agent *registered_owner,
 					     struct agent agent)
 {
-	if (registered_owner->secret == NULL)
-		return true;
-	else if (agent.secret == NULL)
+	if (registered_owner->secret == NULL || agent.secret == NULL)
 		return false;
 
 	return (
