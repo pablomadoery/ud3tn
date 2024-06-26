@@ -29,9 +29,14 @@ from helpers import (
 )
 
 
-def _send_pings(aap2_client, destination, interval, count, stop_event,
-                timeout):
-
+def _send_pings(
+    aap2_client,
+    destination,
+    interval,
+    count,
+    stop_event,
+    timeout,
+):
     counter = 0
     while counter < count or not count:
         # Send a bundle containing the current count & timestamp as a string.
@@ -76,6 +81,32 @@ def _send_pings(aap2_client, destination, interval, count, stop_event,
 
     # Terminate the main thread via KeyboardInterrupt
     os.kill(os.getpid(), signal.SIGINT)
+
+
+def _run_send_pings(
+    aap2_client,
+    agent_id,
+    secret,
+    destination,
+    interval,
+    count,
+    stop_event,
+    timeout,
+):
+    with aap2_client:
+        aap2_client.configure(
+            agent_id,
+            subscribe=False,
+            secret=secret,
+        )
+        _send_pings(
+            aap2_client,
+            destination,
+            interval,
+            count,
+            stop_event,
+            timeout,
+        )
 
 
 def _try_receive_ping(aap2_client, logger):
@@ -137,9 +168,17 @@ def _try_receive_ping(aap2_client, logger):
     return True, counter_at_src
 
 
-def run_aap_ping(rpc_client, sub_client, destination, interval, count,
-                 logger, timeout):
-
+def run_aap_ping(
+    rpc_client,
+    sub_client,
+    agent_id,
+    secret,
+    destination,
+    interval,
+    count,
+    logger,
+    timeout,
+):
     start_time = time.time()  # remember to calculate how many bdl. we expected
 
     # Start a second thread for sending the bundles!
@@ -152,8 +191,17 @@ def run_aap_ping(rpc_client, sub_client, destination, interval, count,
     # to make it thread safe...
     stop_event = threading.Event()  # for clean termination
     send_worker = threading.Thread(
-        target=_send_pings,
-        args=(rpc_client, destination, interval, count, stop_event, timeout),
+        target=_run_send_pings,
+        args=(
+            rpc_client,
+            agent_id,
+            secret,
+            destination,
+            interval,
+            count,
+            stop_event,
+            timeout,
+        ),
     )
     send_worker.start()
 
@@ -235,17 +283,21 @@ if __name__ == "__main__":
         rpc_client = AAP2UnixClient(address=args.socket)
         sub_client = AAP2UnixClient(address=args.socket)
 
-    with rpc_client, sub_client:
-        secret = rpc_client.configure(
+    with sub_client:
+        secret = sub_client.configure(
             args.agentid,
-            subscribe=False,
-            secret=get_secret_from_args(args),
-        )
-        sub_client.configure(
-            rpc_client.agent_id,
             subscribe=True,
-            secret=secret,
+            secret=get_secret_from_args(args),
             keepalive_seconds=args.keepalive_seconds,
         )
-        run_aap_ping(rpc_client, sub_client, args.destination,
-                     args.interval, args.count, logger, args.timeout)
+        run_aap_ping(
+            rpc_client,
+            sub_client,
+            sub_client.agent_id,
+            secret,
+            args.destination,
+            args.interval,
+            args.count,
+            logger,
+            args.timeout,
+        )
