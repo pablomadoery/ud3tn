@@ -63,11 +63,13 @@ const struct ud3tn_cmdline_options *parse_cmdline(int argc, char *argv[])
 	result->exit_immediately = false;
 	result->lifetime_s = DEFAULT_BUNDLE_LIFETIME_S;
 	result->log_level = DEFAULT_LOG_LEVEL;
+	// The following values cannot be 0
+	result->mbs = 0;
 	// The strings are set afterwards if not provided as an option
 	result->eid = NULL;
 	result->cla_options = NULL;
 
-	const char *GETOPT_SHORTOPTS = ":a:b:c:e:l:L:p:s:S:x:rRhu";
+	const char *GETOPT_SHORTOPTS = ":a:b:c:e:l:L:m:p:s:S:x:rRhu";
 	int option_index = 0;
 
 	if (!argv || argc <= 1)
@@ -128,6 +130,13 @@ const struct ud3tn_cmdline_options *parse_cmdline(int argc, char *argv[])
 			}
 			result->log_level = optarg[0] - '0';
 			LOG_LEVEL = optarg[0] - '0';
+			break;
+		case 'm':
+			if (parse_uint64(optarg, &result->mbs)
+					!= UD3TN_OK || !result->mbs) {
+				LOG_ERROR("Invalid maximum bundle size provided!");
+				return NULL;
+			}
 			break;
 		case 'p':
 			if (!optarg || strlen(optarg) < 1) {
@@ -280,8 +289,8 @@ static void print_usage_text(void)
 		"    [-a HOST, --aap-host HOST] [-p PORT, --aap-port PORT]\n"
 		"    [-b 6|7, --bp-version 6|7] [-c CLA_OPTIONS, --cla CLA_OPTIONS]\n"
 		"    [-e EID, --eid EID] [-h, --help] [-l SECONDS, --lifetime SECONDS]\n"
-		"    [-r, --status-reports] [-R, --allow-remote-config]\n"
-		"    [-L " LOG_LEVELS ", --log-level " LOG_LEVELS "]\n"
+		"    [-m BYTES, --max-bundle-size BYTES] [-r, --status-reports]\n"
+		"    [-R, --allow-remote-config] [-L " LOG_LEVELS ", --log-level " LOG_LEVELS "]\n"
 		"    [-s PATH --aap-socket PATH] [-S PATH --aap2-socket PATH]\n"
 		"    [-u, --usage] [-x, --bdm-secret-var]\n";
 
@@ -300,6 +309,7 @@ static void print_help_text(void)
 		"  -e, --eid EID               local endpoint identifier\n"
 		"  -h, --help                  print this text and exit\n"
 		"  -l, --lifetime SECONDS      lifetime of bundles created via AAP\n"
+		"  -m, --max-bundle-size BYTES bundle fragmentation threshold\n"
 		"  -p, --aap-port PORT         port number of the application agent service\n"
 		"  -r, --status-reports        enable status reporting\n"
 		"  -R, --allow-remote-config   allow configuration via bundles received from CLAs and authorize all bundles from AAPv1 for BDM configuration\n"
@@ -315,6 +325,7 @@ static void print_help_text(void)
 		"  -e " DEFAULT_EID " \\\n"
 		"  -l " STR(DEFAULT_BUNDLE_LIFETIME_S) " \\\n"
 		"  -L " STR(DEFAULT_LOG_LEVEL) " \\\n"
+		"  -m 0 \\\n"
 		"  -s $PWD/" DEFAULT_AAP_SOCKET_FILENAME "\n"
 		"  -S $PWD/" DEFAULT_AAP2_SOCKET_FILENAME "\n"
 		"\n"

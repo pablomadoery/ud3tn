@@ -88,6 +88,7 @@ void start_tasks(const struct ud3tn_cmdline_options *const opt)
 			bundle_agent_interface.bundle_signaling_queue;
 	bundle_processor_task_params->local_eid =
 			bundle_agent_interface.local_eid;
+	bundle_processor_task_params->maximum_bundle_size_bytes = opt->mbs;
 	bundle_processor_task_params->status_reporting =
 			opt->status_reporting;
 	bundle_processor_task_params->allow_remote_configuration =

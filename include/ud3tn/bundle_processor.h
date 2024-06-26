@@ -65,6 +65,7 @@ struct bundle_processor_task_parameters {
 	QueueIdentifier_t signaling_queue;
 	struct agent_manager *agent_manager;
 	const char *local_eid;
+	uint64_t maximum_bundle_size_bytes;
 	bool status_reporting;
 	bool allow_remote_configuration;
 };

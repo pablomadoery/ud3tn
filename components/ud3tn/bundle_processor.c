@@ -40,6 +40,7 @@ struct bp_context {
 	struct agent_manager *agent_manager;
 	const char *local_eid;
 	char *local_eid_prefix;
+	uint64_t maximum_bundle_size_bytes;
 	bool local_eid_is_ipn;
 	bool status_reporting;
 
@@ -240,6 +241,7 @@ void bundle_processor_task(void * const param)
 		.agent_manager = p->agent_manager,
 		.local_eid = p->local_eid,
 		.local_eid_prefix = NULL,
+		.maximum_bundle_size_bytes = p->maximum_bundle_size_bytes,
 		.status_reporting = p->status_reporting,
 		.reassembly_list = NULL,
 		.known_bundle_list = NULL,
@@ -492,6 +494,7 @@ static void execute_bdm_dispatch(
 		return;
 	}
 
+	// TODO: maximum_bundle_size_bytes -> failure!
 	for (int i = 0; i < dispatch_result->next_hop_count; i++) {
 		struct dispatch_next_hop nh = dispatch_result->next_hops[i];
 		const bool is_to_be_fragmented = (
