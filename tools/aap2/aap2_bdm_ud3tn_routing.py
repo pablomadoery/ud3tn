@@ -10,7 +10,7 @@ import dataclasses
 import re
 import time
 
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 from google.protobuf.internal import encoder as proto_encoder
 
@@ -25,6 +25,7 @@ from ud3tn_utils.aap2 import (
     AuthType,
     Bundle,
     BundleADU,
+    BundleADUFlags,
     BundleDispatchInfo,
     DispatchReason,
     DispatchEvent,
@@ -43,6 +44,7 @@ from ud3tn_utils.storage_agent import (
 )
 from helpers import (
     add_common_parser_arguments,
+    get_secret_from_args,
     initialize_logger,
     DEFAULT_CONFIG_AGENT_ID_DTN,
     DEFAULT_CONFIG_AGENT_ID_IPN,
@@ -255,7 +257,8 @@ def _adjust_existing_contacts(
 
 def _decode_cfg_msg(
     global_contact_set: Set[ContactDefinition],
-    adu_msg: Any, payload: bytes
+    adu_msg: BundleADU,
+    payload: bytes,
 ) -> Tuple[Set[ContactDefinition], Set[ContactDefinition]]:
     operation, nh_node_id, contact_set = _parse_config(
         payload.decode("utf-8")
@@ -295,7 +298,14 @@ def _rebuild_fwd_dict(
     fwd_dict: Dict[str, Set[ContactDefinition]] = {}
     for contact in contact_set:
         for reachable_node_id in contact.reachable_eids:
-            normalized_node_id = get_node_id(reachable_node_id)
+            try:
+                normalized_node_id = get_node_id(reachable_node_id)
+            except ValueError:
+                logger.info(
+                    "Cannot get node ID for EID \"%s\", skipping",
+                    reachable_node_id,
+                )
+                continue
             if normalized_node_id not in fwd_dict:
                 fwd_dict[normalized_node_id] = set()
             fwd_dict[normalized_node_id].add(contact)
@@ -341,10 +351,13 @@ def _calc_bundle_schedule(
     fragment_length: int = 0,
 ) -> FragmentDispatchSetType:
     # Main dispatch logic for a new bundle
-    dst_node_id = get_node_id(bid.dst_eid)
+    try:
+        dst_node_id = get_node_id(bid.dst_eid)
+    except ValueError:
+        raise ScheduleException("cannot determine next-hop node ID")
     next_hop_contacts = fwd_dict.get(dst_node_id, None)
     if not next_hop_contacts:
-        raise ScheduleException()
+        raise ScheduleException("no next hops found")
     # Try to schedule
     bundle_first_fragment_min_size_bytes = bid.min_frag_size_first
     bundle_last_fragment_min_size_bytes = bid.min_frag_size_last
@@ -421,7 +434,7 @@ def _calc_bundle_schedule(
         if frag_remaining_payload <= 0:
             break
     if frag_remaining_payload > 0:
-        raise ScheduleException()
+        raise ScheduleException("insufficient contact volume available")
     return set(fragment_results)
 
 
@@ -474,6 +487,7 @@ async def _send_storage_call(
             BundleADU(
                 dst_eid=storage_agent_eid,
                 payload_length=len(payload),
+                adu_flags=[BundleADUFlags.BUNDLE_ADU_WITH_BDM_AUTH],
             ),
             payload,
         )).response_status ==
@@ -583,11 +597,15 @@ async def _reschedule_bundles(
                 fps,
             )
             if len(fragment_results) == 0:
-                raise ScheduleException()
-        except ScheduleException:
+                raise ScheduleException("no route found")
+        except ScheduleException as e:
             # any part failed -> drop it everywhere
             # drop from storage -> other parts may be pushed but do not arrive
-            logger.info("Could not re-schedule Bundle %s, deleting!", bid)
+            logger.info(
+                "Could not re-schedule Bundle %s, deleting: %s",
+                bid,
+                e,
+            )
             await _delete_bundle_from_storage(
                 aap2_rpc_client,
                 storage_agent_eid,
@@ -756,10 +774,11 @@ def _schedule_bundle(
             bid,
         )
         if len(fragment_results) == 0:
-            raise ScheduleException()
-    except ScheduleException:
+            raise ScheduleException("no route found")
+    except ScheduleException as e:
         logger.debug(
-            "Could not schedule bundle, issuing empty dispatch",
+            "Could not schedule bundle, issuing empty dispatch: %s",
+            e,
         )
         # Drop bundle if we cannot schedule it (v0.13 behavior)
         # Dropping means generating the dispatch response worked
@@ -915,11 +934,20 @@ def _process_config(
     active_contacts: Set[ContactDefinition],
     flsm: FIBLinkStatusManager,
     storage_agent_eid: str,
+    insecure_config: bool,
 ) -> Dict[str, Set[ContactDefinition]]:
     logger.debug(
         "Processing new configuration message from %s",
         adu.src_eid,
     )
+    if (BundleADUFlags.BUNDLE_ADU_WITH_BDM_AUTH not in adu.adu_flags
+            and not insecure_config):
+        logger.warning(
+            "Flag `BUNDLE_ADU_WITH_BDM_AUTH` not set for received config "
+            "message and `--insecure-config` argument is not set, thus, "
+            "dropping message as we cannot validate it is secure"
+        )
+        return fwd_dict
     add_set, rm_set = _decode_cfg_msg(
         contact_set,
         adu,
@@ -974,7 +1002,8 @@ async def run_compat_bdm(
     aap2_rpc_client: AAP2AsyncClient,
     storage_agent_eid: str,
     storage_node_id: str,
-    prevent_loops: bool
+    prevent_loops: bool,
+    insecure_config: bool,
 ):
     contact_set: Set[ContactDefinition] = set()
     active_contacts: Set[ContactDefinition] = set()
@@ -1020,6 +1049,7 @@ async def run_compat_bdm(
                 active_contacts,
                 flsm,
                 storage_agent_eid,
+                insecure_config,
             )
             # Update in-place as contact tasks may hold a reference!
             fwd_dict.clear()
@@ -1042,7 +1072,8 @@ async def execute_bdm(
     secret: str,
     storage_agent_eid: Optional[str],
     storage_node_id: str,
-    prevent_loops: bool
+    prevent_loops: bool,
+    insecure_config: bool,
 ):
     async with aap2_sub_client, aap2_rpc_client:
         is_ipn = aap2_sub_client.is_ipn_eid
@@ -1061,7 +1092,7 @@ async def execute_bdm(
             agentid or default_config_agent_id,
             subscribe=False,
             secret=secret,
-            auth_type=AuthType.AUTH_TYPE_FIB_CONTROL,
+            auth_type=AuthType.AUTH_TYPE_FIB_AND_DISPATCH,
         )
         if storage_agent_eid is None:
             if aap2_rpc_client.is_ipn_eid:
@@ -1076,6 +1107,7 @@ async def execute_bdm(
             storage_agent_eid,
             storage_node_id,
             prevent_loops,
+            insecure_config,
         )
 
 
@@ -1102,6 +1134,14 @@ if __name__ == "__main__":
         action="store_true",
         help="keep bundle references, so we find and drop looping bundles",
     )
+    parser.add_argument(
+        "--insecure-config",
+        action="store_true",
+        help=(
+            "do not check that the sender of a config bundle is local and has "
+            "authenticated with the administrative / BDM credential"
+        ),
+    )
 
     args = parser.parse_args()
     logger = initialize_logger(args.verbosity)
@@ -1116,10 +1156,11 @@ if __name__ == "__main__":
         aap2_sub_client,
         aap2_rpc_client,
         args.agentid,
-        args.secret,
+        get_secret_from_args(args),
         args.storage_agent_eid,
         args.storage_node_id,
         args.prevent_loops,
+        args.insecure_config,
     ))
 
 

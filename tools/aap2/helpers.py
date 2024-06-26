@@ -4,6 +4,7 @@
 
 import argparse
 import logging
+import os
 import sys
 
 DEFAULT_CONFIG_AGENT_ID_DTN = "config"
@@ -63,9 +64,17 @@ def add_keepalive_parser_argument(parser):
 
 def add_secret_parser_argument(parser):
     parser.add_argument(
-        "-s", "--secret",
+        "--secret",
         default=None,
         help="the AAP secret to authenticate the endpoint (default: generate)",
+    )
+    parser.add_argument(
+        "--secret-var",
+        default=None,
+        help=(
+            "an environment variable containing the AAP secret to "
+            "authenticate the endpoint (default: generate)"
+        ),
     )
 
 
@@ -114,3 +123,11 @@ def get_config_eid(eid):
         if eid[0] == "d"  # get_node_eid_prefix already checks everything else
         else DEFAULT_CONFIG_AGENT_ID_IPN
     )
+
+
+def get_secret_from_args(args):
+    if args.secret_var is not None:
+        return os.environ[args.secret_var]
+    elif args.secret is not None:
+        return args.secret
+    return None

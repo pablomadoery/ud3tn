@@ -61,40 +61,6 @@ struct bundle *agent_create_bundle(const uint8_t bp_version,
 	return result;
 }
 
-struct bundle *agent_create_forward_bundle(
-	const struct bundle_agent_interface *bundle_agent_interface,
-	const uint8_t bp_version, char *sink_id, char *destination,
-	const uint64_t creation_timestamp_ms, const uint64_t sequence_number,
-	const uint64_t lifetime_ms, void *payload, size_t payload_length,
-	enum bundle_proc_flags flags)
-{
-	struct bundle *bundle = agent_create_bundle(
-		bp_version,
-		bundle_agent_interface->local_eid,
-		sink_id,
-		destination,
-		creation_timestamp_ms,
-		sequence_number,
-		lifetime_ms,
-		payload,
-		payload_length,
-		flags
-	);
-
-	if (!bundle)
-		return NULL;
-
-	bundle_processor_inform(
-		bundle_agent_interface->bundle_signaling_queue,
-		(struct bundle_processor_signal){
-			.type = BP_SIGNAL_BUNDLE_LOCAL_DISPATCH,
-			.bundle = bundle,
-		}
-	);
-
-	return bundle;
-}
-
 struct bundle *agent_create_forward_bundle_direct(
 	const struct bp_context *bundle_processor_context,
 	const char *local_eid,

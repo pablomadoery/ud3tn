@@ -840,7 +840,7 @@ TEST(bundle, bundle_adu_init)
 
 TEST(bundle, bundle_to_adu)
 {
-	struct bundle *bundle = malloc(sizeof(struct bundle));
+	struct bundle *bundle = bundle_init();
 
 	TEST_ASSERT_NOT_NULL(bundle);
 
@@ -861,6 +861,8 @@ TEST(bundle, bundle_to_adu)
 	bundle->fragment_offset = 24;
 	bundle->total_adu_length = 3;
 	bundle->primary_block_length = 8;
+
+	bundle->bdm_auth_validated = true;
 
 	struct bundle_block *block = malloc(sizeof(struct bundle_block));
 	struct bundle_block_list *blocks = NULL;
@@ -887,6 +889,11 @@ TEST(bundle, bundle_to_adu)
 	TEST_ASSERT_EQUAL_STRING(adu.source, bundle->source);
 	TEST_ASSERT_EQUAL(adu.protocol_version, bundle->protocol_version);
 	TEST_ASSERT_EQUAL(adu.proc_flags, bundle->proc_flags);
+	TEST_ASSERT_EQUAL(5, adu.bundle_creation_timestamp_ms);
+	TEST_ASSERT_EQUAL(15, adu.bundle_sequence_number);
+	TEST_ASSERT_EQUAL(sizeof(payload), adu.length);
+	TEST_ASSERT_EQUAL_UINT8_ARRAY(payload, adu.payload, sizeof(payload));
+	TEST_ASSERT_TRUE(adu.bdm_auth_validated);
 
 	bundle_adu_free_members(adu);
 }

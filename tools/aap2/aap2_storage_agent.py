@@ -7,11 +7,16 @@ import sys
 
 from google.protobuf.internal import encoder
 
-from helpers import add_common_parser_arguments, initialize_logger
+from helpers import (
+    add_common_parser_arguments,
+    get_secret_from_args,
+    initialize_logger,
+)
 
 from ud3tn_utils.aap2 import (
     AAP2TCPClient,
     AAP2UnixClient,
+    AuthType,
     BundleADU,
     BundleADUFlags,
     ResponseStatus,
@@ -121,7 +126,8 @@ if __name__ == "__main__":
         secret = aap2_client.configure(
             args.agentid,
             subscribe=False,
-            secret=args.secret,
+            secret=get_secret_from_args(args),
+            auth_type=AuthType.AUTH_TYPE_BUNDLE_DISPATCH,
         )
 
         logger.info("Assigned agent secret: '%s'", secret)
@@ -130,7 +136,7 @@ if __name__ == "__main__":
             BundleADU(
                 dst_eid=args.storage_agent_eid,
                 payload_length=len(proto_msg),
-                adu_flags=BundleADUFlags.BUNDLE_ADU_NORMAL,
+                adu_flags=[BundleADUFlags.BUNDLE_ADU_WITH_BDM_AUTH],
             ),
             proto_msg,
         )

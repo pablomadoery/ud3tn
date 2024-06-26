@@ -36,26 +36,6 @@ static void bundle_send(struct bundle *bundle, void *param)
 		ASSERT(false); // we can continue in release mode
 		return;
 	}
-	// Check if the bundle is received by the SQLiteCLA. If not, perform EID spoofing detection
-	if (strcmp(config->vtable->cla_name_get(), sqlite_name_get()) != 0) {
-		char *const source_node_id = get_node_id(bundle->source);
-		if (source_node_id) {
-			const int cmp_result = strncmp(
-				config->bundle_agent_interface->local_eid,
-				source_node_id,
-				strlen(config->bundle_agent_interface->local_eid)
-			);
-
-			free(source_node_id);
-
-			if (cmp_result == 0) {
-				LOGF_WARN("CLA: Dropping bundle from \"%s\" (EID spoofing detected)",
-				bundle->source);
-				bundle_free(bundle);
-				return;
-			}
-		}
-	}
 
 	LOGF_DEBUG(
 		"CLA: Received new bundle %p from \"%s\" to \"%s\" via CLA %s",

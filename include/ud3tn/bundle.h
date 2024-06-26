@@ -187,6 +187,10 @@ struct bundle {
 	bool forwarding_failed;
 	// The parent bundle, if the bundle is a local fragment.
 	struct bundle *parent;
+	// true if the sender is a validated BDM and has requested this flag
+	// to be set. At the moment, this can only be validated for bundles
+	// handled internally, sent and received through AAP 2.0.
+	bool bdm_auth_validated;
 };
 
 struct bundle_unique_identifier {
@@ -385,6 +389,7 @@ struct bundle_adu {
 	size_t length;
 	uint64_t bundle_creation_timestamp_ms;
 	uint64_t bundle_sequence_number;
+	bool bdm_auth_validated;
 };
 
 

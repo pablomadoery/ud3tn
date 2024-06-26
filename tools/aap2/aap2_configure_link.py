@@ -14,7 +14,11 @@ from ud3tn_utils.aap2 import (
     LinkStatus,
     ResponseStatus,
 )
-from helpers import add_common_parser_arguments, initialize_logger
+from helpers import (
+    add_common_parser_arguments,
+    get_secret_from_args,
+    initialize_logger,
+)
 
 
 if __name__ == "__main__":
@@ -56,7 +60,7 @@ if __name__ == "__main__":
         secret = aap2_client.configure(
             args.agentid,
             subscribe=False,
-            secret=args.secret,
+            secret=get_secret_from_args(args),
             auth_type=AuthType.AUTH_TYPE_FIB_CONTROL,
         )
         logger.info("Assigned agent secret: '%s'", secret)

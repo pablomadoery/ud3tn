@@ -60,6 +60,14 @@ if __name__ == "__main__":
     args = parser.parse_args()
     logger = initialize_logger(args.verbosity)
 
+    logger.warning(
+        "DEPRECATED: This tool does not support new security mechanisms "
+        "provided by µD3TN and, thus, has been deprecated. Please use "
+        "aap2_config.py to configure contacts with the compatibility BDM "
+        "and provide the administrative secret to both µD3TN and the "
+        "configuration tool in release builds."
+    )
+
     if not args.schedule:
         logger.fatal("At least one -s/--schedule argument must be given!")
         sys.exit(1)

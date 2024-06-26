@@ -24,6 +24,7 @@ from ud3tn_utils.aap2 import (
 from helpers import (
     add_common_parser_arguments,
     add_keepalive_parser_argument,
+    get_secret_from_args,
     initialize_logger,
 )
 
@@ -238,7 +239,7 @@ if __name__ == "__main__":
         secret = rpc_client.configure(
             args.agentid,
             subscribe=False,
-            secret=args.secret,
+            secret=get_secret_from_args(args),
         )
         sub_client.configure(
             rpc_client.agent_id,

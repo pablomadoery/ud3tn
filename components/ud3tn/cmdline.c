@@ -302,7 +302,7 @@ static void print_help_text(void)
 		"  -l, --lifetime SECONDS      lifetime of bundles created via AAP\n"
 		"  -p, --aap-port PORT         port number of the application agent service\n"
 		"  -r, --status-reports        enable status reporting\n"
-		"  -R, --allow-remote-config   allow configuration via bundles received from CLAs\n"
+		"  -R, --allow-remote-config   allow configuration via bundles received from CLAs and authorize all bundles from AAPv1 for BDM configuration\n"
 		"  -L, --log-level             higher or lower log level " LOG_LEVELS " specifies more or less detailed output\n"
 		"  -s, --aap-socket PATH       path to the UNIX domain socket of the application agent service\n"
 		"  -S, --aap2-socket PATH      path to the UNIX domain socket of the AAP 2.0 service\n"

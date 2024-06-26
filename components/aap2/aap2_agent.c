@@ -114,6 +114,12 @@ struct aap2_agent_command {
 	};
 };
 
+// Representation of AAP 2.0 BundleADUFlags repeated enum field.
+struct bundle_adu_flags {
+	bool bpdu;
+	bool with_bdm_auth;
+};
+
 // forward declaration
 static void aap2_agent_comm_task(void *const param);
 
@@ -688,19 +694,42 @@ static aap2_ResponseStatus process_configure_msg(
 	return aap2_ResponseStatus_RESPONSE_STATUS_SUCCESS;
 }
 
+static struct bundle_adu_flags get_adu_flags(
+	aap2_BundleADUFlags *flags_field, size_t flags_count)
+{
+	struct bundle_adu_flags rv = {};
+
+	for (size_t i = 0; i < flags_count; i++) {
+		switch (flags_field[i]) {
+		case aap2_BundleADUFlags_BUNDLE_ADU_BPDU:
+			rv.bpdu = true;
+			break;
+		case aap2_BundleADUFlags_BUNDLE_ADU_WITH_BDM_AUTH:
+			rv.with_bdm_auth = true;
+			break;
+		default:
+			break;
+		}
+	}
+
+	return rv;
+}
+
 static aap2_ResponseStatus process_adu_msg(
 	struct aap2_agent_comm_config *const config,
 	aap2_BundleADU *const msg,
 	uint8_t *payload_data,
 	aap2_AAPResponse *response)
 {
+	struct bundle_adu_flags adu_flags = get_adu_flags(
+		msg->adu_flags,
+		msg->adu_flags_count
+	);
+
 	LOGF_DEBUG(
-		"AAP2Agent: Received %s (l = %zu) for dst. EID \"%s\".",
-		(
-			(msg->adu_flags & aap2_BundleADUFlags_BUNDLE_ADU_BPDU)
-			? "BIBE BPDU"
-			: "bundle"
-		),
+		"AAP2Agent: Received %s%s (l = %zu) for dst. EID \"%s\".",
+		adu_flags.bpdu ? "BIBE BPDU" : "bundle",
+		adu_flags.with_bdm_auth ? " with BDM auth." : "",
 		msg->payload_length,
 		msg->dst_eid
 	);
@@ -725,7 +754,7 @@ static aap2_ResponseStatus process_adu_msg(
 	enum bundle_proc_flags flags = BUNDLE_FLAG_NONE;
 	size_t payload_length = msg->payload_length;
 
-	if (msg->adu_flags & aap2_BundleADUFlags_BUNDLE_ADU_BPDU) {
+	if (adu_flags.bpdu) {
 		LOG_DEBUG("AAP2Agent: ADU is a BPDU, prepending AR header!");
 
 		#ifdef BIBE_CL_DRAFT_1_COMPATIBILITY
@@ -784,6 +813,16 @@ static aap2_ResponseStatus process_adu_msg(
 	if (!bundle) {
 		LOG_WARN("AAP2Agent: Bundle creation failed!");
 		return aap2_ResponseStatus_RESPONSE_STATUS_ERROR;
+	}
+
+	if (adu_flags.with_bdm_auth) {
+		if (!config->dispatch_auth) {
+			LOG_WARN("AAP2Agent: BDM auth. requested for ADU but not authorized!");
+			bundle_free(bundle);
+			return aap2_ResponseStatus_RESPONSE_STATUS_INVALID_REQUEST;
+		}
+
+		bundle->bdm_auth_validated = true;
 	}
 
 	bundle_processor_inform(
@@ -957,9 +996,28 @@ static uint8_t *receive_payload(pb_istream_t *istream, size_t payload_length)
 	return payload;
 }
 
+static size_t set_adu_flags(
+	aap2_BundleADUFlags *flags_field, struct bundle_adu_flags flags)
+{
+	size_t count = 0;
+
+	if (flags.bpdu)
+		flags_field[count++] = aap2_BundleADUFlags_BUNDLE_ADU_BPDU;
+	if (flags.with_bdm_auth)
+		flags_field[count++] = (
+			aap2_BundleADUFlags_BUNDLE_ADU_WITH_BDM_AUTH
+		);
+
+	return count;
+}
+
 static int send_bundle_from_queue(struct aap2_agent_comm_config *const config,
 				  struct bundle_adu data)
 {
+	struct bundle_adu_flags flags = {
+		.bpdu = (data.proc_flags == BUNDLE_FLAG_ADMINISTRATIVE_RECORD),
+		.with_bdm_auth = data.bdm_auth_validated,
+	};
 	aap2_AAPMessage msg = aap2_AAPMessage_init_default;
 
 	msg.which_msg = aap2_AAPMessage_adu_tag;
@@ -968,9 +1026,9 @@ static int send_bundle_from_queue(struct aap2_agent_comm_config *const config,
 	msg.msg.adu.payload_length = data.length;
 	msg.msg.adu.creation_timestamp_ms = data.bundle_creation_timestamp_ms;
 	msg.msg.adu.sequence_number = data.bundle_sequence_number;
-	// BIBE
-	if (data.proc_flags == BUNDLE_FLAG_ADMINISTRATIVE_RECORD)
-		msg.msg.adu.adu_flags = aap2_BundleADUFlags_BUNDLE_ADU_BPDU;
+	msg.msg.adu.adu_flags_count = set_adu_flags(
+		msg.msg.adu.adu_flags, flags
+	);
 
 	const int socket_fd = config->socket_fd;
 	int send_result = send_message(

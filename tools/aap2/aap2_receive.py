@@ -17,6 +17,7 @@ from ud3tn_utils.aap2 import (
 from helpers import (
     add_common_parser_arguments,
     add_keepalive_parser_argument,
+    get_secret_from_args,
     initialize_logger,
 )
 
@@ -50,7 +51,7 @@ def run_aap_recv(aap2_client, max_count, output, verify_pl, newline):
         enc = False
         err = False
 
-        if (adu_msg.adu_flags & BundleADUFlags.BUNDLE_ADU_BPDU) != 0:
+        if BundleADUFlags.BUNDLE_ADU_BPDU in adu_msg.adu_flags:
             payload = cbor.loads(bundle_data)
             bundle = Bundle.parse(payload[2])
             payload = bundle.payload_block.data
@@ -129,7 +130,7 @@ if __name__ == "__main__":
             secret = aap2_client.configure(
                 args.agentid,
                 subscribe=True,
-                secret=args.secret,
+                secret=get_secret_from_args(args),
                 keepalive_seconds=args.keepalive_seconds,
             )
             logger.info("Assigned agent secret: '%s'", secret)
