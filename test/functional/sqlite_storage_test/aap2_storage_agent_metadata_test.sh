@@ -2,9 +2,11 @@
 # SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
 set -o errexit
 
+# The environment variable $DB_FILE is set in ./run_ud3tn.sh based on the command line argument
+# specified by the user. If it is not set, an in-memory DB is used, which means that an external
+# check of the database status is not possible.
+
 # This assumes you are running the command from within the "ud3tn" directory.
-UD3TN_DIR="$(pwd)"
-TEST_DIR="/tmp/ud3tn-sqlite-test"
 TEST_MSG="μD3TN SQLite storage + static dispatcher test"
 
 SQL_SELECT="SELECT source, destination, creation_timestamp, sequence_number, fragment_offset, payload_length, hex(bundle) FROM bundles;"
@@ -25,12 +27,14 @@ python $UD3TN_DIR/tools/aap2/aap2_send.py dtn://ud3tn2.dtn/bundlesink "$TEST_MSG
 sleep 0.5
 
 # Query DB to verify the bundle is stored
-sqlite3 "$TEST_DIR/test.sqlite" "$SQL_SELECT"
-ROWS=$(sqlite3 "$TEST_DIR/test.sqlite" "SELECT COUNT(*) FROM bundles;")
+if [ -n "$DB_FILE" ]; then
+    sqlite3 "$TEST_DIR/test.sqlite" "$SQL_SELECT"
+    ROWS=$(sqlite3 "$TEST_DIR/test.sqlite" "SELECT COUNT(*) FROM bundles;")
 
-if [ $ROWS != 1 ]; then
-    echo "Bundle is not stored in the database"
-    exit -1
+    if [ $ROWS != 1 ]; then
+        echo "Bundle is not stored in the database"
+        exit -1
+    fi
 fi
 
 # Configure the link to uD3TN 2
@@ -61,12 +65,14 @@ timeout -v 3 python $UD3TN_DIR/tools/aap2/aap2_receive.py --socket "$UD3TN_DIR/u
 kill -TERM $DISP2_PID
 
 # Query DB to verify the bundle is still stored
-sqlite3 "$TEST_DIR/test.sqlite" "$SQL_SELECT"
-ROWS=$(sqlite3 "$TEST_DIR/test.sqlite" "SELECT COUNT(*) FROM bundles;")
+if [ -n "$DB_FILE" ]; then
+    sqlite3 "$TEST_DIR/test.sqlite" "$SQL_SELECT"
+    ROWS=$(sqlite3 "$TEST_DIR/test.sqlite" "SELECT COUNT(*) FROM bundles;")
 
-if [ $ROWS != 1 ]; then
-    echo "Bundle is not stored in the database"
-    exit -1
+    if [ $ROWS != 1 ]; then
+        echo "Bundle is not stored in the database"
+        exit -1
+    fi
 fi
 
 # Send a DELETE command to the SQLiteAgent to delete the bundle from the DB
@@ -79,11 +85,13 @@ python $UD3TN_DIR/tools/aap2/aap2_storage_agent.py \
 sleep 1
 
 # Query DB to verify the bundle is deleted
-sqlite3 "$TEST_DIR/test.sqlite" "$SQL_SELECT"
+if [ -n "$DB_FILE" ]; then
+    sqlite3 "$TEST_DIR/test.sqlite" "$SQL_SELECT"
 
-ROWS=$(sqlite3 "$TEST_DIR/test.sqlite" "SELECT COUNT(*) FROM bundles;")
+    ROWS=$(sqlite3 "$TEST_DIR/test.sqlite" "SELECT COUNT(*) FROM bundles;")
 
-if [ $ROWS != 0 ]; then
-    echo "Bundle is not deleted from the database"
-    exit -1
+    if [ $ROWS != 0 ]; then
+        echo "Bundle is not deleted from the database"
+        exit -1
+    fi
 fi

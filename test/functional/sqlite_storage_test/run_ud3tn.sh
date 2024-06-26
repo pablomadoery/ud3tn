@@ -25,8 +25,24 @@ exit_handler() {
     wait $UD3TN2_PID
 }
 
-# Start first uD3TN instance (u3dtn1)
-"$UD3TN_DIR/build/posix/ud3tn" -L 4 -e "dtn://ud3tn1.dtn/" -c "sqlite:$TEST_DIR/test.sqlite;mtcp:127.0.0.1,4224" > "$TEST_DIR/ud3tn1.log" 2>&1 &
+case "$1" in
+    ""|"volatile")
+        echo "Using a volatile in-memory DB"
+        DB_FILE=""
+        CLA_CONFIG="" # Use default CLA configuration
+        ;;
+    "persistent")
+        echo "Using a persistent DB file"
+        DB_FILE="$TEST_DIR/test.sqlite"
+        CLA_CONFIG="-c sqlite:$DB_FILE;mtcp:127.0.0.1,4224"
+        ;;
+    *)
+        echo "invalid commandline argument: 'volatile' or 'persistent'"
+        exit 1
+        ;;
+esac
+
+"$UD3TN_DIR/build/posix/ud3tn" -L 4 -e "dtn://ud3tn1.dtn/" $CLA_CONFIG > "$TEST_DIR/ud3tn1.log" 2>&1 &
 UD3TN1_PID=$!
 sleep 1
 

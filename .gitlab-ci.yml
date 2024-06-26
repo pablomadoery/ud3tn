@@ -443,6 +443,8 @@ storage-test:
         - source /ud3tn_venv/bin/activate
         - bash test/functional/sqlite_storage_test/aap2_storage_agent_metadata_test.sh
         - bash test/functional/sqlite_storage_test/python_storage_agent_bundle_id_test.sh
+        - bash test/functional/sqlite_storage_test/aap2_storage_agent_metadata_test.sh persistent
+        - bash test/functional/sqlite_storage_test/python_storage_agent_bundle_id_test.sh persistent
 
 bibe-internal-forwarding-test:
     stage: functional_test

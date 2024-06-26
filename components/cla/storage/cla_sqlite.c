@@ -178,6 +178,13 @@ static enum ud3tn_result sqlite_launch(struct cla_config *const config)
 		);
 		goto failed;
 	}
+	// Enable support for URI filenames to use in-memory databases and shared cache
+	if (sqlite3_config(SQLITE_CONFIG_URI, 1) != SQLITE_OK) {
+		LOG_ERROR("SQLiteCLA: Failed to set SQLITE_CONFIG_URI to enable URI filename support");
+		goto failed;
+	}
+
+	LOGF_DEBUG("SQLiteCLA: Using database file: %s", filename);
 
 	// Open database connections and create the tables
 	if (sqlite3_open(filename, &tx_db) != SQLITE_OK) {
