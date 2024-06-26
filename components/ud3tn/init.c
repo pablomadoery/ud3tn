@@ -120,6 +120,13 @@ void start_tasks(const struct ud3tn_cmdline_options *const opt)
 	if (opt->allow_remote_configuration)
 		LOG_WARN("!! WARNING !! Remote configuration capability ENABLED!");
 
+	/* Initialize the communication subsystem (CLA) */
+	if (cla_initialize_all(opt->cla_options,
+			       &bundle_agent_interface) != UD3TN_OK) {
+		LOG_ERROR("INIT: CLA subsystem could not be initialized!");
+		abort();
+	}
+
 	aa_cfg = application_agent_setup(
 		&bundle_agent_interface,
 		opt->aap_socket,
@@ -135,24 +142,24 @@ void start_tasks(const struct ud3tn_cmdline_options *const opt)
 		abort();
 	}
 
+	uint64_t max_bundle_size_bytes = cla_get_max_bundle_size_bytes();
+
+	if (opt->mbs != 0 && (max_bundle_size_bytes == 0 ||
+			      opt->mbs < max_bundle_size_bytes))
+		max_bundle_size_bytes = opt->mbs;
+
 	aa2_cfg = aap2_agent_setup(
 		&bundle_agent_interface,
 		opt->aap2_socket,
 		NULL,
 		NULL,
 		opt->bundle_version,
-		opt->lifetime_s * 1000
+		opt->lifetime_s * 1000,
+		max_bundle_size_bytes
 	);
 
 	if (!aa2_cfg) {
 		LOG_ERROR("INIT: AAP2 agent could not be initialized!");
-		abort();
-	}
-
-	/* Initialize the communication subsystem (CLA) */
-	if (cla_initialize_all(opt->cla_options,
-			       &bundle_agent_interface) != UD3TN_OK) {
-		LOG_ERROR("INIT: CLA subsystem could not be initialized!");
 		abort();
 	}
 

@@ -420,3 +420,24 @@ struct cla_config *cla_config_get(const char *cla_addr)
 	);
 	return NULL;
 }
+
+// Monitoring / Info Functions
+
+uint64_t cla_get_max_bundle_size_bytes(void)
+{
+	uint64_t overall_mbs = 0;
+
+	for (size_t i = 0; i < ARRAY_SIZE(AVAILABLE_CLAS); i++) {
+		struct cla_config *config = global_instances[i];
+
+		if (!config)
+			continue;
+
+		const uint64_t cla_mbs = config->vtable->cla_mbs_get(config);
+
+		if (cla_mbs != 0 && (overall_mbs == 0 || cla_mbs < overall_mbs))
+			overall_mbs = cla_mbs;
+	}
+
+	return overall_mbs;
+}

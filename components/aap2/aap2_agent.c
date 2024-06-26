@@ -50,6 +50,7 @@ struct aap2_agent_config {
 
 	uint8_t bp_version;
 	uint64_t lifetime_ms;
+	uint64_t max_bundle_size_bytes;
 
 	int listen_socket;
 
@@ -1209,6 +1210,7 @@ static int dispatch_from_queue(struct aap2_agent_comm_config *const config,
 	);
 	di->dispatched_to_node_id = data.orig_node_id;
 	di->dispatched_to_cla_addr = data.orig_cla_addr;
+	di->max_bundle_size_bytes = config->parent->max_bundle_size_bytes;
 	req->has_additional_information = true;
 
 	switch (data.reason) {
@@ -1622,7 +1624,8 @@ struct aap2_agent_config *aap2_agent_setup(
 	const struct bundle_agent_interface *bundle_agent_interface,
 	const char *socket_path,
 	const char *node, const char *service,
-	const uint8_t bp_version, uint64_t lifetime_ms)
+	const uint8_t bp_version, const uint64_t lifetime_ms,
+	const uint64_t max_bundle_size_bytes)
 {
 	struct aap2_agent_config *const config = malloc(
 		sizeof(struct aap2_agent_config)
@@ -1666,6 +1669,7 @@ struct aap2_agent_config *aap2_agent_setup(
 	config->bundle_agent_interface = bundle_agent_interface;
 	config->bp_version = bp_version;
 	config->lifetime_ms = lifetime_ms;
+	config->max_bundle_size_bytes = max_bundle_size_bytes;
 
 	config->conn_list = NULL;
 	config->conn_list_mutex = hal_semaphore_init_binary();
