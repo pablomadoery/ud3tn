@@ -307,7 +307,7 @@ static const char *bibe_name_get(void)
 size_t bibe_mbs_get(struct cla_config *const config)
 {
 	(void)config;
-	return SIZE_MAX;
+	return 0;
 }
 
 void bibe_reset_parsers(struct cla_link *const link)

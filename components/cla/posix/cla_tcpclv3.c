@@ -538,7 +538,7 @@ static const char *tcpclv3_name_get(void)
 static size_t tcpclv3_mbs_get(struct cla_config *const config)
 {
 	(void)config;
-	return SIZE_MAX;
+	return 0;
 }
 
 static struct cla_tx_queue tcpclv3_get_tx_queue(

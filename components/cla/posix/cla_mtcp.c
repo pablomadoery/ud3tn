@@ -306,7 +306,7 @@ static const char *mtcp_name_get(void)
 size_t mtcp_mbs_get(struct cla_config *const config)
 {
 	(void)config;
-	return SIZE_MAX;
+	return 0;
 }
 
 void mtcp_reset_parsers(struct cla_link *link)

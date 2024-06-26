@@ -333,7 +333,7 @@ static size_t sqlite_mbs_get(struct cla_config *const config)
 	// UNUSED
 	(void)config;
 
-	return SIZE_MAX;
+	return 0;
 }
 
 static struct cla_tx_queue sqlite_get_tx_queue(
