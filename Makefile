@@ -94,8 +94,8 @@ virtualenv:
 
 .PHONY: update-virtualenv
 update-virtualenv:
-	@echo "Update setuptools, pip, wheel..."
-	$(PIP) install -U setuptools pip wheel
+	@echo "Update pip..."
+	$(PIP) install -U pip
 	@echo "Install local dependencies to site-packages..."
 	$(PIP) install -e ./pyd3tn
 	$(PIP) install -e ./python-ud3tn-utils
