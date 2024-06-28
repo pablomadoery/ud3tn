@@ -3,15 +3,10 @@
 # encoding: utf-8
 
 import argparse
+import logging
 import sys
 
 from google.protobuf.internal import encoder
-
-from helpers import (
-    add_common_parser_arguments,
-    get_secret_from_args,
-    initialize_logger,
-)
 
 from ud3tn_utils.aap2 import (
     AAP2TCPClient,
@@ -21,7 +16,15 @@ from ud3tn_utils.aap2 import (
     BundleADUFlags,
     ResponseStatus,
 )
+from ud3tn_utils.aap2.bin.helpers import (
+    add_common_parser_arguments,
+    get_secret_from_args,
+    initialize_logger,
+)
 from ud3tn_utils.storage_agent import StorageCall, StorageOperation
+
+
+logger = logging.getLogger(__name__)
 
 
 def _init_parser():
@@ -85,10 +88,10 @@ def _init_parser():
     return parser
 
 
-if __name__ == "__main__":
-
+def main():
     parser = _init_parser()
     args = parser.parse_args()
+    global logger
     logger = initialize_logger(args.verbosity)
 
     cmd = StorageCall()
@@ -145,3 +148,7 @@ if __name__ == "__main__":
             aap2_client.receive_response().response_status ==
             ResponseStatus.RESPONSE_STATUS_SUCCESS
         )
+
+
+if __name__ == "__main__":
+    main()

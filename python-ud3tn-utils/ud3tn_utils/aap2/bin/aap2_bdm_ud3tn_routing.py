@@ -7,6 +7,7 @@
 import argparse
 import asyncio
 import dataclasses
+import logging
 import re
 import time
 
@@ -42,7 +43,7 @@ from ud3tn_utils.storage_agent import (
     StorageCall,
     StorageOperation,
 )
-from helpers import (
+from ud3tn_utils.aap2.bin.helpers import (
     add_common_parser_arguments,
     get_secret_from_args,
     initialize_logger,
@@ -74,6 +75,8 @@ OP_DELETE = 3
 VALID_SCHEDULE_DISPATCH_REASONS = (
     DispatchReason.DISPATCH_REASON_NO_FIB_ENTRY,
 )
+
+logger = logging.getLogger(__name__)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -924,6 +927,7 @@ async def _process_dispatch_event(
 
 
 def _process_config(
+    aap2_rpc_client: AAP2AsyncClient,
     adu: BundleADU,
     payload: bytes,
     contact_set: Set[ContactDefinition],
@@ -1039,6 +1043,7 @@ async def run_compat_bdm(
         elif msg.WhichOneof("msg") == "adu":
             _, payload = await aap2_sub_client.receive_adu(msg.adu)
             fwd_dict_new = _process_config(
+                aap2_rpc_client,
                 msg.adu,
                 payload,
                 contact_set,
@@ -1111,7 +1116,7 @@ async def execute_bdm(
         )
 
 
-if __name__ == "__main__":
+def main():
     parser = argparse.ArgumentParser(
         description=(
             "bundle dispatcher module realizing the uD3TN v0.13 forwarding"
@@ -1144,6 +1149,7 @@ if __name__ == "__main__":
     )
 
     args = parser.parse_args()
+    global logger
     logger = initialize_logger(args.verbosity)
 
     if args.tcp:
@@ -1162,6 +1168,10 @@ if __name__ == "__main__":
         args.prevent_loops,
         args.insecure_config,
     ))
+
+
+if __name__ == "__main__":
+    main()
 
 
 def test_parse_config():

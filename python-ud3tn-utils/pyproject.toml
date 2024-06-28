@@ -13,7 +13,9 @@ authors = [
 ]
 requires-python = ">=3.8"
 dependencies = [
+    "cbor==1.0.0",
     "protobuf==4.24.4",
+    "pyd3tn==0.13.0",
 ]
 
 [project.urls]

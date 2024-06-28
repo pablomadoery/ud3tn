@@ -9,6 +9,7 @@ between.
 """
 
 import argparse
+import logging
 import os
 import signal
 import sys
@@ -21,12 +22,15 @@ from ud3tn_utils.aap2 import (
     BundleADU,
     ResponseStatus,
 )
-from helpers import (
+from ud3tn_utils.aap2.bin.helpers import (
     add_common_parser_arguments,
     add_keepalive_parser_argument,
     get_secret_from_args,
     initialize_logger,
 )
+
+
+logger = logging.getLogger(__name__)
 
 
 def _send_pings(
@@ -230,7 +234,7 @@ def run_aap_ping(
         stop_event.set()
 
 
-if __name__ == "__main__":
+def main():
     parser = argparse.ArgumentParser(
         description=(
             "send bundles to a given EID, wait for responses, "
@@ -274,6 +278,7 @@ if __name__ == "__main__":
     )
 
     args = parser.parse_args()
+    global logger
     logger = initialize_logger(args.verbosity + 1)  # log INFO by default
 
     if args.tcp:
@@ -301,3 +306,7 @@ if __name__ == "__main__":
             logger,
             args.timeout,
         )
+
+
+if __name__ == "__main__":
+    main()

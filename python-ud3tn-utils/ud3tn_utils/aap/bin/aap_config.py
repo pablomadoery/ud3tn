@@ -3,31 +3,31 @@
 # encoding: utf-8
 
 import argparse
+import logging
 
-from ud3tn_utils.aap2 import (
-    AAP2TCPClient,
-    AAP2UnixClient,
-    AuthType,
-    BundleADU,
-    BundleADUFlags,
-    ResponseStatus,
+from ud3tn_utils.aap import AAPTCPClient, AAPUnixClient
+from ud3tn_utils.aap.bin.helpers import (
+    add_socket_group_parser_arguments,
+    add_verbosity_parser_argument,
+    initialize_logger,
+    get_config_eid,
 )
 from ud3tn_utils.config import ConfigMessage, make_contact
-from helpers import (
-    add_common_parser_arguments,
-    get_config_eid,
-    get_secret_from_args,
-    initialize_logger,
-)
 
 
-if __name__ == "__main__":
+logger = logging.getLogger(__name__)
+
+
+def main():
     import sys
 
     parser = argparse.ArgumentParser(
-        description="configure a contact via uD3TN's AAP 2.0 interface",
+        description="create or update a node in uD3TN",
     )
-    add_common_parser_arguments(parser)
+
+    add_socket_group_parser_arguments(parser)
+    add_verbosity_parser_argument(parser)
+
     parser.add_argument(
         "--dest_eid",
         default=None,
@@ -57,8 +57,18 @@ if __name__ == "__main__":
         default=[],
         help="specify an EID reachable via the node",
     )
+
     args = parser.parse_args()
+    global logger
     logger = initialize_logger(args.verbosity)
+
+    logger.warning(
+        "DEPRECATED: This tool does not support new security mechanisms "
+        "provided by µD3TN and, thus, has been deprecated. Please use "
+        "aap2_config.py to configure contacts with the compatibility BDM "
+        "and provide the administrative secret to both µD3TN and the "
+        "configuration tool in release builds."
+    )
 
     if not args.schedule:
         logger.fatal("At least one -s/--schedule argument must be given!")
@@ -74,30 +84,19 @@ if __name__ == "__main__":
         reachable_eids=args.reaches,
     ))
 
-    logger.debug("> %s", msg)
+    logger.info("> %s", msg)
 
     if args.tcp:
-        aap2_client = AAP2TCPClient(address=args.tcp)
+        with AAPTCPClient(address=args.tcp) as aap_client:
+            aap_client.register()
+            dest_eid = args.dest_eid or aap_client.node_eid
+            aap_client.send_bundle(get_config_eid(dest_eid), msg)
     else:
-        aap2_client = AAP2UnixClient(address=args.socket)
-    with aap2_client:
-        secret = aap2_client.configure(
-            args.agentid,
-            subscribe=False,
-            secret=get_secret_from_args(args),
-            auth_type=AuthType.AUTH_TYPE_BUNDLE_DISPATCH,
-        )
-        logger.info("Assigned agent secret: '%s'", secret)
-        dest_eid = args.dest_eid or aap2_client.node_eid
-        aap2_client.send_adu(
-            BundleADU(
-                dst_eid=get_config_eid(dest_eid),
-                payload_length=len(msg),
-                adu_flags=[BundleADUFlags.BUNDLE_ADU_WITH_BDM_AUTH],
-            ),
-            msg,
-        )
-        assert (
-            aap2_client.receive_response().response_status ==
-            ResponseStatus.RESPONSE_STATUS_SUCCESS
-        )
+        with AAPUnixClient(address=args.socket) as aap_client:
+            aap_client.register()
+            dest_eid = args.dest_eid or aap_client.node_eid
+            aap_client.send_bundle(get_config_eid(dest_eid), msg)
+
+
+if __name__ == "__main__":
+    main()

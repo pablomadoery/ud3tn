@@ -244,13 +244,13 @@ aap-test:
         - rm -f ./ud3tn.socket
         - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -L 4 & UD3TN1_PID=$!
         - while ! [ -r ./ud3tn.socket ]; do sleep 0.1; done
-        - python tools/aap/aap_test.py
+        - python test/functional/aap_test.py
         - kill -TERM $UD3TN1_PID
         - echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
         - wait $UD3TN1_PID
         - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -e "dtn://ud3tn2.dtn/" -a '::1' -p 4242 -S ud3tn2.aap2.socket & UD3TN2_PID=$!
         - while ! nc -z localhost 4242; do sleep 0.1; done
-        - python tools/aap/aap_test.py --tcp '::1' 4242
+        - python test/functional/aap_test.py --tcp '::1' 4242
         - kill -TERM $UD3TN2_PID
         - echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
         - wait $UD3TN2_PID
@@ -425,7 +425,7 @@ ipv6-compatibility-test:
         # Check v4 reception of the correct bundle at ud3tn2
         - timeout -v 5 python tools/aap/aap_receive.py --tcp 127.0.0.1 4243 --agentid sink --count 1 --verify-pl PAYLOAD --newline -vv
         # Check that v6 does _not_ work on ud3tn2
-        - "if timeout -v 1 python tools/aap/aap_test.py --tcp '::1' 4243; then echo 'Error: Should not be able to connect via IPv6 here.'; false; else true; fi"
+        - "if timeout -v 1 python test/functional/aap_test.py --tcp '::1' 4243; then echo 'Error: Should not be able to connect via IPv6 here.'; false; else true; fi"
         - kill -TERM $UD3TN1_PID
         - kill -TERM $UD3TN2_PID
         - kill -TERM $DISPATCHER_PID
@@ -523,7 +523,7 @@ python-unittests:
         - pip install -e "pyd3tn"
         - pip install -e "python-ud3tn-utils"
         - pytest pyd3tn/pyd3tn/*
-        - pytest tools/aap2/*
+        - pytest python-ud3tn-utils/ud3tn_utils/aap2/bin/*
 
 license-check:
     stage: code_quality_test
@@ -546,8 +546,7 @@ python-stylecheck:
         - source /ud3tn_venv/bin/activate
         - pip install -e "pyd3tn"
         - pip install -e "python-ud3tn-utils"
-        - pip install -e "python-ud3tn-utils"
-        - python -m flake8 pyd3tn python-ud3tn-utils test/integration tools/aap tools/aap2 tools/cla --max-complexity=12 --exclude=generated
+        - python -m flake8 pyd3tn python-ud3tn-utils test/integration tools/cla --max-complexity=12 --exclude=generated
 
 coverage-test:
     stage: code_quality_test

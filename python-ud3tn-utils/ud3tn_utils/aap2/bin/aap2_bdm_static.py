@@ -6,6 +6,7 @@
 
 import argparse
 import json
+import logging
 
 from pyd3tn.eid import get_node_id
 
@@ -18,7 +19,7 @@ from ud3tn_utils.aap2 import (
     DispatchResult,
     ResponseStatus,
 )
-from helpers import (
+from ud3tn_utils.aap2.bin.helpers import (
     add_common_parser_arguments,
     get_secret_from_args,
     initialize_logger,
@@ -29,6 +30,9 @@ from helpers import (
 VALID_DISPATCH_REASONS = (
     DispatchReason.DISPATCH_REASON_NO_FIB_ENTRY,
 )
+
+
+logger = logging.getLogger(__name__)
 
 
 def run_static_bdm(aap2_client, routing_dict):
@@ -74,7 +78,7 @@ def run_static_bdm(aap2_client, routing_dict):
         ))
 
 
-if __name__ == "__main__":
+def main():
     parser = argparse.ArgumentParser(
         description="bundle dispatcher module using a static table",
     )
@@ -85,6 +89,7 @@ if __name__ == "__main__":
     )
 
     args = parser.parse_args()
+    global logger
     logger = initialize_logger(args.verbosity)
 
     with open(args.routing_table_file) as f:
@@ -104,3 +109,7 @@ if __name__ == "__main__":
         logger.info("AAP 2.0 agent registered and configured as BDM!")
         logger.info("Assigned agent secret: '%s'", secret)
         run_static_bdm(aap2_client, routing_dict)
+
+
+if __name__ == "__main__":
+    main()

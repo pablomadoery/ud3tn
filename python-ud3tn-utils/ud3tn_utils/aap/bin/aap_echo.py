@@ -6,12 +6,19 @@
 A tool that sends received bundles back to the sender.
 """
 
-import sys
 import argparse
+import logging
+import sys
 
 from ud3tn_utils.aap import AAPUnixClient, AAPTCPClient, AAPMessage
-from helpers import add_common_parser_arguments, initialize_logger
 from ud3tn_utils.aap.aap_message import AAPMessageType
+from ud3tn_utils.aap.bin.helpers import (
+    add_common_parser_arguments,
+    initialize_logger,
+)
+
+
+logger = logging.getLogger(__name__)
 
 
 def run_echo(aap_client):
@@ -46,7 +53,7 @@ def run_echo(aap_client):
             logger.debug("Sent a bundle back to '%s'", msg.eid)
 
 
-if __name__ == "__main__":
+def main():
     parser = argparse.ArgumentParser(
         description="sends received bundles back to the sender",
     )
@@ -54,6 +61,7 @@ if __name__ == "__main__":
     add_common_parser_arguments(parser)
 
     args = parser.parse_args()
+    global logger
     logger = initialize_logger(args.verbosity + 1)  # log INFO by default
 
     if args.tcp:
@@ -65,3 +73,7 @@ if __name__ == "__main__":
         with AAPUnixClient(address=args.socket) as aap_client:
             aap_client.register(args.agentid)
             run_echo(aap_client)
+
+
+if __name__ == "__main__":
+    main()

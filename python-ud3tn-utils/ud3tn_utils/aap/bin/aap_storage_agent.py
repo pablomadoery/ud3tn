@@ -3,14 +3,21 @@
 # encoding: utf-8
 
 import argparse
+import logging
 import sys
 
 from google.protobuf.internal import encoder
 
-from helpers import add_common_parser_arguments, initialize_logger
 
 from ud3tn_utils.aap import AAPUnixClient, AAPTCPClient
 from ud3tn_utils.storage_agent import StorageCall, StorageOperation
+from ud3tn_utils.aap.bin.helpers import (
+    add_common_parser_arguments,
+    initialize_logger,
+)
+
+
+logger = logging.getLogger(__name__)
 
 
 def _init_parser():
@@ -46,10 +53,10 @@ def _init_parser():
     return parser
 
 
-if __name__ == "__main__":
-
+def main():
     parser = _init_parser()
     args = parser.parse_args()
+    global logger
     logger = initialize_logger(args.verbosity)
 
     cmd = StorageCall()
@@ -74,3 +81,7 @@ if __name__ == "__main__":
     with aap_client:
         aap_client.register()
         aap_client.send_bundle(args.storage_agent_eid, proto_msg)
+
+
+if __name__ == "__main__":
+    main()

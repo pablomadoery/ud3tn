@@ -3,41 +3,72 @@
 # encoding: utf-8
 
 import argparse
+import logging
 import sys
 
 import cbor  # type: ignore
 
 from pyd3tn.bundle7 import Bundle
-from ud3tn_utils.aap import AAPUnixClient, AAPTCPClient
-from helpers import add_common_parser_arguments, initialize_logger
-from ud3tn_utils.aap.aap_message import AAPMessageType
+from ud3tn_utils.aap2 import (
+    AAP2UnixClient,
+    AAP2TCPClient,
+    BundleADUFlags,
+    ResponseStatus,
+)
+from ud3tn_utils.aap2.bin.helpers import (
+    add_common_parser_arguments,
+    add_keepalive_parser_argument,
+    get_secret_from_args,
+    initialize_logger,
+)
 
 
-def run_aap_recv(aap_client, max_count, output, verify_pl, newline):
+logger = logging.getLogger(__name__)
+
+
+def run_aap_recv(aap2_client, max_count, output, verify_pl, newline):
     logger.info("Waiting for bundles...")
     counter = 0
 
     while True:
-        msg = aap_client.receive()
+        msg = aap2_client.receive_msg()
         if not msg:
             return
 
+        msg_type = msg.WhichOneof("msg")
+        if msg_type == "keepalive":
+            logger.debug("Received keepalive message, acknowledging.")
+            aap2_client.send_response_status(
+                ResponseStatus.RESPONSE_STATUS_ACK
+            )
+            continue
+        elif msg_type != "adu":
+            logger.info("Received message with field '%s' set, discarding.",
+                        msg_type)
+            continue
+
+        adu_msg, bundle_data = aap2_client.receive_adu(msg.adu)
+        aap2_client.send_response_status(
+            ResponseStatus.RESPONSE_STATUS_SUCCESS
+        )
+
         enc = False
         err = False
-        if msg.msg_type == AAPMessageType.RECVBUNDLE:
-            payload = msg.payload
-        elif msg.msg_type == AAPMessageType.RECVBIBE:
-            payload = cbor.loads(msg.payload)
+
+        if BundleADUFlags.BUNDLE_ADU_BPDU in adu_msg.adu_flags:
+            payload = cbor.loads(bundle_data)
             bundle = Bundle.parse(payload[2])
             payload = bundle.payload_block.data
             enc = True
+        else:
+            payload = bundle_data
 
         if not err:
             enc = " encapsulated" if enc else ""
             logger.info(
                 "Received%s bundle from '%s', payload len = %d",
                 enc,
-                msg.eid,
+                msg.adu.src_eid,
                 len(payload),
             )
             output.write(payload)
@@ -50,7 +81,7 @@ def run_aap_recv(aap_client, max_count, output, verify_pl, newline):
         else:
             logger.warning(
                 "Received administrative record of unknown type from '%s'!",
-                msg.eid
+                msg.adu.src_eid
             )
 
         counter += 1
@@ -59,12 +90,13 @@ def run_aap_recv(aap_client, max_count, output, verify_pl, newline):
             return
 
 
-if __name__ == "__main__":
+def main():
     parser = argparse.ArgumentParser(
         description="register an agent with uD3TN and wait for bundles",
     )
 
     add_common_parser_arguments(parser)
+    add_keepalive_parser_argument(parser)
 
     parser.add_argument(
         "-c", "--count",
@@ -90,28 +122,33 @@ if __name__ == "__main__":
     )
 
     args = parser.parse_args()
+    global logger
     logger = initialize_logger(args.verbosity)
 
     try:
         if args.tcp:
-            with AAPTCPClient(address=args.tcp) as aap_client:
-                aap_client.register(args.agentid)
-                run_aap_recv(
-                    aap_client,
-                    args.count,
-                    args.output,
-                    args.verify_pl,
-                    args.newline,
-                )
+            aap2_client = AAP2TCPClient(address=args.tcp)
         else:
-            with AAPUnixClient(address=args.socket) as aap_client:
-                aap_client.register(args.agentid)
-                run_aap_recv(
-                    aap_client,
-                    args.count,
-                    args.output,
-                    args.verify_pl,
-                    args.newline,
-                )
+            aap2_client = AAP2UnixClient(address=args.socket)
+
+        with aap2_client:
+            secret = aap2_client.configure(
+                args.agentid,
+                subscribe=True,
+                secret=get_secret_from_args(args),
+                keepalive_seconds=args.keepalive_seconds,
+            )
+            logger.info("Assigned agent secret: '%s'", secret)
+            run_aap_recv(
+                aap2_client,
+                args.count,
+                args.output,
+                args.verify_pl,
+                args.newline,
+            )
     finally:
         args.output.close()
+
+
+if __name__ == "__main__":
+    main()
