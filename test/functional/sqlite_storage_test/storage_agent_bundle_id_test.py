@@ -24,72 +24,10 @@ from ud3tn_utils.aap2 import (
     BundleADUFlags,
     ResponseStatus,
 )
+from ud3tn_utils.aap2.bin.aap2_receive import run_aap_recv
 from ud3tn_utils.config import ConfigMessage, make_contact
 from ud3tn_utils.storage_agent import StorageCall, StorageOperation
 
-# 1:1 copied from python-ud3tn-utils/ud3tn_utils/tools/aap2/aap2_receive.py
-def run_aap_recv(aap2_client, max_count, output, verify_pl, newline):
-    logger.info("Waiting for bundles...")
-    counter = 0
-
-    while True:
-        msg = aap2_client.receive_msg()
-        if not msg:
-            return
-
-        msg_type = msg.WhichOneof("msg")
-        if msg_type == "keepalive":
-            logger.debug("Received keepalive message, acknowledging.")
-            aap2_client.send_response_status(
-                ResponseStatus.RESPONSE_STATUS_ACK
-            )
-            continue
-        elif msg_type != "adu":
-            logger.info("Received message with field '%s' set, discarding.",
-                        msg_type)
-            continue
-
-        adu_msg, bundle_data = aap2_client.receive_adu(msg.adu)
-        aap2_client.send_response_status(
-            ResponseStatus.RESPONSE_STATUS_SUCCESS
-        )
-
-        enc = False
-        err = False
-
-        if (adu_msg.adu_flags & BundleADUFlags.BUNDLE_ADU_BPDU) != 0:
-            payload = cbor.loads(bundle_data)
-            bundle = Bundle.parse(payload[2])
-            payload = bundle.payload_block.data
-            enc = True
-        else:
-            payload = bundle_data
-
-        if not err:
-            enc = " encapsulated" if enc else ""
-            logger.info(
-                "Received%s bundle from '%s', payload len = %d",
-                enc,
-                msg.adu.src_eid,
-                len(payload),
-            )
-            output.write(payload)
-            if newline:
-                output.write(b"\n")
-            output.flush()
-            if verify_pl is not None and verify_pl.encode("utf-8") != payload:
-                logger.fatal("Unexpected payload != '%s'", verify_pl)
-                sys.exit(1)
-        else:
-            logger.warning(
-                "Received administrative record of unknown type from '%s'!",
-                msg.adu.src_eid
-            )
-
-        counter += 1
-        if max_count and counter >= max_count:
-            logger.info("Expected amount of bundles received, terminating.")
-            return
 
 def aap2_recv(verify_pl):
     with AAP2UnixClient(address="ud3tn2.aap2.socket") as aap2_client:
