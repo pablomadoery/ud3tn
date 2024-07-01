@@ -76,26 +76,26 @@ sleep 1
 UD3TN4_PID=$!
 
 # Start compat. dispatchers for all instances
-python tools/aap2/aap2_bdm_ud3tn_routing.py -vv --insecure-config --socket "$UD3TN_DIR/ud3tn1.aap2.socket" > /tmp/disp_lower1.log 2>&1 &
-python tools/aap2/aap2_bdm_ud3tn_routing.py -vv --insecure-config --socket "$UD3TN_DIR/ud3tn2.aap2.socket" > /tmp/disp_upper1.log 2>&1 &
-python tools/aap2/aap2_bdm_ud3tn_routing.py -vv --insecure-config --socket "$UD3TN_DIR/ud3tn3.aap2.socket" > /tmp/disp_lower2.log 2>&1 &
-python tools/aap2/aap2_bdm_ud3tn_routing.py -vv --insecure-config --socket "$UD3TN_DIR/ud3tn4.aap2.socket" > /tmp/disp_upper2.log 2>&1 &
+aap2-bdm-ud3tn-routing -vv --insecure-config --socket "$UD3TN_DIR/ud3tn1.aap2.socket" > /tmp/disp_lower1.log 2>&1 &
+aap2-bdm-ud3tn-routing -vv --insecure-config --socket "$UD3TN_DIR/ud3tn2.aap2.socket" > /tmp/disp_upper1.log 2>&1 &
+aap2-bdm-ud3tn-routing -vv --insecure-config --socket "$UD3TN_DIR/ud3tn3.aap2.socket" > /tmp/disp_lower2.log 2>&1 &
+aap2-bdm-ud3tn-routing -vv --insecure-config --socket "$UD3TN_DIR/ud3tn4.aap2.socket" > /tmp/disp_upper2.log 2>&1 &
 sleep 1 # give the dispatchers some time to start
 
 trap exit_handler EXIT
 
 # Configure contacts
 sleep 3
-python "$UD3TN_DIR/tools/aap/aap_config.py" --tcp localhost 4243 --dest_eid dtn://upper1.dtn/ --schedule 1 3600 100000 --reaches "dtn://upper2.dtn/" dtn://lower1.dtn/ bibe:localhost:4242#dtn://lower2.dtn/
+aap-config --tcp localhost 4243 --dest_eid dtn://upper1.dtn/ --schedule 1 3600 100000 --reaches "dtn://upper2.dtn/" dtn://lower1.dtn/ bibe:localhost:4242#dtn://lower2.dtn/
 sleep 2
-python "$UD3TN_DIR/tools/aap/aap_config.py" --tcp localhost 4242 --dest_eid dtn://lower1.dtn/ --schedule 1 3600 100000 --reaches "dtn://upper2.dtn/" dtn://lower2.dtn/ mtcp:127.0.0.1:4225
+aap-config --tcp localhost 4242 --dest_eid dtn://lower1.dtn/ --schedule 1 3600 100000 --reaches "dtn://upper2.dtn/" dtn://lower2.dtn/ mtcp:127.0.0.1:4225
 sleep 2
-python "$UD3TN_DIR/tools/aap/aap_config.py" --tcp localhost 4245 --dest_eid dtn://upper2.dtn/ --schedule 1 3600 100000 --reaches "dtn://upper2.dtn/" dtn://lower2.dtn/ bibe:localhost:4244#dtn://upper2.dtn/
+aap-config --tcp localhost 4245 --dest_eid dtn://upper2.dtn/ --schedule 1 3600 100000 --reaches "dtn://upper2.dtn/" dtn://lower2.dtn/ bibe:localhost:4244#dtn://upper2.dtn/
 sleep 3
 
 # Send a BIBE bundle to upper2
 PAYLOAD="THISISTHEBUNDLEPAYLOAD"
-timeout -v 10 stdbuf -oL python "$UD3TN_DIR/tools/aap/aap_receive.py" --tcp localhost 4245 -a bundlesink --count 1 --verify-pl "$PAYLOAD" --newline -vv &
+timeout -v 10 stdbuf -oL aap-receive --tcp localhost 4245 -a bundlesink --count 1 --verify-pl "$PAYLOAD" --newline -vv &
 sleep 1
 python "$UD3TN_DIR/tools/cla/bibe_over_mtcp_test.py" -l localhost -p 4224 --payload "$PAYLOAD" -i "dtn://upper2.dtn/bundlesink" -o "dtn://lower1.dtn/" &
 sleep 1

@@ -3,21 +3,22 @@
 # encoding: utf-8
 
 import argparse
+import logging
 
 from ud3tn_utils.aap import AAPTCPClient, AAPUnixClient
-
-from ud3tn_utils.config import ConfigMessage, make_contact
-
-
-from helpers import (
+from ud3tn_utils.aap.bin.helpers import (
     add_socket_group_parser_arguments,
     add_verbosity_parser_argument,
     initialize_logger,
     get_config_eid,
 )
+from ud3tn_utils.config import ConfigMessage, make_contact
 
 
-if __name__ == "__main__":
+logger = logging.getLogger(__name__)
+
+
+def main():
     import sys
 
     parser = argparse.ArgumentParser(
@@ -58,12 +59,13 @@ if __name__ == "__main__":
     )
 
     args = parser.parse_args()
+    global logger
     logger = initialize_logger(args.verbosity)
 
     logger.warning(
         "DEPRECATED: This tool does not support new security mechanisms "
         "provided by µD3TN and, thus, has been deprecated. Please use "
-        "aap2_config.py to configure contacts with the compatibility BDM "
+        "aap2-config to configure contacts with the compatibility BDM "
         "and provide the administrative secret to both µD3TN and the "
         "configuration tool in release builds."
     )
@@ -94,3 +96,7 @@ if __name__ == "__main__":
             aap_client.register()
             dest_eid = args.dest_eid or aap_client.node_eid
             aap_client.send_bundle(get_config_eid(dest_eid), msg)
+
+
+if __name__ == "__main__":
+    main()

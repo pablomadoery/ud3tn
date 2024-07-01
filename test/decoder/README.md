@@ -63,11 +63,11 @@ To create a new example file for a BPv6 bundle, follow these steps:
 3. Configure contact:
 - open yet another terminal
 - activate the Python virtual environment by running `make virtualenv` followed by `source .venv/bin/activate`
-- run `python3 tools/aap/aap_config.py --schedule 1 3600 100000 dtn://b.dtn/ mtcp:localhost:5555` (please refer to the [µD3TN-documentation](https://gitlab.com/d3tn/ud3tn/-/blob/master/doc/posix_quick_start_guide.md) for detailed explanations of the arguments)
+- run `aap-config --schedule 1 3600 100000 dtn://b.dtn/ mtcp:localhost:5555` (please refer to the [µD3TN-documentation](https://gitlab.com/d3tn/ud3tn/-/blob/master/doc/posix_quick_start_guide.md) for detailed explanations of the arguments)
 
 4. Send the bundle:
 - use the same terminal as in the previous step, make sure that the Python virtual environment is still activated
-- run `python3 tools/aap/aap_send.py dtn://b.dtn/bundlesink 'Hello, world!'`
+- run `aap-send dtn://b.dtn/bundlesink 'Hello, world!'`
 - the bundle's content should now be visible in the terminal where Ncat was started
 
 5. Delete the MTCP header:
@@ -153,11 +153,11 @@ To create a new example file for an SPP packet, follow these steps:
 3. Configure contact:
 - open yet another terminal
 - activate the Python virtual environment by running `make virtualenv` followed by `source .venv/bin/activate`
-- run `python3 tools/aap/aap_config.py --schedule 1 3600 100000 dtn://b.dtn/ tcpspp:` (please refer to the [µD3TN-documentation](https://gitlab.com/d3tn/ud3tn/-/blob/master/doc/posix_quick_start_guide.md) for a detailed explanation of the arguments)
+- run `aap-config --schedule 1 3600 100000 dtn://b.dtn/ tcpspp:` (please refer to the [µD3TN-documentation](https://gitlab.com/d3tn/ud3tn/-/blob/master/doc/posix_quick_start_guide.md) for a detailed explanation of the arguments)
 
 4. Send the packet:
 - use the same terminal as in the previous step, make sure that the Python virtual environment is still activated
-- run `python3 tools/aap/aap_send.py dtn://b.dtn/bundlesink 'Hello, world!'`
+- run `aap-send dtn://b.dtn/bundlesink 'Hello, world!'`
 
 The packet's content should now be displayed in the terminal where you started Ncat. Unlike the BPv6 bundle, the SPP packet does not include an unwanted header, so step 4 completes the process.
 

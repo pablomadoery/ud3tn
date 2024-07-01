@@ -5,10 +5,11 @@
 """Script to send a bundle and receive a specified number of bundles."""
 
 import argparse
-import cbor
 import logging
 import io
 import sys
+
+import cbor
 
 from pyd3tn.bundle7 import Bundle
 from ud3tn_utils.aap import (
@@ -17,8 +18,13 @@ from ud3tn_utils.aap import (
     AAPUnixClient,
     AAPMessageType,
 )
+from ud3tn_utils.aap.bin.helpers import (
+    add_common_parser_arguments,
+    initialize_logger,
+)
 
-from helpers import add_common_parser_arguments, initialize_logger
+
+logger = logging.getLogger(__name__)
 
 
 def _send_and_recv(aap_client: AAPClient, dest_eid: str, payload: bytes,
@@ -87,9 +93,9 @@ def _parse_args():
     return parser.parse_args()
 
 
-if __name__ == "__main__":
-
+def main():
     args = _parse_args()
+    global logger
     logger = initialize_logger(args.verbosity)
 
     payload = args.PAYLOAD.read()
@@ -115,3 +121,7 @@ if __name__ == "__main__":
             aap_client.disconnect()
     finally:
         args.output.close()
+
+
+if __name__ == "__main__":
+    main()

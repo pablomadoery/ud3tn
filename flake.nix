@@ -14,7 +14,7 @@
       let
         pkgs = import nixpkgs { system = "x86_64-linux"; };
       in
-      {
+      rec {
         ud3tn = pkgs.stdenv.mkDerivation {
           pname = "ud3tn";
           version = "0.13.0";
@@ -45,13 +45,17 @@
         pyd3tn = with pkgs.python3Packages; buildPythonPackage {
           name = "pyd3tn";
           src = ./pyd3tn;
+          format = "pyproject";
+          nativeBuildInputs = [ setuptools ];
           propagatedBuildInputs = [ cbor ];
         };
 
         python-ud3tn-utils = with pkgs.python3Packages; buildPythonPackage {
           name = "ud3tn-utils";
           src = ./python-ud3tn-utils;
-          propagatedBuildInputs = [ protobuf setuptools ];
+          format = "pyproject";
+          nativeBuildInputs = [ setuptools ];
+          propagatedBuildInputs = [ cbor protobuf pyd3tn ];
         };
       };
 

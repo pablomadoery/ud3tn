@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools >= 61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pyD3TN"
+version = "0.13.0"
+description = "Collection of DTN protocol implementations"
+readme = "README.md"
+license = { text = "AGPL-3.0-only" }
+authors = [
+  {name = "D3TN GmbH", email = "contact@d3tn.com"},
+]
+requires-python = ">=3.8"
+dependencies = [
+    "cbor==1.0.0",
+]
+
+[project.urls]
+Repository = "https://gitlab.com/d3tn/ud3tn"

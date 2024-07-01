@@ -1,5 +1,5 @@
 Hello there!
-This document aims to provide information about the `aap_contact_plan_reader.py` Python tool that reads contact plans in ION format from a .txt file and configures uD3TN nodes. 
+This document aims to provide information about the `aap-contact-plan-reader` Python tool that reads contact plans in ION format from a .txt file and configures uD3TN nodes. 
 
 # Prerequisites
 
@@ -45,7 +45,7 @@ Each line of the file has the following format:\
 # Starting a program
 
 The paths to contact plan and nodes configuration files must be passed as arguments with `--plan` and `--nodes` \
-Then the program can be started with command `python aap_contact_plan_reader.py --plan <path_to_contact_plan_file> --nodes <path_to_nodes_config_file>`
+Then the program can be started with command `aap-contact-plan-reader --plan <path_to_contact_plan_file> --nodes <path_to_nodes_config_file>`
 
 *Note!* [Python dependencies](https://gitlab.com/d3tn/ud3tn/-/blob/master/doc/posix_quick_start_guide.md#python-dependencies) should be available.
 
@@ -95,6 +95,6 @@ Since we have two necessary files, we may proceed and put them in uD3TN base dir
 Now we are finally ready to configure the nodes!
 Open another terminal in the uD3TN base directory and enter the following command:
 ```
-python tools/aap/aap_contact_plan_reader.py --plan contact_plan.txt --nodes nodes_config.txt
+aap-contact-plan-reader --plan contact_plan.txt --nodes nodes_config.txt
 ```
 Now you should see that some contacts were scheduled and some connections were accepted. 

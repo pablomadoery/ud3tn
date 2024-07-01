@@ -3,12 +3,20 @@
 # encoding: utf-8
 
 import argparse
+import logging
+
 import cbor
 
 from ud3tn_utils.aap import AAPTCPClient, AAPUnixClient
-from helpers import add_common_parser_arguments, initialize_logger
+from ud3tn_utils.aap.bin.helpers import (
+    add_common_parser_arguments,
+    initialize_logger,
+)
 from pyd3tn.bundle7 import (BibeProtocolDataUnit, Bundle,
                             PayloadBlock, PrimaryBlock)
+
+
+logger = logging.getLogger(__name__)
 
 
 def build_bpdu(inner_source, inner_dest, payload):
@@ -40,7 +48,7 @@ def build_bpdu(inner_source, inner_dest, payload):
     return cbor.dumps(bibe_ar.record_data)
 
 
-if __name__ == "__main__":
+def main():
     import sys
 
     parser = argparse.ArgumentParser(
@@ -75,6 +83,7 @@ if __name__ == "__main__":
         payload = sys.stdin.buffer.read()
         sys.stdin.buffer.close()
 
+    global logger
     logger = initialize_logger(args.verbosity)
 
     is_bibe = (
@@ -104,3 +113,7 @@ if __name__ == "__main__":
                 bpdu,
                 is_bibe,
             )
+
+
+if __name__ == "__main__":
+    main()

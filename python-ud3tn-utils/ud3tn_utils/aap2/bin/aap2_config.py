@@ -3,6 +3,7 @@
 # encoding: utf-8
 
 import argparse
+import logging
 
 from ud3tn_utils.aap2 import (
     AAP2TCPClient,
@@ -13,7 +14,7 @@ from ud3tn_utils.aap2 import (
     ResponseStatus,
 )
 from ud3tn_utils.config import ConfigMessage, make_contact
-from helpers import (
+from ud3tn_utils.aap2.bin.helpers import (
     add_common_parser_arguments,
     get_config_eid,
     get_secret_from_args,
@@ -21,7 +22,10 @@ from helpers import (
 )
 
 
-if __name__ == "__main__":
+logger = logging.getLogger(__name__)
+
+
+def main():
     import sys
 
     parser = argparse.ArgumentParser(
@@ -58,6 +62,7 @@ if __name__ == "__main__":
         help="specify an EID reachable via the node",
     )
     args = parser.parse_args()
+    global logger
     logger = initialize_logger(args.verbosity)
 
     if not args.schedule:
@@ -101,3 +106,7 @@ if __name__ == "__main__":
             aap2_client.receive_response().response_status ==
             ResponseStatus.RESPONSE_STATUS_SUCCESS
         )
+
+
+if __name__ == "__main__":
+    main()

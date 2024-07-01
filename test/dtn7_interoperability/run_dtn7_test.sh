@@ -72,8 +72,8 @@ echo "Starting second uD3TN instance ..."
 UD3TN2_PID=$!
 
 # Start compat. dispatchers for both instances
-python tools/aap2/aap2_bdm_ud3tn_routing.py -vv --insecure-config --socket "$UD3TN_DIR/ud3tn1.aap2.socket" > /tmp/disp_ud3tn1.log 2>&1 &
-python tools/aap2/aap2_bdm_ud3tn_routing.py -vv --insecure-config --socket "$UD3TN_DIR/ud3tn2.aap2.socket" > /tmp/disp_ud3tn2.log 2>&1 &
+aap2-bdm-ud3tn-routing -vv --insecure-config --socket "$UD3TN_DIR/ud3tn1.aap2.socket" > /tmp/disp_ud3tn1.log 2>&1 &
+aap2-bdm-ud3tn-routing -vv --insecure-config --socket "$UD3TN_DIR/ud3tn2.aap2.socket" > /tmp/disp_ud3tn2.log 2>&1 &
 sleep 1 # give the dispatchers some time to start
 
 # Start DTN7 instance (along with contact to uD3TN1 via config file for later use)
@@ -87,11 +87,11 @@ DTN7_PID=$!
 # Configure contact from uD3TN1 to DTN7
 sleep 0.5
 echo "Configuring contact from first uD3TN instance to DTN7 ..."
-python "$UD3TN_DIR/tools/aap/aap_config.py" --tcp localhost 4242 --schedule 1 3600 100000 "dtn://$DTN7_EID/" "mtcp:127.0.0.1:16162"
+aap-config --tcp localhost 4242 --schedule 1 3600 100000 "dtn://$DTN7_EID/" "mtcp:127.0.0.1:16162"
 
 # Send a bundle from uD3TN1, addressed to DTN7
 echo "Sending bundle from first uD3TN instance to DTN7 ..."
-python "$UD3TN_DIR/tools/aap/aap_send.py" --tcp localhost 4242 "dtn://$DTN7_EID/$DTN7_ENDPOINT" "$PAYLOAD" &
+aap-send --tcp localhost 4242 "dtn://$DTN7_EID/$DTN7_ENDPOINT" "$PAYLOAD" &
 
 # Set up DTN7 receiver
 sleep 5
@@ -114,7 +114,7 @@ echo "Sending bundle from DTN7 to the first uD3TN instance ..."
 (sleep 1; echo -n "$PAYLOAD" | dtnsend --receiver "$UD3TN1_EID$SINK_AGENTID") &
 
 # Set up uD3TN1 receiver (automatically verifies if the payload is correct)
-timeout 10 stdbuf -oL python "$UD3TN_DIR/tools/aap/aap_receive.py" --tcp localhost 4242 --agentid "$SINK_AGENTID" --count 1 --verify-pl "$PAYLOAD" --newline -vv > /tmp/received_payload_2.txt
+timeout 10 stdbuf -oL aap-receive --tcp localhost 4242 --agentid "$SINK_AGENTID" --count 1 --verify-pl "$PAYLOAD" --newline -vv > /tmp/received_payload_2.txt
 RECEIVED_PAYLOAD_2="$(cat /tmp/received_payload_2.txt)"
 echo "Received payload 2: $RECEIVED_PAYLOAD_2"
 
@@ -124,16 +124,16 @@ echo "Received payload 2: $RECEIVED_PAYLOAD_2"
 # Configure contact from uD3TN2 to DTN7
 sleep 0.5
 echo "Configuring contact from second uD3TN instance to DTN7 ..."
-python "$UD3TN_DIR/tools/aap/aap_config.py" --tcp localhost 4243 --schedule 1 3600 100000 --reaches "$UD3TN1_EID" "dtn://$DTN7_EID/" "mtcp:127.0.0.1:16162"
+aap-config --tcp localhost 4243 --schedule 1 3600 100000 --reaches "$UD3TN1_EID" "dtn://$DTN7_EID/" "mtcp:127.0.0.1:16162"
 
 # Contact from DTN7 to uD3TN1 already set up in Scenario 2
 
 # Send bundle from uD3TN2 to uD3TN1, via DTN7
 echo "Sending bundle from second uD3TN instance, via DTN7, to the first uD3TN instance ..."
-(sleep 1; python "$UD3TN_DIR/tools/aap/aap_send.py" --tcp localhost 4243 "$UD3TN1_EID$SINK_AGENTID" "$PAYLOAD") &
+(sleep 1; aap-send --tcp localhost 4243 "$UD3TN1_EID$SINK_AGENTID" "$PAYLOAD") &
 
 # Set up uD3TN1 receiver (automatically verifies if the payload is correct)
-timeout -v 10 stdbuf -oL python "$UD3TN_DIR/tools/aap/aap_receive.py" --tcp localhost 4242 --agentid "$SINK_AGENTID" --count 1 --verify-pl "$PAYLOAD" --newline -vv > /tmp/received_payload_3.txt
+timeout -v 10 stdbuf -oL aap-receive --tcp localhost 4242 --agentid "$SINK_AGENTID" --count 1 --verify-pl "$PAYLOAD" --newline -vv > /tmp/received_payload_3.txt
 RECEIVED_PAYLOAD_3="$(cat /tmp/received_payload_3.txt)"
 echo "Received payload 3: $RECEIVED_PAYLOAD_3"
 

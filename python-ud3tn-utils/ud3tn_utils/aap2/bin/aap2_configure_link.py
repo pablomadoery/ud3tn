@@ -3,6 +3,7 @@
 # encoding: utf-8
 
 import argparse
+import logging
 
 from ud3tn_utils.aap2 import (
     AAP2TCPClient,
@@ -14,14 +15,17 @@ from ud3tn_utils.aap2 import (
     LinkStatus,
     ResponseStatus,
 )
-from helpers import (
+from ud3tn_utils.aap2.bin.helpers import (
     add_common_parser_arguments,
     get_secret_from_args,
     initialize_logger,
 )
 
 
-if __name__ == "__main__":
+logger = logging.getLogger(__name__)
+
+
+def main():
     parser = argparse.ArgumentParser(
         description="configure a FIB entry via AAP 2.0",
     )
@@ -50,6 +54,7 @@ if __name__ == "__main__":
         help="if set, do not initiate a link update (only update the FIB)",
     )
     args = parser.parse_args()
+    global logger
     logger = initialize_logger(args.verbosity)
 
     if args.tcp:
@@ -89,3 +94,7 @@ if __name__ == "__main__":
             aap2_client.receive_response().response_status ==
             ResponseStatus.RESPONSE_STATUS_SUCCESS
         )
+
+
+if __name__ == "__main__":
+    main()

@@ -15,13 +15,13 @@ SQL_SELECT="SELECT source, destination, creation_timestamp, sequence_number, fra
 source $(dirname $0)/run_ud3tn.sh
 
 # Start a static BDM forwarding bundles to the storage "node"
-python $UD3TN_DIR/tools/aap2/aap2_bdm_static.py "$(dirname $0)/static_rdict_1_storage.json" & DISP1_PID=$!
+aap2-bdm-static "$(dirname $0)/static_rdict_1_storage.json" & DISP1_PID=$!
 
 # Wait a moment until the BDM has started
 sleep 0.5
 
 # Send a bundle to the destination node
-python $UD3TN_DIR/tools/aap2/aap2_send.py dtn://ud3tn2.dtn/bundlesink "$TEST_MSG"
+aap2-send dtn://ud3tn2.dtn/bundlesink "$TEST_MSG"
 
 # Wait a moment until μD3TN has stored the bundle in the database
 sleep 0.5
@@ -38,7 +38,7 @@ if [ -n "$DB_FILE" ]; then
 fi
 
 # Configure the link to uD3TN 2
-python $UD3TN_DIR/tools/aap2/aap2_configure_link.py dtn://ud3tn2.dtn/ mtcp:localhost:4225
+aap2-configure-link dtn://ud3tn2.dtn/ mtcp:localhost:4225
 
 # Terminate the dispatcher which forwards to the DB
 kill -TERM $DISP1_PID
@@ -47,19 +47,19 @@ kill -TERM $DISP1_PID
 sleep 0.5
 
 # Start a static BDM forwarding bundles to the (now-connected) destination node
-python $UD3TN_DIR/tools/aap2/aap2_bdm_static.py "$(dirname $0)/static_rdict_2_dest.json" & DISP2_PID=$!
+aap2-bdm-static "$(dirname $0)/static_rdict_2_dest.json" & DISP2_PID=$!
 
 # Send a PUSH command asynchronously to the SQLiteAgent to inject the bundles
 # to μD3TN after the receiver and BDM are active
 ( sleep 1 &&
-python $UD3TN_DIR/tools/aap2/aap2_storage_agent.py \
+aap2-storage-agent \
     --storage-agent-eid "dtn://ud3tn1.dtn/sqlite" \
     push \
     --dest-eid-glob "dtn://ud3tn2.dtn*"
 ) &
 
 # Add a receiver to and verify the incomming bundle payload
-timeout -v 3 python $UD3TN_DIR/tools/aap2/aap2_receive.py --socket "$UD3TN_DIR/ud3tn2.aap2.socket" --agentid bundlesink -c 1 --verify-pl "$TEST_MSG" -vv
+timeout -v 3 aap2-receive --socket "$UD3TN_DIR/ud3tn2.aap2.socket" --agentid bundlesink -c 1 --verify-pl "$TEST_MSG" -vv
 
 # Terminate the second BDM gracefully
 kill -TERM $DISP2_PID
@@ -76,7 +76,7 @@ if [ -n "$DB_FILE" ]; then
 fi
 
 # Send a DELETE command to the SQLiteAgent to delete the bundle from the DB
-python $UD3TN_DIR/tools/aap2/aap2_storage_agent.py \
+aap2-storage-agent \
     --storage-agent-eid "dtn://ud3tn1.dtn/sqlite" \
     delete \
     --dest-eid-glob "dtn://ud3tn2.dtn*"

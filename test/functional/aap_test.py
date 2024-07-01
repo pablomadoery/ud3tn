@@ -5,7 +5,8 @@
 import argparse
 
 from ud3tn_utils.aap import AAPUnixClient, AAPTCPClient
-from helpers import add_socket_group_parser_arguments
+from ud3tn_utils.aap.bin.helpers import add_socket_group_parser_arguments
+
 
 AGENT_ID = "testagent"
 

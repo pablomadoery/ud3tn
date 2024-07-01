@@ -135,8 +135,8 @@ All tests expect an environment with ION and µD3TN (incl. Python dependencies) 
 This test, provided in [`test/ion_interoperability/minimal_forwarding_test/run.sh`](../test/ion_interoperability/minimal_forwarding_test/run.sh), checks the following aspects:
 
 - forwarding bundles from µD3TN to another instance of µD3TN via an ION instance
-- receiving bundles sent by ION (via `bpsource`) in µD3TN (via `aap_receive.py`)
-- receiving bundles sent by µD3TN (via `aap_send.py`) in ION (via `bprecvfile`)
+- receiving bundles sent by ION (via `bpsource`) in µD3TN (via `aap-receive`)
+- receiving bundles sent by µD3TN (via `aap-send`) in ION (via `bprecvfile`)
 
 The script [`run.sh`](../test/ion_interoperability/minimal_forwarding_test/run.sh) expects two arguments:
 
@@ -173,29 +173,29 @@ In summary:
 3. Start µD3TN instances as needed. If you want to test with multiple instances, don't forget to specify different sockets/ports for AAP (via `-s` or `-a`/`-p`) and the CLAs (via `-c`). Refer to the [README.md](../README.md#usage) concerning the command line syntax. You can also find some pointers on running multiple instances in the [quick start guide](./posix_quick_start_guide.md).
 
 4. Configure the µD3TN instance(s) as needed:
-   Especially, add all outgoing contacts to other µD3TN or ION instances using `aap_config.py`, e.g.:
+   Especially, add all outgoing contacts to other µD3TN or ION instances using `aap-config`, e.g.:
 
     ```
-    python tools/aap/aap_config.py --tcp <aap-host> <aap-port> \
+    aap-config --tcp <aap-host> <aap-port> \
         --schedule <start> <duration> <rate> \
         <eid> tcpclv3:<host>:<port>
     ```
 
-5. Start the receiving end(s). If you want to receive bundles sent to a µD3TN instance, attach an `aap_receive.py` sink, e.g. via:
+5. Start the receiving end(s). If you want to receive bundles sent to a µD3TN instance, attach an `aap-receive` sink, e.g. via:
 
     ```
-    python tools/aap/aap_receive.py --tcp <aap-host> <aap-port> \
+    aap-receive --tcp <aap-host> <aap-port> \
         -a <demux|service-number> -v
     ```
 
-    See the help output of `aap_receive.py` (via `-h`) for additional options to verify received payload data, etc.
+    See the help output of `aap-receive` (via `-h`) for additional options to verify received payload data, etc.
 
     If you want to receive data in ION, you can start an instance of `bprecvfile` or `bpsink` (see ION's documentation).
 
-6. Inject bundles / run your tests. For sending a bundle through µD3TN, you can use `aap_send.py`, e.g. via:
+6. Inject bundles / run your tests. For sending a bundle through µD3TN, you can use `aap-send`, e.g. via:
 
     ```
-    python tools/aap/aap_send.py --tcp <aap-host> <aap-port> \
+    aap-send --tcp <aap-host> <aap-port> \
         --agentid <demux|service-number> <dest-eid> "<payload-data>" -v
     ```
 

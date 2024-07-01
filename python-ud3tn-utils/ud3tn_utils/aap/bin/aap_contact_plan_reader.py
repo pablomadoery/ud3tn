@@ -13,8 +13,7 @@ import sys
 
 from ud3tn_utils.aap import AAPTCPClient, AAPUnixClient
 from ud3tn_utils.config import ConfigMessage, unix2dtn, Contact
-
-from helpers import get_config_eid
+from ud3tn_utils.aap.bin.helpers import get_config_eid
 
 
 def get_nodes_data(nodesData):
@@ -155,8 +154,7 @@ def configure_nodes(contactPlan, nodes: dict):
                 continue
 
 
-if __name__ == "__main__":
-
+def main():
     parser = argparse.ArgumentParser(
         description="reads the text file",
     )
@@ -176,10 +174,14 @@ if __name__ == "__main__":
     print(
         "WARNING: This tool does not support new security mechanisms "
         "provided by µD3TN and, thus, has been deprecated. Please use "
-        "aap2_config.py to configure contacts with the compatibility BDM "
+        "aap2-config to configure contacts with the compatibility BDM "
         "and provide the administrative secret to both µD3TN and the "
         "configuration tool in release builds."
     )
 
     args = parser.parse_args()
     configure_nodes(args.plan, get_nodes_data(args.nodes))
+
+
+if __name__ == "__main__":
+    main()
