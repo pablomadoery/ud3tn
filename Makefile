@@ -102,7 +102,6 @@ update-virtualenv:
 	@echo "Install additional dependencies ..."
 	$(PIP) install -U -r ./test/integration/requirements.txt
 	$(PIP) install -U -r ./tools/analysis/requirements.txt
-	$(PIP) install -U -r ./external/nanopb/extra/requirements.txt
 
 ###############################################################################
 # Code Quality Tests (and Release Tool)
