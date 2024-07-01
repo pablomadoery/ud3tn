@@ -14,50 +14,7 @@
       let
         pkgs = import nixpkgs { system = "x86_64-linux"; };
       in
-      rec {
-        ud3tn = pkgs.stdenv.mkDerivation {
-          pname = "ud3tn";
-          version = "0.13.0";
-
-          src = pkgs.lib.sourceByRegex ./. [
-            "Makefile"
-            "^components.*"
-            "^external.*"
-            "^generated.*"
-            "^include.*"
-            "^mk.*"
-          ];
-
-          buildInputs = [
-            pkgs.sqlite
-          ];
-
-          buildPhase = ''
-            make type=release optimize=yes -j $NIX_BUILD_CORES ud3tn
-          '';
-
-          installPhase = ''
-            mkdir -p $out/bin
-            cp build/posix/ud3tn $out/bin/
-          '';
-        };
-
-        pyd3tn = with pkgs.python3Packages; buildPythonPackage {
-          name = "pyd3tn";
-          src = ./pyd3tn;
-          format = "pyproject";
-          nativeBuildInputs = [ setuptools ];
-          propagatedBuildInputs = [ cbor ];
-        };
-
-        python-ud3tn-utils = with pkgs.python3Packages; buildPythonPackage {
-          name = "ud3tn-utils";
-          src = ./python-ud3tn-utils;
-          format = "pyproject";
-          nativeBuildInputs = [ setuptools ];
-          propagatedBuildInputs = [ cbor protobuf pyd3tn ];
-        };
-      };
+      import ./nix/packages.nix { inherit pkgs; };
 
     devShells.x86_64-linux.default =
       let
