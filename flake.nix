@@ -30,6 +30,11 @@
         import ./nix/packages.nix { inherit pkgs; }
       );
 
+      checks = forAllSystems ({ pkgs, ... }: import ./nix/tests {
+        pkgs = pkgs.extend self.overlays.default;
+        nixosModules = self.nixosModules;
+      });
+
       devShells = forAllSystems ({ pkgs, ... }: {
         default = import ./nix/shell.nix { pkgs = pkgs.extend self.overlays.default; };
       });
