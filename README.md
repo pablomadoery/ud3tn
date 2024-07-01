@@ -73,7 +73,7 @@ Default arguments and internal settings such as storage, routing, and connection
 
 Nodes themselves can be configured (added / removed) via the same syntax and interface.
 
-This repository includes convenient python tools that can be used after [preparing the python environment](doc/python-venv.md) to [configure contacts](tools/aap/aap_config.py).
+This repository includes convenient python tools that can be used after [preparing the python environment](doc/python-venv.md) to [configure contacts](python-ud3tn-utils/ud3tn_utils/aap/bin/aap_config.py).
 
 ### Leverage AAP to make applications delay and disruption tolerant
 
@@ -83,7 +83,7 @@ Once a µD3TN enabled DTN network has been created, applications can leverage th
 - inject bundles (hand over a payload and a destination EID to µD3TN, µD3TN then creates a corresponding bundle and tries to forward / deliver it), and
 - listen for application data addressed to their identifier.
 
-The protocol is defined at [`doc/ud3tn_aap.md`](doc/ud3tn_aap.md). Like above, there are [dedicated python scripts for various tasks](tools/aap). Python bindings for AAP are available under the name [`ud3tn-utils`](https://pypi.org/project/ud3tn-utils/) in the Python package manager PyPI.
+The protocol is defined at [`doc/ud3tn_aap.md`](doc/ud3tn_aap.md). Like above, there are [dedicated python scripts for various tasks](python-ud3tn-utils/ud3tn_utils/aap/bin). Python bindings for AAP are available under the name [`ud3tn-utils`](https://pypi.org/project/ud3tn-utils/) in the Python package manager PyPI.
 
 µD3TN v0.13.0 also contains an experimental preview of AAP 2.0, the next generation application protocol. In the future, AAP 2.0 will support controlling bundle forwarding decisions and links to other nodes. In the current version, only basic ADU send/receive functionality is implemented, matching the feature set of AAP 1.0 (extended by more ADU metadata). Please refer to the [AAP 2.0 Overview](doc/aap20.md) and the [AAP 2.0 Protobuf Description](components/aap2/aap2.proto) for more details.
 

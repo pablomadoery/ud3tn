@@ -69,8 +69,8 @@ UD3TN1_PID=$!
 UD3TN2_PID=$!
 
 # Start compat. dispatchers for both instances
-python tools/aap2/aap2_bdm_ud3tn_routing.py -vv --insecure-config --socket "$UD3TN_DIR/ud3tn1.aap2.socket" > /tmp/disp_ud3tn1.log 2>&1 &
-python tools/aap2/aap2_bdm_ud3tn_routing.py -vv --insecure-config --socket "$UD3TN_DIR/ud3tn2.aap2.socket" > /tmp/disp_ud3tn2.log 2>&1 &
+aap2-bdm-ud3tn-routing -vv --insecure-config --socket "$UD3TN_DIR/ud3tn1.aap2.socket" > /tmp/disp_ud3tn1.log 2>&1 &
+aap2-bdm-ud3tn-routing -vv --insecure-config --socket "$UD3TN_DIR/ud3tn2.aap2.socket" > /tmp/disp_ud3tn2.log 2>&1 &
 sleep 1 # give the dispatchers some time to start
 
 # Start HDTN
@@ -81,18 +81,18 @@ trap exit_handler EXIT
 
 # Configure contact to HDTN in uD3TN1 which allows to reach uD3TN2
 sleep 0.5
-python "$UD3TN_DIR/tools/aap/aap_config.py" --socket $UD3TN_DIR/ud3tn1.socket --schedule 1 3600 10000 --reaches "$UD3TN2_EID" "$HDTN_EID" tcpclv3:127.0.0.1:4556
+aap-config --socket $UD3TN_DIR/ud3tn1.socket --schedule 1 3600 10000 --reaches "$UD3TN2_EID" "$HDTN_EID" tcpclv3:127.0.0.1:4556
 
 # Send a bundle to uD3TN1, addressed to uD3TN2
 PAYLOAD="THISISTHEBUNDLEPAYLOAD"
-python "$UD3TN_DIR/tools/aap/aap_send.py" --socket $UD3TN_DIR/ud3tn1.socket --agentid "$SOURCE_AGENTID" "$SINK_EID" "$PAYLOAD" &
+aap-send --socket $UD3TN_DIR/ud3tn1.socket --agentid "$SOURCE_AGENTID" "$SINK_EID" "$PAYLOAD" &
 
-timeout -v 10 stdbuf -oL python "$UD3TN_DIR/tools/aap/aap_receive.py" --socket $UD3TN_DIR/ud3tn2.socket --agentid "$SINK_AGENTID" --count 1 --verify-pl "$PAYLOAD" --newline -vv
+timeout -v 10 stdbuf -oL aap-receive --socket $UD3TN_DIR/ud3tn2.socket --agentid "$SINK_AGENTID" --count 1 --verify-pl "$PAYLOAD" --newline -vv
 
 # Send `hdtn_payload.txt` to uD3TN aap_receiver so we could send it back
 echo $PAYLOAD > hdtn_payload.txt
 (sleep 1 && $HDTN_SOURCE_ROOT/build/common/bpcodec/apps/bpsendfile --file-or-folder-path=hdtn_payload.txt --my-uri-eid="$BPGEN_EID" --dest-uri-eid="$SINK_EID" --use-bp-version-7 --outducts-config-file=$HDTN_BPGEN_CONFIG)&
-timeout -v 10 stdbuf -oL python "$UD3TN_DIR/tools/aap/aap_receive.py" --socket $UD3TN_DIR/ud3tn2.socket --agentid "$SINK_AGENTID" --count 1 -vv -o received_payload.txt
+timeout -v 10 stdbuf -oL aap-receive --socket $UD3TN_DIR/ud3tn2.socket --agentid "$SINK_AGENTID" --count 1 -vv -o received_payload.txt
 
 # Terminate uD3TN2 so that HDTN_ could start
 echo "Terminating uD3TN_2..." && kill -TERM $UD3TN2_PID
@@ -107,10 +107,10 @@ $HDTN_SOURCE_ROOT/build/common/bpcodec/apps/bpreceivefile --save-directory=$TMPD
 HDTNSINK_PID=$!
 
 # Configure contact to HDTN in uD3TN1 which allows to reach HDTN_bpreceivefile
-python "$UD3TN_DIR/tools/aap/aap_config.py" --socket $UD3TN_DIR/ud3tn1.socket --schedule 1 3600 10000 --reaches "$UD3TN2_EID" "$HDTN_EID" tcpclv3:127.0.0.1:4556
+aap-config --socket $UD3TN_DIR/ud3tn1.socket --schedule 1 3600 10000 --reaches "$UD3TN2_EID" "$HDTN_EID" tcpclv3:127.0.0.1:4556
 
 # Send bundle which contains `hdtn_payload.txt` to HDTN_bpreceivefile
-(sleep 2 && (cat $UD3TN_DIR/received_payload.txt | python "$UD3TN_DIR/tools/aap/aap_send.py" --socket $UD3TN_DIR/ud3tn1.socket --agentid "$SOURCE_AGENTID" "$SINK_EID"))&
+(sleep 2 && (cat $UD3TN_DIR/received_payload.txt | aap-send --socket $UD3TN_DIR/ud3tn1.socket --agentid "$SOURCE_AGENTID" "$SINK_EID"))&
 
 inotifywait $TMPDIR -t 10 -e create |
         while read -r directory action file; do

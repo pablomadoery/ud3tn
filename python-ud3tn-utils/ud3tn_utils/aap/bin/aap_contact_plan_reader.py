@@ -174,7 +174,7 @@ def main():
     print(
         "WARNING: This tool does not support new security mechanisms "
         "provided by µD3TN and, thus, has been deprecated. Please use "
-        "aap2_config.py to configure contacts with the compatibility BDM "
+        "aap2-config to configure contacts with the compatibility BDM "
         "and provide the administrative secret to both µD3TN and the "
         "configuration tool in release builds."
     )

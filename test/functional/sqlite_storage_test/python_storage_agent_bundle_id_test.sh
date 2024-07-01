@@ -9,7 +9,7 @@ set -o errexit
 # Run μD3TN instances
 source $(dirname $0)/run_ud3tn.sh
 
-python tools/aap2/aap2_bdm_ud3tn_routing.py -vv & DISPATCHER_PID=$!
+aap2-bdm-ud3tn-routing -vv & DISPATCHER_PID=$!
 sleep 1 # give the dispatcher some time to start
 
 if [ -n "$DB_FILE" ]; then

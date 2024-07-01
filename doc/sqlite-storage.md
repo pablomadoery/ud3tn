@@ -22,19 +22,19 @@ Note that only local bundles with the AAP 2.0 flag `BUNDLE_ADU_WITH_BDM_AUTH` wi
 3. Connect a receiver to the second μD3TN instance
 
     ```sh
-    python tools/aap/aap_receive.py --socket ud3tn-a.socket --agentid bundlesink
+    aap-receive --socket ud3tn-a.socket --agentid bundlesink
     ```
 
 4. Configure a contact to the destination node via the SQLiteCLA
 
     ```sh
-    python tools/aap/aap_config.py --schedule 1 10 100000 dtn://a.dtn/ sqlite
+    aap-config --schedule 1 10 100000 dtn://a.dtn/ sqlite
     ```
 
 5. Send a bundle to `dtn://a.dtn`
 
     ```sh
-    python tools/aap/aap_send.py dtn://a.dtn/bundlesink "Hello"
+    aap-send dtn://a.dtn/bundlesink "Hello"
     ```
 
 6. Query the database to verify the bundle is stored
@@ -46,12 +46,12 @@ Note that only local bundles with the AAP 2.0 flag `BUNDLE_ADU_WITH_BDM_AUTH` wi
 7. Configure a contact
 
     ```sh
-    python tools/aap/aap_config.py --schedule 1 60 100000 dtn://a.dtn/ mtcp:localhost:4225
+    aap-config --schedule 1 60 100000 dtn://a.dtn/ mtcp:localhost:4225
     ```
 8. Send a command to the SQLiteAgent to inject the stored bundle back to μD3TN
 
     ```sh
-    python tools/aap/aap_storage_agent.py push --dest-eid-glob "dtn://a.dtn*"
+    aap-storage-agent push --dest-eid-glob "dtn://a.dtn*"
     ```
 
 9. Verify the bundle is received by `aap_receive`
@@ -59,7 +59,7 @@ Note that only local bundles with the AAP 2.0 flag `BUNDLE_ADU_WITH_BDM_AUTH` wi
 10. Send a command to the SQLiteAgent to delete the stored bundle
 
     ```sh
-    python tools/aap/aap_storage_agent.py delete --dest-eid-glob "dtn://a.dtn*"
+    aap-storage-agent delete --dest-eid-glob "dtn://a.dtn*"
     ```
 
 11. Query the database to verify the bundle is deleted

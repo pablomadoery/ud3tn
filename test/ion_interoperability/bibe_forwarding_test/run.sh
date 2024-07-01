@@ -75,10 +75,10 @@ UD3TN3_PID=$!
 UD3TN4_PID=$!
 
 # Start compat. dispatchers for all instances
-python tools/aap2/aap2_bdm_ud3tn_routing.py -vv --insecure-config --socket "$UD3TN_DIR/ud3tn1.aap2.socket" > /tmp/disp_lower1.log 2>&1 &
-python tools/aap2/aap2_bdm_ud3tn_routing.py -vv --insecure-config --socket "$UD3TN_DIR/ud3tn2.aap2.socket" > /tmp/disp_upper1.log 2>&1 &
-python tools/aap2/aap2_bdm_ud3tn_routing.py -vv --insecure-config --socket "$UD3TN_DIR/ud3tn3.aap2.socket" > /tmp/disp_lower2.log 2>&1 &
-python tools/aap2/aap2_bdm_ud3tn_routing.py -vv --insecure-config --socket "$UD3TN_DIR/ud3tn4.aap2.socket" > /tmp/disp_upper2.log 2>&1 &
+aap2-bdm-ud3tn-routing -vv --insecure-config --socket "$UD3TN_DIR/ud3tn1.aap2.socket" > /tmp/disp_lower1.log 2>&1 &
+aap2-bdm-ud3tn-routing -vv --insecure-config --socket "$UD3TN_DIR/ud3tn2.aap2.socket" > /tmp/disp_upper1.log 2>&1 &
+aap2-bdm-ud3tn-routing -vv --insecure-config --socket "$UD3TN_DIR/ud3tn3.aap2.socket" > /tmp/disp_lower2.log 2>&1 &
+aap2-bdm-ud3tn-routing -vv --insecure-config --socket "$UD3TN_DIR/ud3tn4.aap2.socket" > /tmp/disp_upper2.log 2>&1 &
 sleep 1 # give the dispatchers some time to start
 
 # Start ION instance
@@ -91,16 +91,16 @@ trap exit_handler EXIT
 # Configure contacts
 sleep 3.5
 HOST="$(hostname)"
-python "$UD3TN_DIR/tools/aap/aap_config.py" --tcp localhost 4243 --dest_eid dtn://upper1.dtn/ --schedule 1 3600 100000 dtn://upper2.dtn/ "bibe:localhost:4242#dtn://$HOST/"
+aap-config --tcp localhost 4243 --dest_eid dtn://upper1.dtn/ --schedule 1 3600 100000 dtn://upper2.dtn/ "bibe:localhost:4242#dtn://$HOST/"
 sleep 1.5
-python "$UD3TN_DIR/tools/aap/aap_config.py" --tcp localhost 4242 --schedule 1 3600 10000 --reaches "dtn://$HOST/" dtn://ion.dtn/ tcpclv3:127.0.0.1:4556
+aap-config --tcp localhost 4242 --schedule 1 3600 10000 --reaches "dtn://$HOST/" dtn://ion.dtn/ tcpclv3:127.0.0.1:4556
 sleep 1.5
-python "$UD3TN_DIR/tools/aap/aap_config.py" --tcp localhost 4244 --dest_eid dtn://lower2.dtn/ --schedule 1 3600 10000 dtn://ion.dtn/ tcpclv3:127.0.0.1:4556
+aap-config --tcp localhost 4244 --dest_eid dtn://lower2.dtn/ --schedule 1 3600 10000 dtn://ion.dtn/ tcpclv3:127.0.0.1:4556
 sleep 1.5
-python "$UD3TN_DIR/tools/aap/aap_config.py" --tcp localhost 4245 --dest_eid dtn://upper2.dtn/ --schedule 1 3600 100000 dtn://upper2.dtn/ bibe:localhost:4244
+aap-config --tcp localhost 4245 --dest_eid dtn://upper2.dtn/ --schedule 1 3600 100000 dtn://upper2.dtn/ bibe:localhost:4244
 sleep 1.5
 # Send a BIBE bundle to lower1
 PAYLOAD="THISISTHEBUNDLEPAYLOAD"
 python "$UD3TN_DIR/tools/cla/bibe_over_mtcp_test.py" -l localhost -p 4224 --payload "$PAYLOAD" -i "dtn://upper2.dtn/bundlesink" -o "dtn://lower1.dtn/" --compatibility &
 
-timeout -v 10 stdbuf -oL python "$UD3TN_DIR/tools/aap/aap_receive.py" --tcp localhost 4245 -a bundlesink --count 1 --verify-pl "$PAYLOAD" --newline -vv
+timeout -v 10 stdbuf -oL aap-receive --tcp localhost 4245 -a bundlesink --count 1 --verify-pl "$PAYLOAD" --newline -vv

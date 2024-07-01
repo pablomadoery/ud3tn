@@ -27,7 +27,7 @@ from ud3tn_utils.aap2 import (
 from ud3tn_utils.config import ConfigMessage, make_contact
 from ud3tn_utils.storage_agent import StorageCall, StorageOperation
 
-# 1:1 copied from tools/aap2/aap2_receive.py
+# 1:1 copied from python-ud3tn-utils/ud3tn_utils/tools/aap2/aap2_receive.py
 def run_aap_recv(aap2_client, max_count, output, verify_pl, newline):
     logger.info("Waiting for bundles...")
     counter = 0

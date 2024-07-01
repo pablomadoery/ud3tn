@@ -112,18 +112,18 @@ Make sure you have activated the Python virtual environment or made available th
 Open a third shell and configure a contact from `A` to `B`:
 
 ```
-python tools/aap/aap_config.py --tcp localhost 4242 \
+aap-config --tcp localhost 4242 \
     --schedule 1 3600 100000 \
     dtn://b.dtn/ mtcp:localhost:4225
 ```
 
-This specifies that `aap_config.py` shall connect via AAP to `localhost` on TCP port `4242` and issue a configuration command to the µD3TN daemon with Node ID `dtn://a.dtn/`.
+This specifies that `aap-config` shall connect via AAP to `localhost` on TCP port `4242` and issue a configuration command to the µD3TN daemon with Node ID `dtn://a.dtn/`.
 
 The contact is defined by the `--schedule` argument: It starts `1` second from now (the time the command has been invoked), runs for `3600` seconds, and has an expected transmission rate of `100000` bytes per second.
 
 The last two arguments specify with which DTN Node ID the specified contact(s) are expected and via which convergence layer address the node is reachable.
 
-See `python tools/aap/aap_config.py -h` for more information on the command line arguments of the script.
+See `aap-config -h` for more information on the command line arguments of the script.
 
 You will see that instance `A` will attempt to connect to instance `B`, one second after this command has been issued. Instance `B` will accept the connection.
 
@@ -138,10 +138,10 @@ Note the following:
 For sending bundles over the now-established link, first attach a receiver to instance `B`:
 
 ```
-python tools/aap/aap_receive.py --tcp localhost 4243 --agentid bundlesink
+aap-receive --tcp localhost 4243 --agentid bundlesink
 ```
 
-This requests µD3TN instance `B` via AAP on TCP port `4243` to register a new application with agent ID `bundlesink` (the endpoint ID will be `dtn://b.dtn/bundlesink`). If the registration is successful (which it should be), `aap_receive.py` will wait for incoming bundles on that socket connection and print their payload to the console.
+This requests µD3TN instance `B` via AAP on TCP port `4243` to register a new application with agent ID `bundlesink` (the endpoint ID will be `dtn://b.dtn/bundlesink`). If the registration is successful (which it should be), `aap-receive` will wait for incoming bundles on that socket connection and print their payload to the console.
 
 ## Send a bundle
 
@@ -152,14 +152,14 @@ Now we are finally ready to send a bundle!
 Open another terminal and send a new bundle via AAP to instance `A`:
 
 ```
-python tools/aap/aap_send.py --tcp localhost 4242 \
+aap-send --tcp localhost 4242 \
     dtn://b.dtn/bundlesink \
     'Hello, world!'
 ```
 
 This asks µD3TN instance `A` via AAP on TCP port `4242` to create and send a new bundle to `dtn://b.dtn/bundlesink` with payload data `Hello, world!`.
 
-You should see the received bundle appear in the output of `aap_receive.py`.
+You should see the received bundle appear in the output of `aap-receive`.
 
 # Closing remarks
 

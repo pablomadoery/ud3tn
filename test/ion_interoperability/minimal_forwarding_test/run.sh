@@ -86,8 +86,8 @@ UD3TN1_PID=$!
 UD3TN2_PID=$!
 
 # Start compat. dispatchers for all instances
-python tools/aap2/aap2_bdm_ud3tn_routing.py -vv --socket "$UD3TN_DIR/ud3tn1.aap2.socket" > /tmp/disp_ud3tn1.log 2>&1 &
-python tools/aap2/aap2_bdm_ud3tn_routing.py -vv --socket "$UD3TN_DIR/ud3tn2.aap2.socket" > /tmp/disp_ud3tn2.log 2>&1 &
+aap2-bdm-ud3tn-routing -vv --socket "$UD3TN_DIR/ud3tn1.aap2.socket" > /tmp/disp_ud3tn1.log 2>&1 &
+aap2-bdm-ud3tn-routing -vv --socket "$UD3TN_DIR/ud3tn2.aap2.socket" > /tmp/disp_ud3tn2.log 2>&1 &
 sleep 1 # give the dispatchers some time to start
 
 # Start ION instance
@@ -99,20 +99,20 @@ trap exit_handler EXIT
 
 # Configure a contact to ION in uD3TN1 which allows to reach uD3TN2
 sleep 0.5
-python "$UD3TN_DIR/tools/aap2/aap2_config.py" --socket "$UD3TN_DIR/ud3tn1.aap2.socket" --schedule 1 3600 10000 --reaches "$UD3TN2_EID" "$ION_EID" tcpclv3:127.0.0.1:4556
+aap2-config --socket "$UD3TN_DIR/ud3tn1.aap2.socket" --schedule 1 3600 10000 --reaches "$UD3TN2_EID" "$ION_EID" tcpclv3:127.0.0.1:4556
 
 # Send a bundle to uD3TN1, addressed to uD3TN2
 PAYLOAD="THISISTHEBUNDLEPAYLOAD"
-python "$UD3TN_DIR/tools/aap2/aap2_send.py" --socket "$UD3TN_DIR/ud3tn1.aap2.socket" --agentid "$SOURCE_AGENTID" "$SINK_EID" "$PAYLOAD" &
+aap2-send --socket "$UD3TN_DIR/ud3tn1.aap2.socket" --agentid "$SOURCE_AGENTID" "$SINK_EID" "$PAYLOAD" &
 
-timeout -v 10 stdbuf -oL python "$UD3TN_DIR/tools/aap2/aap2_receive.py" --socket "$UD3TN_DIR/ud3tn2.aap2.socket" --agentid "$SINK_AGENTID" --count 1 --verify-pl "$PAYLOAD" --newline -vv
+timeout -v 10 stdbuf -oL aap2-receive --socket "$UD3TN_DIR/ud3tn2.aap2.socket" --agentid "$SINK_AGENTID" --count 1 --verify-pl "$PAYLOAD" --newline -vv
 
 # Test forwarding from ION directly
 (sleep 0.5 && bpsource "$SINK_EID" "$PAYLOAD") &
-timeout -v 10 stdbuf -oL python "$UD3TN_DIR/tools/aap2/aap2_receive.py" --socket "$UD3TN_DIR/ud3tn2.aap2.socket" --agentid "$SINK_AGENTID" --count 1 --verify-pl "$PAYLOAD" --newline -vv
+timeout -v 10 stdbuf -oL aap2-receive --socket "$UD3TN_DIR/ud3tn2.aap2.socket" --agentid "$SINK_AGENTID" --count 1 --verify-pl "$PAYLOAD" --newline -vv
 
 if [[ "$ION_SINK_EID" != "dtn:none" ]]; then
-    (sleep 0.5 && python "$UD3TN_DIR/tools/aap2/aap2_send.py" --socket "$UD3TN_DIR/ud3tn1.aap2.socket" --agentid "$SOURCE_AGENTID" "$ION_SINK_EID" "$PAYLOAD") &
+    (sleep 0.5 && aap2-send --socket "$UD3TN_DIR/ud3tn1.aap2.socket" --agentid "$SOURCE_AGENTID" "$ION_SINK_EID" "$PAYLOAD") &
     timeout -v 10 bprecvfile "$ION_SINK_EID" 1
     RECEIVED_PAYLOAD="$(cat testfile1)"
     echo "bprecvfile: $RECEIVED_PAYLOAD"
