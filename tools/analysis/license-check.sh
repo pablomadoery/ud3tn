@@ -9,20 +9,22 @@ fi
 SPDX_LICENSE_STR="SPDX-License-Identifier: "
 echo 'Searching for SPDX expression "'"$SPDX_LICENSE_STR"'"'
 
-DIRS="components doc dockerfiles include mk pyd3tn python-ud3tn-utils tools test"
-FILES=$(find $DIRS -type f \( -name "*.[ch]" -o -name "*.options" -o -name "*.proto" -o -name "*.py" -o -name "*.rs" -o -name "*.sh" \) )
 declare -a MISSING_SPDX_FILES
+FILES=$(find . \
+  -type f \( -name "*.[ch]" -o -name "*.nix" -o -name "*.options" -o -name "*.proto" -o -name "*.py" -o -name "*.rs" -o -name "*.sh" \) \
+  -a -not -path '*/.*' \
+  -a -not -path './doc/*' \
+  -a -not -path './external/*' \
+  -a -not -path '*/generated/*' \
+  -print
+)
 
-for file in $FILES; do
-  if [[ "$file" == *"/generated/"* ]]; then
-    # File generated from other source files - skip it.
-    continue
-  fi
+while read file; do 
   head -n 2 "$file" | grep -q --fixed-strings "$SPDX_LICENSE_STR"
   if [ $? -ne 0 ]; then
     MISSING_SPDX_FILES+=("$file")
   fi
-done
+done <<< "$FILES"
 
 grep -q --fixed-strings "$SPDX_LICENSE_STR" README.md
 if [ $? -ne 0 ]; then

@@ -1,0 +1,103 @@
+# SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
+
+{ pkgs, ... }:
+
+{
+  name = "NixOS module test";
+
+  nodes = {
+    client = {
+      environment.systemPackages = with pkgs; [
+        (python3.withPackages (_: [ python-ud3tn-utils ]))
+      ];
+    };
+
+    ud3tnMachine = { ... }: {
+      environment.systemPackages = with pkgs; [
+        (python3.withPackages (_: [ python-ud3tn-utils ]))
+      ];
+
+      services.ud3tn.a = {
+        enable = true;
+        bdmSecretFile = "${pkgs.writeText "ud3tn-bdm-secret" "very_secure_secret"}";
+      };
+
+      services.ud3tn.b = {
+        enable = true;
+        openFirewall = true;
+        aap = {
+          bpVersion = 6;
+          host = "0.0.0.0";
+          port = 2345;
+        };
+        allowRemoteConfig = true;
+        bdmSecretFile = "${pkgs.writeText "ud3tn-bdm-secret" "very_secure_secret"}";
+        cla = {
+          mtcp = {
+            host = "0.0.0.0";
+            port = 3456;
+          };
+          smtcp = {
+            host = "localhost";
+            port = 4567;
+            active = false;
+          };
+          tcpclv3 = {
+            host = "::";
+            port = 5678;
+          };
+          tcpspp = {
+            host = "::1";
+            port = 6789;
+            active = true;
+          };
+        };
+        eid = "dtn://ud3tn-b.dtn/";
+        lifetime = 43200;
+        logLevel = 3;
+        statusReports = true;
+      };
+    };
+  };
+
+  testScript = ''
+    start_all()
+
+    client.wait_for_unit("multi-user.target")
+
+    ud3tnMachine.wait_for_unit("ud3tn@a.service")
+    ud3tnMachine.wait_for_unit("ud3tn@b.service")
+    
+    # Try to ping ud3tn@a via AAP2 UNIX socket from the ud3tn node itself
+    ud3tnMachine.succeed(
+      "aap2-ping "
+      "--socket /run/ud3tn@a/aap2.socket "
+      "-c3 "
+      "dtn://ud3tn.dtn/echo"
+    )
+
+    # Try to ping ud3tn@b via AAP2 UNIX socket from the ud3tn node itself
+    ud3tnMachine.succeed(
+      "aap2-ping "
+      "--socket /run/ud3tn@a/aap2.socket "
+      "-c3 "
+      "dtn://ud3tn.dtn/echo"
+    )
+    
+    # Try to ping ud3tn@b via AAP TCP socket from the ud3tn node itself
+    ud3tnMachine.succeed(
+      "aap-ping "
+      "--tcp 127.0.0.1 2345 "
+      "-c3 "
+      "dtn://ud3tn-b.dtn/echo"
+    )
+
+    # Try to ping ud3tn@b via AAP TCP socket from the client node
+    client.succeed(
+      "aap-ping "
+      "--tcp ud3tnMachine 2345 "
+      "-c3 "
+      "dtn://ud3tn-b.dtn/echo"
+    )
+  '';
+}

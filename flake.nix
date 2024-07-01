@@ -1,92 +1,52 @@
+# SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
+
 {
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-23.11";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-24.05";
   };
 
-  outputs = { self, nixpkgs }: {
+  outputs = { self, nixpkgs }:
+    let
+      systems = [
+        "aarch64-darwin"
+        "aarch64-linux"
+        "x86_64-darwin"
+        "x86_64-linux"
+      ];
 
-    apps.x86_64-linux.default = {
-      type = "app";
-      program = "${self.packages.x86_64-linux.ud3tn}/bin/ud3tn";
+      forAllSystems = fn: nixpkgs.lib.genAttrs systems (
+        system: fn rec {
+          pkgs = import nixpkgs { inherit system; };
+        }
+      );
+    in
+    {
+      apps = forAllSystems ({ pkgs, ... }: {
+        default = {
+          type = "app";
+          program = "${self.packages.${pkgs.system}.ud3tn}/bin/ud3tn";
+        };
+      });
+
+      packages = forAllSystems ({ pkgs, ... }:
+        import ./nix/packages.nix { inherit pkgs; }
+      );
+
+      checks = forAllSystems ({ pkgs, ... }: import ./nix/tests {
+        pkgs = pkgs.extend self.overlays.default;
+        nixosModules = self.nixosModules;
+      });
+
+      devShells = forAllSystems ({ pkgs, ... }: {
+        default = import ./nix/shell.nix { pkgs = pkgs.extend self.overlays.default; };
+      });
+
+      formatter = forAllSystems ({ pkgs, ... }: pkgs.nixpkgs-fmt);
+
+      overlays.default = final: prev: {
+        inherit (self.packages.${final.system}) ud3tn pyd3tn python-ud3tn-utils;
+      };
+
+      nixosModules.default = import ./nix/module.nix;
     };
-
-    packages.x86_64-linux =
-      let
-        pkgs = import nixpkgs { system = "x86_64-linux"; };
-      in
-      rec {
-        ud3tn = pkgs.stdenv.mkDerivation {
-          pname = "ud3tn";
-          version = "0.13.0";
-
-          src = pkgs.lib.sourceByRegex ./. [
-            "Makefile"
-            "^components.*"
-            "^external.*"
-            "^generated.*"
-            "^include.*"
-            "^mk.*"
-          ];
-
-          buildInputs = [
-            pkgs.sqlite
-          ];
-
-          buildPhase = ''
-            make type=release optimize=yes -j $NIX_BUILD_CORES ud3tn
-          '';
-
-          installPhase = ''
-            mkdir -p $out/bin
-            cp build/posix/ud3tn $out/bin/
-          '';
-        };
-
-        pyd3tn = with pkgs.python3Packages; buildPythonPackage {
-          name = "pyd3tn";
-          src = ./pyd3tn;
-          format = "pyproject";
-          nativeBuildInputs = [ setuptools ];
-          propagatedBuildInputs = [ cbor ];
-        };
-
-        python-ud3tn-utils = with pkgs.python3Packages; buildPythonPackage {
-          name = "ud3tn-utils";
-          src = ./python-ud3tn-utils;
-          format = "pyproject";
-          nativeBuildInputs = [ setuptools ];
-          propagatedBuildInputs = [ cbor protobuf pyd3tn ];
-        };
-      };
-
-    devShells.x86_64-linux.default =
-      let
-        pkgs = import nixpkgs { system = "x86_64-linux"; };
-      in
-      pkgs.mkShell {
-
-        hardeningDisable = [ "all" ];
-
-        packages = with self.packages.x86_64-linux; with pkgs; [
-          # self
-          pyd3tn
-          python-ud3tn-utils
-          ud3tn
-          # nixpkgs
-          clang-tools
-          gdb
-          llvmPackages.libcxxClang
-          nixpkgs-fmt
-          protobuf
-          python3Packages.flake8
-          python3Packages.pip
-          python3Packages.protobuf
-          python3Packages.pytest
-          python3Packages.setuptools
-          sqlite
-        ];
-      };
-
-    formatter.x86_64-linux = nixpkgs.legacyPackages.x86_64-linux.nixpkgs-fmt;
-  };
 }
