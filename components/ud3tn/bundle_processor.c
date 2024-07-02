@@ -741,7 +741,7 @@ static enum ud3tn_result bundle_forward(
 {
 	/* 4.3.4. Hop Count (BPv7-bis) */
 	if (!hop_count_validation(bundle)) {
-		LOGF_INFO(
+		LOGF_DEBUG(
 			"BundleProcessor: Deleting bundle %p: Hop Limit Exceeded",
 			bundle
 		);
@@ -793,7 +793,7 @@ static enum ud3tn_result bundle_forward(
 
 	// Could not dispatch externally
 	if (rv < 0) {
-		LOGF_WARN("BundleProcessor: External dispatch for bundle %p to \"%s\" failed.",
+		LOGF_DEBUG("BundleProcessor: BDM dispatch for bundle %p to \"%s\" failed.",
 		     bundle, bundle->destination);
 		bundle_forwarding_contraindicated(
 			ctx,
@@ -868,7 +868,7 @@ static void bundle_forwarding_failed(
 		return;
 	}
 
-	LOGF_INFO(
+	LOGF_DEBUG(
 		"BundleProcessor: Deleting bundle %p: Forwarding Failed",
 		bundle
 	);
@@ -879,7 +879,7 @@ static void bundle_forwarding_failed(
 static void bundle_expired(
 	const struct bp_context *const ctx, struct bundle *bundle)
 {
-	LOGF_INFO(
+	LOGF_DEBUG(
 		"BundleProcessor: Deleting bundle %p: Lifetime Expired",
 		bundle
 	);
@@ -929,7 +929,7 @@ static void bundle_receive(struct bp_context *const ctx, struct bundle *bundle)
 					BUNDLE_V6_BLOCK_FLAG_FWD_UNPROC;
 				break;
 			case BUNDLE_HRESULT_DELETED:
-				LOGF_INFO(
+				LOGF_DEBUG(
 					"BundleProcessor: Deleting bundle %p: Block Unintelligible",
 					bundle
 				);
@@ -1006,7 +1006,7 @@ static void bundle_deliver_local(
 			get_agent_id(ctx, bundle->destination) == NULL) {
 		// If it is no admin. record and we have no agent to deliver
 		// it to, drop it.
-		LOGF_INFO(
+		LOGF_DEBUG(
 			"BundleProcessor: Received bundle not destined for any registered EID (from = %s, to = %s), dropping.",
 			bundle->source,
 			bundle->destination
@@ -1111,7 +1111,7 @@ static void try_reassemble(
 	bool added_as_known = false;
 
 	if (!payload) {
-		LOG_ERROR("BundleProcessor: Cannot allocate reassembly buffer!");
+		LOG_WARN("BundleProcessor: Cannot allocate reassembly buffer!");
 		return; // currently not enough memory to reassemble
 	}
 
@@ -1270,13 +1270,13 @@ static void bundle_deliver_adu(const struct bp_context *const ctx, struct bundle
 			);
 			agent_forward(ctx->agent_manager, agent_id, adu, ctx);
 		} else if (record != NULL) {
-			LOGF_INFO(
+			LOGF_DEBUG(
 				"BundleProcessor: Received administrative record of unknown type %u, discarding.",
 				record->type
 			);
 			bundle_adu_free_members(adu);
 		} else {
-			LOG_INFO("BundleProcessor: Received administrative record we cannot parse, discarding.");
+			LOG_DEBUG("BundleProcessor: Received administrative record we cannot parse, discarding.");
 			bundle_adu_free_members(adu);
 		}
 
@@ -1369,7 +1369,7 @@ static void send_status_report(
 	if (b != NULL) {
 		bundle_add_rc(b, BUNDLE_RET_CONSTRAINT_DISPATCH_PENDING);
 		if (bundle_forward(ctx, b) != UD3TN_OK)
-			LOGF_INFO(
+			LOGF_DEBUG(
 				"BundleProcessor: Failed sending status report for bundle %p.",
 				bundle
 			);
@@ -1514,7 +1514,7 @@ static enum ud3tn_result send_bundle(
 	struct fib_entry *entry = fib_lookup_node(ctx->fib, next_hop);
 
 	if (entry == NULL) {
-		LOGF_INFO(
+		LOGF_DEBUG(
 			"BundleProcessor: No FIB entry for \"%s\"",
 			next_hop
 		);
@@ -1522,7 +1522,7 @@ static enum ud3tn_result send_bundle(
 	}
 
 	if (entry->status != FIB_LINK_STATUS_ACTIVE) {
-		LOGF_INFO(
+		LOGF_DEBUG(
 			"BundleProcessor: Link toward \"%s\" is inactive",
 			next_hop
 		);
@@ -1536,7 +1536,7 @@ static enum ud3tn_result send_bundle(
 	struct cla_config *cla_config = cla_config_get(entry->cla_addr);
 
 	if (!cla_config) {
-		LOGF_WARN("BundleProcessor: Could not obtain CLA for address \"%s\"",
+		LOGF_DEBUG("BundleProcessor: Could not obtain CLA for address \"%s\"",
 		     entry->cla_addr);
 		return UD3TN_FAIL;
 	}
@@ -1548,7 +1548,7 @@ static enum ud3tn_result send_bundle(
 	);
 
 	if (!tx_queue.tx_queue_handle) {
-		LOGF_WARN("BundleProcessor: Could not obtain queue for TX to \"%s\" via \"%s\"",
+		LOGF_DEBUG("BundleProcessor: Could not obtain queue for TX to \"%s\" via \"%s\"",
 		     next_hop, entry->cla_addr);
 		return UD3TN_FAIL;
 	}
@@ -1603,7 +1603,7 @@ static enum ud3tn_result send_bundle(
 	hal_semaphore_release(tx_queue.tx_queue_sem); // taken by get_tx_queue
 
 	if (result != UD3TN_OK)
-		LOGF_INFO("BundleProcessor: Failed to send bundle %p", bundle);
+		LOGF_DEBUG("BundleProcessor: Failed to send bundle %p", bundle);
 
 	return result;
 }
@@ -1633,7 +1633,7 @@ static bool hop_count_validation(struct bundle *bundle)
 
 	/* If block data cannot be parsed, ignore it */
 	if (!success) {
-		LOGF_INFO(
+		LOGF_DEBUG(
 			"BundleProcessor: Could not parse hop-count block of bundle %p.",
 			bundle
 		);

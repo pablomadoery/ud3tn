@@ -390,7 +390,7 @@ agent_no_t agent_forward(struct agent_manager *am, const char *sink_identifier,
 	);
 
 	if (ag_ptr == NULL) {
-		LOGF_INFO(
+		LOGF_DEBUG(
 			"AgentManager: No agent registered for identifier \"%s\"!",
 			sink_identifier
 		);
@@ -418,7 +418,7 @@ int agent_send_fib_info(struct agent_manager *am,
 	struct agent_list *al = am->fib_sub_entry_node;
 
 	if (!al) {
-		LOG_INFO("AgentManager: No agent registered to send FIB infos!");
+		LOG_DEBUG("AgentManager: No agent registered to send FIB infos!");
 		return -1;
 	}
 
@@ -453,7 +453,7 @@ int agent_handover_to_dispatch(struct agent_manager *am,
 			       const void *bp_context)
 {
 	if (!am->bdm_sub_entry_node) {
-		LOG_INFO("AgentManager: No agent registered to dispatch!");
+		LOG_DEBUG("AgentManager: No agent registered to dispatch!");
 		return -1;
 	}
 
