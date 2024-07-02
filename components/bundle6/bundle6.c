@@ -236,7 +236,7 @@ struct bundle6_dict_descriptor *bundle6_recalculate_header_length_internal(
 	bundle->primary_block_length =
 		1
 		+ sdnv_get_size_u32(bundle->proc_flags)
-		+ sdnv_get_size_u32(bundle->primary_block_length)
+		+ sdnv_get_size_u64(bundle->primary_block_length)
 		+ sdnv_get_size_u32(
 			ddesc->destination_eid_info.dict_scheme_offset
 		)
@@ -267,8 +267,8 @@ struct bundle6_dict_descriptor *bundle6_recalculate_header_length_internal(
 		+ sdnv_get_size_u32(ddesc->dict_length_bytes)
 		+ ddesc->dict_length_bytes
 		+ (HAS_FLAG(bundle->proc_flags, BUNDLE_FLAG_IS_FRAGMENT)
-			? (sdnv_get_size_u32(bundle->fragment_offset)
-				+ sdnv_get_size_u32(bundle->total_adu_length))
+			? (sdnv_get_size_u64(bundle->fragment_offset)
+				+ sdnv_get_size_u64(bundle->total_adu_length))
 			: 0);
 
 	return ddesc;
@@ -335,7 +335,7 @@ static size_t get_serialized_size(struct bundle *bundle, bool exclude_payload,
 			size_t block_size = (
 				1
 				+ sdnv_get_size_u32(block->flags)
-				+ sdnv_get_size_u32(block->length)
+				+ sdnv_get_size_u64(block->length)
 				+ eid_ref_size
 			);
 
@@ -351,8 +351,8 @@ static size_t get_serialized_size(struct bundle *bundle, bool exclude_payload,
 	// If fragment, add sizes of the additional headers
 	if (HAS_FLAG(bundle->proc_flags, BUNDLE_FLAG_IS_FRAGMENT) &&
 			bundle->payload_block != NULL) {
-		result += sdnv_get_size_u32(bundle->total_adu_length);
-		result += sdnv_get_size_u32(bundle->fragment_offset);
+		result += sdnv_get_size_u64(bundle->total_adu_length);
+		result += sdnv_get_size_u64(bundle->fragment_offset);
 	}
 
 	free(ddesc);
