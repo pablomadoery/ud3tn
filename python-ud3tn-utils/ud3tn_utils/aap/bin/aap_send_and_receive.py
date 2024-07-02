@@ -9,7 +9,7 @@ import logging
 import io
 import sys
 
-import cbor
+import cbor2
 
 from pyd3tn.bundle7 import Bundle
 from ud3tn_utils.aap import (
@@ -43,7 +43,7 @@ def _send_and_recv(aap_client: AAPClient, dest_eid: str, payload: bytes,
             if msg.msg_type == AAPMessageType.RECVBUNDLE:
                 payload = msg.payload
             elif msg.msg_type == AAPMessageType.RECVBIBE:
-                payload = cbor.loads(msg.payload)
+                payload = cbor2.loads(msg.payload)
                 bundle = Bundle.parse(payload[2])
                 payload = bundle.payload_block.data
                 enc = True

@@ -2,7 +2,7 @@
 import socket
 import logging
 
-import cbor
+import cbor2
 
 from .helpers import sock_recv_raw
 
@@ -51,7 +51,7 @@ class MTCPSocket(object):
         Args:
             bundle (bytes): Serialized bundle
         """
-        return self.sock.sendall(cbor.dumps(bundle))
+        return self.sock.sendall(cbor2.dumps(bundle))
 
     def recv_bundle(self):
         """Receives a single bundle from the remote peer.
@@ -74,7 +74,7 @@ class MTCPSocket(object):
             bytes([(length_type_raw[0] & ~0x40)]) +
             length_type_raw[1:]
         )
-        byte_string_length = cbor.loads(length_type_cbor_uint)
+        byte_string_length = cbor2.loads(length_type_cbor_uint)
         # Receive following byte string which is our payload
         data = sock_recv_raw(
             self.sock,

@@ -6,7 +6,7 @@ import argparse
 import logging
 import sys
 
-import cbor  # type: ignore
+import cbor2  # type: ignore
 
 from pyd3tn.bundle7 import Bundle
 from ud3tn_utils.aap2 import (
@@ -56,7 +56,7 @@ def run_aap_recv(aap2_client, max_count, output, verify_pl, newline):
         err = False
 
         if BundleADUFlags.BUNDLE_ADU_BPDU in adu_msg.adu_flags:
-            payload = cbor.loads(bundle_data)
+            payload = cbor2.loads(bundle_data)
             bundle = Bundle.parse(payload[2])
             payload = bundle.payload_block.data
             enc = True

@@ -35,7 +35,7 @@ rec {
     src = ../pyd3tn;
     format = "pyproject";
     nativeBuildInputs = [ setuptools ];
-    propagatedBuildInputs = [ cbor ];
+    propagatedBuildInputs = [ cbor2 ];
   };
 
   python-ud3tn-utils = with pkgs.python3Packages; buildPythonPackage {
@@ -43,6 +43,6 @@ rec {
     src = ../python-ud3tn-utils;
     format = "pyproject";
     nativeBuildInputs = [ setuptools ];
-    propagatedBuildInputs = [ cbor protobuf pyd3tn ];
+    propagatedBuildInputs = [ cbor2 protobuf pyd3tn ];
   };
 }
