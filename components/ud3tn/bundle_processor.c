@@ -67,16 +67,10 @@ static inline void handle_signal(
 	struct bp_context *const ctx,
 	const struct bundle_processor_signal signal);
 
-static void handle_fib_update_request(
-	struct bp_context *const ctx,
-	struct fib_association *fib_request);
 static bool send_fib_to_agent(
 	void *context, const char *node_id,
 	const struct fib_entry *link);
 
-static void execute_bdm_dispatch(
-	struct bp_context *const ctx, struct bundle *const bundle,
-	const struct dispatch_result *const dispatch_result);
 static enum ud3tn_result bundle_dispatch(
 	struct bp_context *const ctx, struct bundle *bundle);
 static bool bundle_endpoint_is_local(
@@ -443,7 +437,7 @@ static inline void handle_signal(
 		break;
 	case BP_SIGNAL_BUNDLE_BDM_DISPATCH:
 		bundle = signal.bundle;
-		execute_bdm_dispatch(
+		bundle_processor_execute_bdm_dispatch(
 			ctx,
 			bundle,
 			signal.dispatch_result
@@ -454,7 +448,13 @@ static inline void handle_signal(
 		free(signal.dispatch_result);
 		break;
 	case BP_SIGNAL_FIB_UPDATE_REQUEST:
-		handle_fib_update_request(ctx, signal.fib_request);
+		bundle_processor_handle_fib_update_request(
+			ctx,
+			signal.fib_request
+		);
+		free(signal.fib_request->node_id);
+		free(signal.fib_request->cla_addr);
+		free(signal.fib_request);
 		break;
 	default:
 		LOGF_WARN(
@@ -465,8 +465,8 @@ static inline void handle_signal(
 	}
 }
 
-static void execute_bdm_dispatch(
-	struct bp_context *const ctx, struct bundle *const bundle,
+void bundle_processor_execute_bdm_dispatch(
+	const struct bp_context *const ctx, struct bundle *const bundle,
 	const struct dispatch_result *const dispatch_result)
 {
 	bool send_error = false;
@@ -573,6 +573,14 @@ static void execute_bdm_dispatch(
 		// NOTE: IMPORTANT: This must only be executed once, as
 		// bundle_processor_inform will only keep free one slot and
 		// otherwise the looping notification will block.
+		// NOTE: Even though `send_bundle` might fail because the
+		// specified FIB entry is not present or the link is not active,
+		// we report with the "CLA enqueue failed" reason here, because
+		// this is what the BDM requested and the rest should be
+		// ensured beforehand by it. Otherwise we cannot reliably
+		// differentiate in the BDM between an initial request and a
+		// failed dispatch due to the FIB entry being removed and the
+		// BDM might react as if it performs initial bundle processing.
 		if (agent_handover_to_dispatch(
 			ctx->agent_manager,
 			bundle,
@@ -589,7 +597,7 @@ static void execute_bdm_dispatch(
 	}
 }
 
-static void handle_fib_update_request(
+void bundle_processor_handle_fib_update_request(
 	struct bp_context *const ctx,
 	struct fib_association *fib_request)
 {
@@ -670,10 +678,6 @@ static void handle_fib_update_request(
 			);
 		fib_remove_node(ctx->fib, fib_request->node_id);
 	}
-
-	free(fib_request->node_id);
-	free(fib_request->cla_addr);
-	free(fib_request);
 }
 
 static bool send_fib_to_agent(void *context, const char *node_id,

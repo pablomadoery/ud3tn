@@ -119,6 +119,34 @@ int bundle_processor_perform_agent_action_async(
 struct bp_context;
 
 /**
+ * Execute a bundle dispatch request. Note that this must only be executed from
+ * the BP thread.
+ *
+ * @param bp_context The bundle processor state; needs to be passed-through.
+ * @param bundle The bundle to be forwarded.
+ * @param dispatch_result The BDM result, specifying the next-hop EIDs and
+ *                        fragmentation parameters for the bundle.
+ *
+ * @note Only to be used by agents from the BP task (not thread safe).
+ */
+void bundle_processor_execute_bdm_dispatch(
+	const struct bp_context *ctx, struct bundle *bundle,
+	const struct dispatch_result *dispatch_result);
+
+/**
+ * Execute a FIB update request. Note that this must only be executed from the
+ * BP thread.
+ *
+ * @param bp_context The bundle processor state; needs to be passed-through.
+ * @param fib_request The FIB update request to be processed.
+ *
+ * @note Only to be used by agents from the BP task (not thread safe).
+ */
+void bundle_processor_handle_fib_update_request(
+	struct bp_context *ctx,
+	struct fib_association *fib_request);
+
+/**
  * Dispatch a bundle. Note that this must only be executed from the BP thread.
  *
  * @param bp_context The bundle processor state; needs to be passed-through.
