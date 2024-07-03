@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
+#include "routing/compat/node.h"
+#include "routing/compat/router.h"
+#include "routing/compat/routing_table.h"
+
 #include "ud3tn/bundle.h"
 #include "ud3tn/common.h"
 #include "ud3tn/eid.h"
-#include "ud3tn/node.h"
-#include "ud3tn/router.h"
-#include "ud3tn/routing_table.h"
 
 #include "cla/cla.h"
 
@@ -18,7 +19,6 @@
 static struct router_config RC = {
 	.global_mbs = ROUTER_GLOBAL_MBS,
 	.fragment_min_payload = FRAGMENT_MIN_PAYLOAD,
-	.router_min_contacts_htab = ROUTER_MIN_CONTACTS_HTAB,
 };
 
 struct router_config router_get_config(void)
@@ -61,16 +61,16 @@ struct contact_list *router_lookup_destination(char *const dest)
 
 static inline struct max_fragment_size_result {
 	uint32_t max_fragment_size;
-	uint32_t payload_capacity;
+	uint64_t payload_capacity;
 } router_get_max_reasonable_fragment_size(
-	struct contact_list *contacts, uint32_t full_size,
-	uint32_t max_fragment_min_size, uint32_t payload_size,
+	struct contact_list *contacts, uint64_t full_size,
+	uint64_t max_fragment_min_size, uint64_t payload_size,
 	enum bundle_routing_priority priority, uint64_t exp_time)
 {
-	uint32_t payload_capacity = 0;
+	uint64_t payload_capacity = 0;
 	uint32_t max_frag_size = UINT32_MAX;
-	uint32_t min_capacity, c_capacity;
-	int32_t c_pay_capacity;
+	uint64_t min_capacity, c_capacity;
+	int64_t c_pay_capacity;
 	struct contact *c;
 
 	(void)exp_time;
@@ -81,7 +81,22 @@ static inline struct max_fragment_size_result {
 		contacts = contacts->next;
 		//if (c->to_s > exp_time)
 		//	break;
-		c_capacity = ROUTER_CONTACT_CAPACITY(c, priority);
+		const int32_t rccap = ROUTER_CONTACT_CAPACITY(c, priority);
+
+		// The return value of `contact_get_remaining_capacity_bytes`
+		// is `INT32_MAX` is we assume an "infinite capacity" contact
+		// As this determines the 64-bit payload capacity below and we
+		// can use larger values here, we set the capacity value to
+		// UINT64_MAX in this case.
+		if (rccap == INT32_MAX)
+			c_capacity = UINT64_MAX;
+		else if (rccap < 0)
+			c_capacity = 0;
+		else
+			c_capacity = rccap;
+		// If size_t is smaller than uint64_t we need to cap the value.
+		if (c_capacity > SIZE_MAX)
+			c_capacity = SIZE_MAX;
 		if (c_capacity < min_capacity)
 			continue;
 
@@ -93,12 +108,20 @@ static inline struct max_fragment_size_result {
 		if (!cla_config)
 			continue;
 
-		const size_t c_mbs = MIN(
-			MIN(
-				(size_t)c_capacity,
-				cla_config->vtable->cla_mbs_get(cla_config)
-			),
-			RC.global_mbs
+		const uint64_t cla_mbs_bytes = cla_config->vtable->cla_mbs_get(
+			cla_config
+		);
+		const uint64_t bp_mbs_bytes = RC.global_mbs;
+		const uint64_t mbs_bytes = (
+			(bp_mbs_bytes == 0) ? cla_mbs_bytes : (
+				(cla_mbs_bytes == 0)
+				? bp_mbs_bytes
+				: MIN(bp_mbs_bytes, cla_mbs_bytes)
+			)
+		);
+		const size_t c_mbs = mbs_bytes == 0 ? (size_t)c_capacity : MIN(
+			(size_t)c_capacity,
+			mbs_bytes
 		);
 
 		// Contact of "infinite" capacity -> max. frag. size == MBS
@@ -122,6 +145,10 @@ static inline struct max_fragment_size_result {
 				break;
 		}
 	}
+
+	if (max_frag_size >= INT32_MAX)
+		max_frag_size = INT32_MAX; // "infinite"
+
 	return (struct max_fragment_size_result){
 		payload_capacity < payload_size ? 0 : max_frag_size,
 		payload_capacity,
@@ -129,18 +156,19 @@ static inline struct max_fragment_size_result {
 }
 
 uint8_t router_calculate_fragment_route(
-	struct fragment_route *res, uint32_t size,
-	struct contact_list *contacts, uint32_t preprocessed_size,
+	struct fragment_route *res, uint64_t size,
+	struct contact_list *contacts, uint64_t preprocessed_size,
 	enum bundle_routing_priority priority, uint64_t exp_time_ms,
 	struct contact **excluded_contacts, uint8_t excluded_contacts_count)
 {
 	const uint64_t time_ms = hal_time_get_timestamp_ms();
-	uint32_t cap;
+	uint64_t cap;
 	uint8_t d, i;
 	struct contact *c;
 
+	(void)priority;
+
 	res->contact = NULL;
-	res->preemption_improved = 0;
 	while (contacts != NULL) {
 		c = contacts->data;
 		contacts = contacts->next;
@@ -155,6 +183,9 @@ uint8_t router_calculate_fragment_route(
 		if (c->to_ms <= time_ms)
 			continue;
 		cap = ROUTER_CONTACT_CAPACITY(c, 0);
+		// "infinite" capacity contact
+		if (cap == INT32_MAX)
+			cap = UINT64_MAX;
 		if (preprocessed_size != 0) {
 			if (preprocessed_size >= cap) {
 				preprocessed_size -= cap;
@@ -165,9 +196,6 @@ uint8_t router_calculate_fragment_route(
 			}
 		}
 		if (cap < size) {
-			if ((ROUTER_CONTACT_CAPACITY(c, priority)
-					- preprocessed_size) >= size)
-				res->preemption_improved++;
 			preprocessed_size = 0;
 			continue;
 		}
@@ -179,7 +207,7 @@ uint8_t router_calculate_fragment_route(
 
 static inline void router_get_first_route_nonfrag(
 	struct router_result *res, struct contact_list *contacts,
-	struct bundle *bundle, uint32_t bundle_size,
+	struct bundle *bundle, uint64_t bundle_size,
 	uint64_t expiration_time_ms)
 {
 	res->fragment_results[0].payload_size = bundle->payload_block->length;
@@ -188,28 +216,26 @@ static inline void router_get_first_route_nonfrag(
 		&res->fragment_results[0], bundle_size,
 		contacts, 0, ROUTER_BUNDLE_PRIORITY(bundle), expiration_time_ms,
 		NULL, 0)
-	) {
+	)
 		res->fragments = 1;
-		res->preemption_improved = res->fragment_results[0].preemption_improved;
-	}
 }
 
 static inline void router_get_first_route_frag(
 	struct router_result *res, struct contact_list *contacts,
-	struct bundle *bundle, uint32_t bundle_size,
+	struct bundle *bundle, uint64_t bundle_size,
 	uint64_t expiration_time_ms,
-	uint32_t max_frag_sz, uint32_t first_frag_sz, uint32_t last_frag_sz)
+	uint64_t max_frag_sz, uint64_t first_frag_sz, uint64_t last_frag_sz)
 {
-	uint32_t mid_frag_sz, next_frag_sz, remaining_pay, processed_sz;
-	int32_t min_pay, max_pay;
-	int32_t success, index;
+	uint64_t mid_frag_sz, next_frag_sz, remaining_pay, processed_sz;
+	int64_t min_pay, max_pay;
+	int64_t success, index;
 
 	/* Determine fragment minimum sizes */
 	mid_frag_sz = bundle_get_mid_fragment_min_size(bundle);
 	next_frag_sz = first_frag_sz;
 	if (next_frag_sz > max_frag_sz || last_frag_sz > max_frag_sz) {
-		LOGF_INFO(
-			"Router: Cannot fragment because max. frag. size of %lu bytes is smaller than bundle headers (first = %lu, mid = %lu, last = %lu)",
+		LOGF_DEBUG(
+			"Router: Cannot fragment because max. frag. size of %llu bytes is smaller than bundle headers (first = %llu, mid = %llu, last = %llu)",
 			max_frag_sz,
 			next_frag_sz,
 			mid_frag_sz,
@@ -223,8 +249,8 @@ static inline void router_get_first_route_frag(
 		min_pay = MIN(remaining_pay, RC.fragment_min_payload);
 		max_pay = max_frag_sz - next_frag_sz;
 		if (max_pay < min_pay) {
-			LOGF_INFO(
-				"Router: Cannot fragment because minimum amount of payload (%lu bytes) will not fit in fragment with maximum payload size of %lu bytes",
+			LOGF_DEBUG(
+				"Router: Cannot fragment because minimum amount of payload (%llu bytes) will not fit in fragment with maximum payload size of %llu bytes",
 				min_pay,
 				max_pay
 			);
@@ -236,7 +262,7 @@ static inline void router_get_first_route_frag(
 			remaining_pay = 0;
 		} else {
 			/* Another fragment */
-			max_pay = MIN((int32_t)remaining_pay, max_pay);
+			max_pay = MIN((int64_t)remaining_pay, max_pay);
 			res->fragment_results[res->fragments++].payload_size = max_pay;
 			remaining_pay -= max_pay;
 			next_frag_sz = mid_frag_sz;
@@ -249,7 +275,6 @@ static inline void router_get_first_route_frag(
 
 	/* Determine routes */
 	success = 0;
-	res->preemption_improved = 0;
 	processed_sz = 0;
 	for (index = 0; index < res->fragments; index++) {
 		bundle_size = res->fragment_results[index].payload_size;
@@ -263,28 +288,25 @@ static inline void router_get_first_route_frag(
 			&res->fragment_results[index], bundle_size,
 			contacts, processed_sz, ROUTER_BUNDLE_PRIORITY(bundle),
 			expiration_time_ms, NULL, 0);
-		res->preemption_improved +=
-			res->fragment_results[index].preemption_improved;
 		processed_sz += bundle_size;
 	}
 	if (success != res->fragments)
 		res->fragments = 0;
 }
 
-/* max. ~200 bytes on stack */
 struct router_result router_get_first_route(struct bundle *bundle)
 {
 	const uint64_t expiration_time_ms = bundle_get_expiration_time_ms(
 		bundle
 	);
 	struct router_result res;
-	struct contact_list *contacts =
-		router_lookup_destination(bundle->destination);
+	struct contact_list *contacts = router_lookup_destination(
+		bundle->destination
+	);
 
 	res.fragments = 0;
-	res.preemption_improved = 0;
 	if (contacts == NULL) {
-		LOGF_INFO(
+		LOGF_DEBUG(
 			"Router: Could not determine a node over which the destination \"%s\" for bundle %p is reachable",
 			bundle->destination,
 			bundle
@@ -292,11 +314,11 @@ struct router_result router_get_first_route(struct bundle *bundle)
 		return res;
 	}
 
-	const uint32_t bundle_size = bundle_get_serialized_size(bundle);
-	const uint32_t first_frag_sz = bundle_get_first_fragment_min_size(
+	const uint64_t bundle_size = bundle_get_serialized_size(bundle);
+	const uint64_t first_frag_sz = bundle_get_first_fragment_min_size(
 		bundle
 	);
-	const uint32_t last_frag_sz = bundle_get_last_fragment_min_size(bundle);
+	const uint64_t last_frag_sz = bundle_get_last_fragment_min_size(bundle);
 
 	const struct max_fragment_size_result mrfs =
 		router_get_max_reasonable_fragment_size(
@@ -310,7 +332,7 @@ struct router_result router_get_first_route(struct bundle *bundle)
 
 	if (mrfs.max_fragment_size == 0) {
 		LOGF_DEBUG(
-			"Router: Contact payload capacity (%lu bytes) too low for bundle %p of size %lu bytes (min. frag. sz. = %lu, payload sz. = %lu)",
+			"Router: Contact payload capacity (%llu bytes) too low for bundle %p of size %llu bytes (min. frag. sz. = %llu, payload sz. = %llu)",
 			mrfs.payload_capacity,
 			bundle,
 			bundle_size,
@@ -320,7 +342,7 @@ struct router_result router_get_first_route(struct bundle *bundle)
 		goto finish;
 	} else if (mrfs.max_fragment_size != INT32_MAX) {
 		LOGF_DEBUG(
-			"Router: Determined max. frag size of %lu bytes for bundle %p of size %lu bytes (payload sz. = %lu)",
+			"Router: Determined max. frag size of %lu bytes for bundle %p of size %llu bytes (payload sz. = %llu)",
 			mrfs.max_fragment_size,
 			bundle,
 			bundle_size,
@@ -328,7 +350,7 @@ struct router_result router_get_first_route(struct bundle *bundle)
 		);
 	} else {
 		LOGF_DEBUG(
-			"Router: Determined infinite max. frag size for bundle of size %lu bytes (payload sz. = %lu)",
+			"Router: Determined infinite max. frag size for bundle of size %llu bytes (payload sz. = %llu)",
 			bundle_size,
 			bundle->payload_block->length
 		);
@@ -344,8 +366,8 @@ struct router_result router_get_first_route(struct bundle *bundle)
 			mrfs.max_fragment_size, first_frag_sz, last_frag_sz);
 
 	if (!res.fragments)
-		LOGF_INFO(
-			"Router: No feasible route found for bundle %p to \"%s\" with size of %lu bytes",
+		LOGF_DEBUG(
+			"Router: No feasible route found for bundle %p to \"%s\" with size of %llu bytes",
 			bundle,
 			bundle->destination,
 			bundle_size
@@ -361,69 +383,125 @@ finish:
 	return res;
 }
 
-/* For use with caching of routes */
-struct router_result router_try_reuse(
-	struct router_result route, struct bundle *bundle)
+static size_t get_serialized_size_frag(
+	struct bundle *b,
+	uint64_t frag_offset, uint64_t frag_length)
 {
-	const uint64_t time_ms = hal_time_get_timestamp_ms();
+	uint64_t header_size;
+
+	// Would be a bug - fragment would end after end of bundle.
+	ASSERT(frag_offset + frag_length <= b->payload_block->length);
+
+	if (frag_offset == 0)
+		header_size = bundle_get_first_fragment_min_size(b);
+	else if (frag_offset + frag_length == b->payload_block->length)
+		header_size = bundle_get_last_fragment_min_size(b);
+	else
+		header_size = bundle_get_mid_fragment_min_size(b);
+
+	return header_size + frag_length;
+}
+
+struct router_result router_get_resched_route(
+	struct bundle *bundle,
+	const uint64_t frag_offset, const uint64_t frag_length)
+{
 	const uint64_t expiration_time_ms = bundle_get_expiration_time_ms(
 		bundle
 	);
-	uint32_t remaining_pay = bundle->payload_block->length;
-	uint32_t size, min_cap;
-	struct fragment_route *fr;
-	int32_t f;
+	struct router_result res;
+	struct contact_list *contacts = router_lookup_destination(
+		bundle->destination
+	);
 
-	if (route.fragments == 0)
-		return route;
-
-	/* Not fragmented */
-	if (bundle_must_not_fragment(bundle) || route.fragments == 1) {
-		size = bundle_get_serialized_size(bundle);
-		fr = &route.fragment_results[0];
-		fr->payload_size = remaining_pay;
-		if (fr->contact->to_ms <= time_ms ||
-		    fr->contact->to_ms > expiration_time_ms ||
-		    ROUTER_CONTACT_CAPACITY(fr->contact, 0) < (int32_t)size)
-			route.fragments = 0;
-		return route;
+	res.fragments = 0;
+	if (contacts == NULL) {
+		LOGF_DEBUG(
+			"Router: Could not determine a node over which the destination \"%s\" for re-scheduling bundle %p [%llu, %llu] is reachable",
+			bundle->destination,
+			bundle,
+			frag_offset,
+			frag_offset + frag_length
+		);
+		return res;
 	}
 
-	/* Fragmented */
-	for (f = 0; f < route.fragments; f++) {
-		if (f == 0)
-			size = bundle_get_first_fragment_min_size(bundle);
-		else if (f == route.fragments - 1)
-			size = bundle_get_last_fragment_min_size(bundle);
-		else
-			size = bundle_get_mid_fragment_min_size(bundle);
-		fr = &route.fragment_results[f];
-		min_cap = UINT32_MAX;
-		if (fr->contact->to_ms <= time_ms ||
-		    fr->contact->to_ms > expiration_time_ms ||
-		    (ROUTER_CONTACT_CAPACITY(fr->contact, 0) <
-		     (int32_t)(size + RC.fragment_min_payload))) {
-			route.fragments = 0;
-			return route;
-		}
-		min_cap = MIN(min_cap,
-			ROUTER_CONTACT_CAPACITY(fr->contact, 0)
-			- size);
-		fr->payload_size = MIN(remaining_pay, min_cap);
-		remaining_pay -= fr->payload_size;
-		if (remaining_pay == 0) {
-			route.fragments = f - 1;
-			return route;
-		}
+	const uint64_t bundle_size = get_serialized_size_frag(
+		bundle,
+		frag_offset,
+		frag_length
+	);
+
+	const struct max_fragment_size_result mrfs =
+		router_get_max_reasonable_fragment_size(
+			contacts,
+			bundle_size,
+			bundle_size - frag_length,
+			frag_length,
+			ROUTER_BUNDLE_PRIORITY(bundle),
+			expiration_time_ms
+		);
+
+	if (mrfs.max_fragment_size == 0) {
+		LOGF_DEBUG(
+			"Router: Contact payload capacity (%llu bytes) too low for re-scheduling bundle %p [%llu, %llu] of size %llu bytes",
+			mrfs.payload_capacity,
+			bundle,
+			frag_offset,
+			frag_offset + frag_length,
+			bundle_size
+		);
+		goto finish;
+	} else if (mrfs.max_fragment_size != INT32_MAX) {
+		LOGF_DEBUG(
+			"Router: Determined max. frag size of %lu bytes for re-scheduling bundle %p [%llu, %llu] of size %llu bytes",
+			mrfs.max_fragment_size,
+			bundle,
+			frag_offset,
+			frag_offset + frag_length,
+			bundle_size
+		);
+	} else {
+		LOGF_DEBUG(
+			"Router: Determined infinite max. frag size for re-scheduling bundle %p [%llu, %llu] of size %llu bytes",
+			bundle,
+			frag_offset,
+			frag_offset + frag_length,
+			bundle_size
+		);
 	}
 
-	if (remaining_pay != 0)
-		route.fragments = 0;
-	return route;
+	router_get_first_route_nonfrag(
+		&res,
+		contacts,
+		bundle,
+		bundle_size,
+		expiration_time_ms
+	);
+
+	if (!res.fragments)
+		LOGF_DEBUG(
+			"Router: No feasible route found for re-scheduling bundle %p [%llu, %llu] to \"%s\" with size of %llu bytes",
+			bundle,
+			frag_offset,
+			frag_offset + frag_length,
+			bundle->destination,
+			bundle_size
+		);
+
+finish:
+	while (contacts) {
+		struct contact_list *const tmp = contacts->next;
+
+		free(contacts);
+		contacts = tmp;
+	}
+	return res;
 }
 
 enum ud3tn_result router_add_bundle_to_contact(
-	struct contact *contact, struct bundle *b)
+	struct contact *contact, struct bundle *b,
+	uint64_t frag_offset, uint64_t frag_length)
 {
 	struct routed_bundle_list *new_entry, **cur_entry;
 
@@ -437,6 +515,8 @@ enum ud3tn_result router_add_bundle_to_contact(
 	if (new_entry == NULL)
 		return UD3TN_FAIL;
 	new_entry->data = b;
+	new_entry->frag_offset = frag_offset;
+	new_entry->frag_length = frag_length;
 	new_entry->next = NULL;
 	cur_entry = &contact->contact_bundles;
 	/* Go to end of list (=> FIFO) */
@@ -453,7 +533,11 @@ enum ud3tn_result router_add_bundle_to_contact(
 	if (contact->remaining_capacity_p0 == INT32_MAX)
 		return UD3TN_OK;
 
-	const size_t bundle_size = bundle_get_serialized_size(b);
+	const size_t bundle_size = get_serialized_size_frag(
+		b,
+		frag_offset,
+		frag_length
+	);
 	const enum bundle_routing_priority prio =
 		bundle_get_routing_priority(b);
 
@@ -467,7 +551,8 @@ enum ud3tn_result router_add_bundle_to_contact(
 }
 
 enum ud3tn_result router_remove_bundle_from_contact(
-	struct contact *contact, struct bundle *bundle)
+	struct contact *contact, struct bundle *bundle,
+	uint64_t frag_offset, uint64_t frag_length)
 {
 	struct routed_bundle_list **cur_entry, *tmp;
 
@@ -478,7 +563,10 @@ enum ud3tn_result router_remove_bundle_from_contact(
 	/* Find bundle */
 	while (*cur_entry != NULL) {
 		ASSERT((*cur_entry)->data != NULL);
-		if ((*cur_entry)->data == bundle) {
+		if ((*cur_entry)->data == bundle &&
+			(*cur_entry)->frag_offset == frag_offset &&
+			(*cur_entry)->frag_length == frag_length
+		) {
 			tmp = *cur_entry;
 			*cur_entry = (*cur_entry)->next;
 			free(tmp);
@@ -486,8 +574,11 @@ enum ud3tn_result router_remove_bundle_from_contact(
 			if (contact->remaining_capacity_p0 == INT32_MAX)
 				continue;
 
-			const size_t bundle_size =
-				bundle_get_serialized_size(bundle);
+			const size_t bundle_size = get_serialized_size_frag(
+				bundle,
+				frag_offset,
+				frag_length
+			);
 			const enum bundle_routing_priority prio =
 				bundle_get_routing_priority(bundle);
 

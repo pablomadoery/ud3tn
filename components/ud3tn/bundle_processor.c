@@ -61,6 +61,11 @@ struct bp_context {
 	} *known_bundle_list;
 };
 
+struct fib_update_params {
+	const char *cla_addr;
+	struct bp_context *bp_context;
+};
+
 /* DECLARATIONS */
 
 static inline void handle_signal(
@@ -69,6 +74,9 @@ static inline void handle_signal(
 
 static bool send_fib_to_agent(
 	void *context, const char *node_id,
+	const struct fib_entry *link);
+static bool send_fib_updates_to_agent(
+	void *param, const char *node_id,
 	const struct fib_entry *link);
 
 static enum ud3tn_result bundle_dispatch(
@@ -305,6 +313,7 @@ static inline void handle_signal(
 	struct agent_manager_parameters *aaps;
 	agent_no_t agent_feedback;
 	struct fib_entry *fib_entry;
+	struct fib_update_params fup = { .bp_context = ctx };
 	struct bundle *bundle;
 
 	switch (signal.type) {
@@ -321,13 +330,14 @@ static inline void handle_signal(
 		} else {
 			bundle = signal.bundle;
 		}
+		bundle->forwarding_refcount--;
 		LOGF_DEBUG(
-			"BundleProcessor: TX of bundle %p to %s via %s OK",
+			"BundleProcessor: TX of bundle %p to %s via %s OK (-> %d references)",
 			bundle,
 			signal.peer_node_id,
-			signal.peer_cla_addr
+			signal.peer_cla_addr,
+			bundle->forwarding_refcount
 		);
-		bundle->forwarding_refcount--;
 		// If the handover fails, declare success immediately.
 		if (agent_handover_to_dispatch(
 			ctx->agent_manager,
@@ -351,13 +361,14 @@ static inline void handle_signal(
 		} else {
 			bundle = signal.bundle;
 		}
+		bundle->forwarding_refcount--;
 		LOGF_DEBUG(
-			"BundleProcessor: TX of bundle %p to %s via %s FAILED",
+			"BundleProcessor: TX of bundle %p to %s via %s FAILED (-> %d references)",
 			bundle,
 			signal.peer_node_id,
-			signal.peer_cla_addr
+			signal.peer_cla_addr,
+			bundle->forwarding_refcount
 		);
-		bundle->forwarding_refcount--;
 		if (agent_handover_to_dispatch(
 			ctx->agent_manager,
 			bundle,
@@ -414,7 +425,8 @@ static inline void handle_signal(
 		);
 		fib_entry = fib_insert_link(ctx->fib, signal.peer_cla_addr);
 		fib_entry->status = FIB_LINK_STATUS_ACTIVE;
-		agent_send_fib_info(ctx->agent_manager, fib_entry, NULL, ctx);
+		fup.cla_addr = fib_entry->cla_addr;
+		fib_foreach(ctx->fib, send_fib_updates_to_agent, &fup);
 		free(signal.peer_cla_addr);
 		break;
 	case BP_SIGNAL_LINK_DOWN:
@@ -422,17 +434,13 @@ static inline void handle_signal(
 			"BundleProcessor: Marking link to CLA address \"%s\" as inactive",
 			signal.peer_cla_addr
 		);
-		fib_remove_cla_addr(ctx->fib, signal.peer_cla_addr);
-		fib_entry = malloc(sizeof(struct fib_entry));
-		ASSERT(fib_entry != NULL);
-		if (fib_entry == NULL)
-			break;
-		// allocation ownership moved
-		fib_entry->cla_addr = signal.peer_cla_addr;
+		fib_entry = fib_insert_link(ctx->fib, signal.peer_cla_addr);
 		fib_entry->status = FIB_LINK_STATUS_TEARDOWN;
-		fib_entry->flags = FIB_LINK_FLAG_NONE;
-		agent_send_fib_info(ctx->agent_manager, fib_entry, NULL, ctx);
-		free(fib_entry);
+		fup.cla_addr = fib_entry->cla_addr;
+		fib_foreach(ctx->fib, send_fib_updates_to_agent, &fup);
+		// TODO: This drops the flags associated with the entry. We
+		// should associate the flags with the node, not the CLA addr.
+		fib_remove_cla_addr(ctx->fib, signal.peer_cla_addr);
 		free(signal.peer_cla_addr);
 		break;
 	case BP_SIGNAL_BUNDLE_BDM_DISPATCH:
@@ -686,6 +694,26 @@ static bool send_fib_to_agent(void *context, const char *node_id,
 	struct bp_context *const ctx = context;
 
 	agent_send_fib_info(ctx->agent_manager, link, node_id, ctx);
+	return true;
+}
+
+static bool send_fib_updates_to_agent(
+	void *param, const char *node_id,
+	const struct fib_entry *link)
+{
+	struct fib_update_params *p = param;
+
+	// TODO: Make this more efficient, e.g., by putting a mapping of
+	// CLA address -> EIDs pointing to it into the FIB.
+	if (strcmp(link->cla_addr, p->cla_addr) == 0) {
+		agent_send_fib_info(
+			p->bp_context->agent_manager,
+			link,
+			node_id,
+			p->bp_context
+		);
+	}
+
 	return true;
 }
 
@@ -1332,6 +1360,7 @@ static void bundle_delete(
 /* 5.15 (BPv7-bis) */
 static void bundle_discard(struct bundle *bundle)
 {
+	LOGF_DEBUG("BundleProcessor: Discarding bundle %p", bundle);
 	bundle_drop(bundle);
 }
 

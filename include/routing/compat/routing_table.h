@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
-#ifndef ROUTINGTABLE_H_INCLUDED
-#define ROUTINGTABLE_H_INCLUDED
+#ifndef RTCOMPAT_ROUTINGTABLE_H_INCLUDED
+#define RTCOMPAT_ROUTINGTABLE_H_INCLUDED
 
 #include "ud3tn/bundle.h"
-#include "ud3tn/node.h"
 #include "ud3tn/result.h"
+
+#include "routing/compat/node.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -21,12 +22,14 @@ struct node_table_entry {
 };
 
 typedef void (*reschedule_func_t)(
-	struct bundle *,
-	const void *reschedule_func_context
+	void *context,
+	struct bundle *bundle,
+	uint64_t frag_offset,
+	uint64_t frag_length
 );
 struct rescheduling_handle {
 	reschedule_func_t reschedule_func;
-	const void *reschedule_func_context;
+	void *reschedule_func_context;
 };
 
 enum ud3tn_result routing_table_init(void);
@@ -34,10 +37,6 @@ void routing_table_free(void);
 
 struct node *routing_table_lookup_node(const char *eid);
 struct node_table_entry *routing_table_lookup_eid(const char *eid);
-uint8_t routing_table_lookup_eid_in_nbf(
-	char *eid, struct node **target, uint8_t max);
-uint8_t routing_table_lookup_hot_node(
-	struct node **target, uint8_t max);
 
 bool routing_table_add_node(
 	struct node *new_node, struct rescheduling_handle rescheduler);
@@ -54,4 +53,4 @@ void routing_table_delete_contact(struct contact *contact);
 void routing_table_contact_passed(
 	struct contact *contact, struct rescheduling_handle rescheduler);
 
-#endif /* ROUTINGTABLE_H_INCLUDED */
+#endif // RTCOMPAT_ROUTINGTABLE_H_INCLUDED

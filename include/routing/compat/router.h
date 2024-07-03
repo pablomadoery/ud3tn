@@ -1,21 +1,22 @@
 // SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
-#ifndef ROUTER_H_INCLUDED
-#define ROUTER_H_INCLUDED
+#ifndef RTCOMPAT_ROUTER_H_INCLUDED
+#define RTCOMPAT_ROUTER_H_INCLUDED
 
 #include "platform/hal_types.h"
 
 #include "ud3tn/bundle.h"
 #include "ud3tn/common.h"
-#include "ud3tn/contact_manager.h"
-#include "ud3tn/node.h"
-#include "ud3tn/routing_table.h"
+
+#include "routing/compat/contact_manager.h"
+#include "routing/compat/node.h"
+#include "routing/compat/routing_table.h"
 
 #include <stddef.h>
 #include <stdint.h>
 
 // Maximum number of fragments created by the router.
 #ifndef ROUTER_MAX_FRAGMENTS
-#define ROUTER_MAX_FRAGMENTS 10
+#define ROUTER_MAX_FRAGMENTS 512
 #endif // ROUTER_MAX_FRAGMENTS
 
 // Default maximum bundle size.
@@ -28,29 +29,20 @@
 #define FRAGMENT_MIN_PAYLOAD 8
 #endif // FRAGMENT_MIN_PAYLOAD
 
-// Below this, the default route will be used
-#ifndef ROUTER_MIN_CONTACTS_HTAB
-#define ROUTER_MIN_CONTACTS_HTAB 10
-#endif // ROUTER_MIN_CONTACTS_HTAB
-
 struct router_config {
 	size_t global_mbs;
 	uint16_t fragment_min_payload;
-	uint8_t router_min_contacts_htab;
-	uint8_t router_min_contacts_nbf;
 };
 
 struct fragment_route {
-	uint32_t payload_size;
+	uint64_t payload_size;
 	struct contact *contact;
-	uint8_t preemption_improved;
 };
 
 /* With MAX_FRAGMENTS = 3 and MAX_CONTACTS = 5: 92 bytes on stack */
 struct router_result {
 	struct fragment_route fragment_results[ROUTER_MAX_FRAGMENTS];
 	int32_t fragments;
-	uint8_t preemption_improved;
 };
 
 #define ROUTER_BUNDLE_PRIORITY(bundle) (bundle_get_routing_priority(bundle))
@@ -62,19 +54,22 @@ void router_update_config(struct router_config config);
 
 struct contact_list *router_lookup_destination(char *dest);
 uint8_t router_calculate_fragment_route(
-	struct fragment_route *res, uint32_t size,
-	struct contact_list *contacts, uint32_t preprocessed_size,
+	struct fragment_route *res, uint64_t size,
+	struct contact_list *contacts, uint64_t preprocessed_size,
 	enum bundle_routing_priority priority, uint64_t exp_time,
 	struct contact **excluded_contacts, uint8_t excluded_contacts_count);
 
 struct router_result router_get_first_route(struct bundle *bundle);
-struct router_result router_try_reuse(
-	struct router_result route, struct bundle *bundle);
+struct router_result router_get_resched_route(
+	struct bundle *bundle,
+	const uint64_t frag_offset, const uint64_t frag_length);
 
 enum ud3tn_result router_add_bundle_to_contact(
-	struct contact *contact, struct bundle *b);
+	struct contact *contact, struct bundle *b,
+	uint64_t frag_offset, uint64_t frag_length);
 enum ud3tn_result router_remove_bundle_from_contact(
-	struct contact *contact, struct bundle *bundle);
+	struct contact *contact, struct bundle *bundle,
+	uint64_t frag_offset, uint64_t frag_length);
 
 /* BP-side API */
 
@@ -91,23 +86,4 @@ struct router_command {
 	struct node *data;
 };
 
-struct bundle_tx_result {
-	char *peer_cla_addr;
-	struct bundle *bundle;
-};
-
-enum router_result_status {
-	ROUTER_RESULT_OK,
-	ROUTER_RESULT_NO_ROUTE,
-	ROUTER_RESULT_NO_TIMELY_CONTACTS,
-	ROUTER_RESULT_NO_MEMORY,
-	ROUTER_RESULT_EXPIRED,
-};
-
-enum ud3tn_result router_process_command(
-	struct router_command *command,
-	struct rescheduling_handle rescheduler);
-enum router_result_status router_route_bundle(
-	struct bundle *b);
-
-#endif /* ROUTER_H_INCLUDED */
+#endif /* RTCOMPAT_ROUTER_H_INCLUDED */

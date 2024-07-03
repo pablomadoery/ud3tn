@@ -16,6 +16,7 @@ $(eval $(call addComponentWithRules,components/bundle7))
 $(eval $(call addComponentWithRules,components/cla))
 $(eval $(call addComponentWithRules,components/cla/$(PLATFORM)))
 $(eval $(call addComponentWithRules,components/platform/$(PLATFORM)))
+$(eval $(call addComponentWithRules,components/routing/compat))
 $(eval $(call addComponentWithRules,components/spp))
 $(eval $(call addComponentWithRules,components/ud3tn))
 

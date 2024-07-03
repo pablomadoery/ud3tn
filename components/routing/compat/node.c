@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
+#include "routing/compat/node.h"
+
 #include "ud3tn/common.h"
-#include "ud3tn/node.h"
 #include "ud3tn/result.h"
 
 #include "platform/hal_time.h"
@@ -51,9 +52,9 @@ struct contact *contact_create(struct node *node)
 	ret->remaining_capacity_p0 = 0;
 	ret->remaining_capacity_p1 = 0;
 	ret->remaining_capacity_p2 = 0;
+	ret->link_active = false;
 	ret->contact_endpoints = NULL;
 	ret->contact_bundles = NULL;
-	ret->active = 0;
 	return ret;
 }
 
@@ -65,7 +66,6 @@ static void free_contact_internal(
 
 	if (contact == NULL)
 		return;
-	ASSERT(contact->active == 0);
 	if (free_eid_list) {
 		cur_eid = contact->contact_endpoints;
 		while (cur_eid != NULL)
@@ -419,10 +419,6 @@ struct contact_list *contact_list_difference(
 						*cur_slot = l->next;
 						l->next = *deleted;
 						*deleted = l;
-					} else if ((*cur_slot)->data->active) {
-						l = *cur_slot;
-						*cur_slot = l->next;
-						free(l);
 					} else {
 						*cur_slot = contact_list_free_internal(
 							*cur_slot,

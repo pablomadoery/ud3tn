@@ -133,7 +133,8 @@ def test_re_scheduling_drop_smtcp_bundle7():
                 incoming_eid,
                 payload_data,
             ))
-            # Wait 1s (between ct), then, drop 1st contact -> re-scheduling
+            # Wait 1s (between ct), then, drop 2nd contact first and 1st
+            # contact afterwards -> re-scheduling becomes impossible -> drop
             time.sleep(1)
             _drop_contact(conn, serialize_func, c2)
             _drop_contact(conn, serialize_func, c1)

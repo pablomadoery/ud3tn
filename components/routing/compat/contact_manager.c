@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
+#include "routing/compat/contact_manager.h"
+#include "routing/compat/node.h"
+#include "routing/compat/routing_table.h"
+
 #include "ud3tn/common.h"
-#include "ud3tn/contact_manager.h"
-#include "ud3tn/node.h"
-#include "ud3tn/routing_table.h"
 
 #include "cla/cla.h"
 #include "cla/cla_contact_tx_task.h"
@@ -28,9 +29,9 @@ struct contact_manager_task_parameters {
 };
 
 struct contact_info {
-	struct contact *contact;
 	char *eid;
 	char *cla_addr;
+	uint64_t to_ms;
 };
 
 struct contact_manager_context {
@@ -46,7 +47,9 @@ static bool contact_active(
 	int8_t i;
 
 	for (i = 0; i < ctx->current_contact_count; i++) {
-		if (ctx->current_contacts[i].contact == contact)
+		if (!strcmp(ctx->current_contacts[i].eid, contact->node->eid) &&
+			ctx->current_contacts[i].to_ms == contact->to_ms
+		)
 			return true;
 	}
 	return false;
@@ -61,11 +64,8 @@ static int8_t remove_expired_contacts(
 	int8_t i, c, removed = 0;
 
 	for (i = ctx->current_contact_count - 1; i >= 0; i--) {
-		if (ctx->current_contacts[i].contact->to_ms <=
-		    current_timestamp_ms) {
+		if (ctx->current_contacts[i].to_ms <= current_timestamp_ms) {
 			ASSERT(i <= MAX_CONCURRENT_CONTACTS);
-			/* Unset "active" constraint */
-			ctx->current_contacts[i].contact->active = 0;
 			/* The TX task takes care of re-scheduling */
 			list[removed++] = ctx->current_contacts[i];
 			/* If it's not the last element, we have to move mem */
@@ -97,26 +97,23 @@ static uint8_t check_upcoming(
 		return 0;
 	}
 
-	/* Set "active" constraint, "blocking" the contact */
-	c->active = 1;
-
 	/* Add contact */
-	ctx->current_contacts[ctx->current_contact_count].contact = c;
 	ctx->current_contacts[ctx->current_contact_count].eid = strdup(
 		c->node->eid
 	);
 	if (!ctx->current_contacts[ctx->current_contact_count].eid) {
-		LOG_ERROR("ContactManager: Failed to copy EID");
+		LOG_WARN("ContactManager: Failed to copy EID");
 		return 0;
 	}
 	ctx->current_contacts[ctx->current_contact_count].cla_addr = strdup(
 		c->node->cla_addr
 	);
 	if (!ctx->current_contacts[ctx->current_contact_count].cla_addr) {
-		LOG_ERROR("ContactManager: Failed to copy CLA address");
+		LOG_WARN("ContactManager: Failed to copy CLA address");
 		free(ctx->current_contacts[ctx->current_contact_count].eid);
 		return 0;
 	}
+	ctx->current_contacts[ctx->current_contact_count].to_ms = c->to_ms;
 	list[index] = ctx->current_contacts[ctx->current_contact_count];
 	ctx->current_contact_count++;
 
@@ -162,121 +159,20 @@ static int8_t process_upcoming_list(
 	return added;
 }
 
-static int hand_over_contact_bundles(
-	struct contact_manager_context *const ctx, Semaphore_t semphr, int8_t i)
+static void check_for_contacts(
+	struct contact_manager_context *const ctx,
+	struct contact_list **contact_list,
+	Semaphore_t semphr, QueueIdentifier_t bp_queue)
 {
-	struct contact_info cinfo = ctx->current_contacts[i];
+	struct contact_info added_contacts[MAX_CONCURRENT_CONTACTS];
+	struct contact_info removed_contacts[MAX_CONCURRENT_CONTACTS];
+	const uint64_t current_timestamp_ms = hal_time_get_timestamp_ms();
+
+	ASSERT(semphr != NULL);
+	ASSERT(bp_queue != NULL);
 
 	hal_semaphore_take_blocking(semphr);
 
-	// NOTE: cinfo.contact MAY not be valid at this point!
-	struct node_table_entry *n = routing_table_lookup_eid(cinfo.eid);
-	struct contact_list *cl = (n != NULL) ? n->contacts : NULL;
-	bool found = false;
-
-	while (cl) {
-		if (cl->data == cinfo.contact) {
-			found = true;
-			break;
-		}
-		cl = cl->next;
-	}
-
-	if (!found) {
-		LOGF_WARN(
-			"ContactManager: Could not find contact %p to \"%s\" via \"%s\", discarding record",
-			cinfo.contact,
-			cinfo.eid,
-			cinfo.cla_addr
-		);
-		// Remove invalid contact info
-		free(cinfo.eid);
-		free(cinfo.cla_addr);
-		if (i < ctx->current_contact_count - 1) {
-			memmove(
-				&ctx->current_contacts[i],
-				&ctx->current_contacts[i + 1],
-				sizeof(struct contact_info) * (
-					ctx->current_contact_count - 1 - i
-				)
-			);
-		}
-		ctx->current_contact_count--;
-		hal_semaphore_release(semphr);
-		return 0;
-	}
-
-	// Contact found and valid -> continue!
-	if (cinfo.contact->contact_bundles == NULL) {
-		hal_semaphore_release(semphr);
-		return 1;
-	}
-
-	ASSERT(cinfo.cla_addr != NULL);
-	// Try to obtain a handler
-	struct cla_config *cla_config = cla_config_get(cinfo.cla_addr);
-
-	if (!cla_config) {
-		LOGF_WARN(
-			"ContactManager: Could not obtain CLA for address \"%s\"",
-			cinfo.cla_addr
-		);
-		hal_semaphore_release(semphr);
-		return 1;
-	}
-
-	struct cla_tx_queue tx_queue = cla_config->vtable->cla_get_tx_queue(
-		cla_config,
-		cinfo.eid,
-		cinfo.cla_addr
-	);
-
-	if (!tx_queue.tx_queue_handle) {
-		LOGF_WARN(
-			"ContactManager: Could not obtain queue for TX to \"%s\" via \"%s\"",
-			cinfo.eid,
-			cinfo.cla_addr
-		);
-		// Re-scheduling will be done by routerTask or transmission will
-		// occur after signal of new connection.
-		hal_semaphore_release(semphr);
-		return 1;
-	}
-
-	LOGF_INFO(
-		"ContactManager: Queuing bundles for contact with \"%s\".",
-		cinfo.eid
-	);
-
-	struct cla_contact_tx_task_command command = {
-		.type = TX_COMMAND_BUNDLES,
-		// Take over the bundles as we can now push them into the queue
-		// that is protected by the CLA semaphore.
-		.bundles = cinfo.contact->contact_bundles,
-	};
-
-	// Ensure the Router does not interfere. We own the list now and the
-	// TX task will free it.
-	cinfo.contact->contact_bundles = NULL;
-	// Now we can also let the BP do its thing again...
-	hal_semaphore_release(semphr);
-	// NOTE: From now on, cinfo.contact MAY become invalid again!
-
-	command.cla_address = strdup(cinfo.cla_addr);
-	hal_queue_push_to_back(tx_queue.tx_queue_handle, &command);
-	hal_semaphore_release(tx_queue.tx_queue_sem); // taken by get_tx_queue
-
-	return 1;
-}
-
-static uint8_t check_for_contacts(
-	struct contact_manager_context *const ctx,
-	struct contact_list *contact_list,
-	struct contact_info removed_contacts[])
-{
-	int8_t i;
-	static struct contact_info added_contacts[MAX_CONCURRENT_CONTACTS];
-	const uint64_t current_timestamp_ms = hal_time_get_timestamp_ms();
 	const int8_t removed_count = remove_expired_contacts(
 		ctx,
 		current_timestamp_ms,
@@ -284,102 +180,70 @@ static uint8_t check_for_contacts(
 	);
 	const int8_t added_count = process_upcoming_list(
 		ctx,
-		contact_list,
+		*contact_list, // dereference only when we have the semaphore!
 		current_timestamp_ms,
 		added_contacts
 	);
 
+	hal_semaphore_release(semphr);
 	ASSERT(ctx->next_contact_time_ms > current_timestamp_ms);
 
-	for (i = 0; i < added_count; i++) {
+	for (int8_t i = 0; i < added_count; i++) {
 		LOGF_INFO(
-			"ContactManager: Scheduled contact with \"%s\" started (%p).",
-			added_contacts[i].eid,
-			added_contacts[i].contact
+			"ContactManager: Scheduled contact with \"%s\" started.",
+			added_contacts[i].eid
 		);
 
-		struct cla_config *cla_config = cla_config_get(
-			added_contacts[i].cla_addr
+		struct fib_association *req = malloc(
+			sizeof(struct fib_association)
 		);
 
-		if (!cla_config) {
-			LOGF_WARN(
-				"ContactManager: Could not obtain CLA for address \"%s\"",
-				added_contacts[i].cla_addr
-			);
-		} else {
-			cla_config->vtable->cla_start_scheduled_contact(
-				cla_config,
-				added_contacts[i].eid,
-				added_contacts[i].cla_addr
-			);
-		}
+		if (!req)
+			break;
+
+		req->status = FIB_LINK_STATUS_ACTIVE;
+		req->flags = FIB_LINK_FLAG_NONE;
+		req->node_id = strdup(added_contacts[i].eid);
+		req->cla_addr = strdup(added_contacts[i].cla_addr);
+
+		bundle_processor_inform(
+			bp_queue,
+			(struct bundle_processor_signal){
+				.type = BP_SIGNAL_FIB_UPDATE_REQUEST,
+				.fib_request = req,
+			}
+		);
+
+		// cppcheck-suppress memleak
 	}
-	for (i = 0; i < removed_count; i++) {
+	for (int8_t i = 0; i < removed_count; i++) {
 		LOGF_INFO(
-			"ContactManager: Scheduled contact with \"%s\" ended (%p).",
-			removed_contacts[i].eid,
-			removed_contacts[i].contact
+			"ContactManager: Scheduled contact with \"%s\" ended.",
+			removed_contacts[i].eid
 		);
 
-		struct cla_config *cla_config = cla_config_get(
-			removed_contacts[i].cla_addr
+		struct fib_association *req = malloc(
+			sizeof(struct fib_association)
 		);
 
-		if (!cla_config) {
-			LOGF_WARN(
-				"ContactManager: Could not obtain CLA for address \"%s\"",
-				removed_contacts[i].cla_addr
-			);
-		} else {
-			cla_config->vtable->cla_end_scheduled_contact(
-				cla_config,
-				removed_contacts[i].eid,
-				removed_contacts[i].cla_addr
-			);
-		}
-		free(removed_contacts[i].eid);
-		free(removed_contacts[i].cla_addr);
-	}
-	return removed_count;
-}
+		if (!req)
+			break;
 
-/* We assume that contact_list will not change. */
-static void manage_contacts(
-	struct contact_manager_context *const ctx,
-	struct contact_list **contact_list, enum contact_manager_signal signal,
-	Semaphore_t semphr, QueueIdentifier_t bp_queue)
-{
-	struct contact_info removed_list[MAX_CONCURRENT_CONTACTS];
-	int8_t removed, i;
+		req->status = FIB_LINK_STATUS_TEARDOWN;
+		req->flags = FIB_LINK_FLAG_NONE;
+		req->node_id = removed_contacts[i].eid;
+		req->cla_addr = removed_contacts[i].cla_addr;
 
-	ASSERT(semphr != NULL);
-	ASSERT(bp_queue != NULL);
+		bundle_processor_inform(
+			bp_queue,
+			(struct bundle_processor_signal){
+				.type = BP_SIGNAL_FIB_UPDATE_REQUEST,
+				.fib_request = req,
+			}
+		);
 
-	// NOTE: CM_SIGNAL_UNKNOWN has both flags
-	if (HAS_FLAG(signal, CM_SIGNAL_UPDATE_CONTACT_LIST)) {
-		hal_semaphore_take_blocking(semphr);
-		removed = check_for_contacts(ctx, *contact_list, removed_list);
-		hal_semaphore_release(semphr);
-		for (i = 0; i < removed; i++) {
-			/* The contact has to be deleted first... */
-			bundle_processor_inform(
-				bp_queue,
-				(struct bundle_processor_signal) {
-					.type = BP_SIGNAL_CONTACT_OVER,
-					.contact = removed_list[i].contact,
-				}
-			);
-		}
-	}
-
-	// NOTE: CM_SIGNAL_UNKNOWN has both flags
-	if (HAS_FLAG(signal, CM_SIGNAL_PROCESS_CURRENT_BUNDLES)) {
-		for (int8_t i = 0; i < ctx->current_contact_count; ) {
-			// NOTE this may either return 1 or 0, the latter if it
-			// deleted an item & modified ctx->current_contact_count
-			i += hand_over_contact_bundles(ctx, semphr, i);
-		}
+		removed_contacts[i].eid = NULL;
+		removed_contacts[i].cla_addr = NULL;
 	}
 }
 
@@ -387,7 +251,7 @@ static void contact_manager_task(void *cm_parameters)
 {
 	struct contact_manager_task_parameters *parameters =
 		(struct contact_manager_task_parameters *)cm_parameters;
-	enum contact_manager_signal signal = CM_SIGNAL_NONE;
+	int signal;
 	uint64_t cur_time_ms, next_time_ms;
 	int64_t delay_ms;
 	struct contact_manager_context ctx = {
@@ -400,16 +264,12 @@ static void contact_manager_task(void *cm_parameters)
 		abort();
 	}
 	for (;;) {
-		if (signal != CM_SIGNAL_NONE) {
-			manage_contacts(
-				&ctx,
-				parameters->contact_list_ptr,
-				signal,
-				parameters->semaphore,
-				parameters->bp_queue
-			);
-		}
-		signal = CM_SIGNAL_UNKNOWN;
+		check_for_contacts(
+			&ctx,
+			parameters->contact_list_ptr,
+			parameters->semaphore,
+			parameters->bp_queue
+		);
 		cur_time_ms = hal_time_get_timestamp_ms();
 		delay_ms = -1; // infinite blocking on queue
 		if (ctx.next_contact_time_ms < UINT64_MAX) {
@@ -450,7 +310,7 @@ struct contact_manager_params contact_manager_start(
 	if (semaphore == NULL)
 		return ret;
 	hal_semaphore_release(semaphore);
-	queue = hal_queue_create(1, sizeof(enum contact_manager_signal));
+	queue = hal_queue_create(1, sizeof(int));
 	if (queue == NULL) {
 		hal_semaphore_delete(semaphore);
 		return ret;

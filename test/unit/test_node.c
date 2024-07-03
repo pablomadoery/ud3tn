@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
-#include "ud3tn/node.h"
+#include "routing/compat/node.h"
 
 #include "platform/hal_time.h"
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
 #include "ud3tn/bundle_processor.h"
-#include "ud3tn/node.h"
-#include "ud3tn/routing_table.h"
+#include "routing/compat/node.h"
+#include "routing/compat/routing_table.h"
 
 #include "util/llsort.h"
 
@@ -41,10 +41,14 @@ static struct contact *c1, *c2, *c3, *c5, *c6, *c7,
 
 static struct rescheduling_handle rescheduler;
 
-static void rescheduling_mock(struct bundle *b, const void *ctx)
+static void rescheduling_mock(
+	void *ctx, struct bundle *b,
+	uint64_t frag_offset, uint64_t frag_length)
 {
 	(void)b;
 	(void)ctx;
+	(void)frag_offset;
+	(void)frag_length;
 }
 
 TEST_SETUP(routingTable)

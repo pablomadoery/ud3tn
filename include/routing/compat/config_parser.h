@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
-#ifndef CONFIGPARSER_H_INCLUDED
-#define CONFIGPARSER_H_INCLUDED
+#ifndef RTCOMPAT_CONFIGPARSER_H_INCLUDED
+#define RTCOMPAT_CONFIGPARSER_H_INCLUDED
 
 #include "ud3tn/parser.h"
 #include "ud3tn/result.h"
-#include "ud3tn/router.h"
+
+#include "routing/compat/router.h"
 
 #include <stdint.h>
 
@@ -39,8 +40,6 @@ enum config_parser_stage {
 
 struct config_parser {
 	struct parser *basedata;
-	void (*send_callback)(void *, struct router_command *);
-	void *send_param;
 	enum config_parser_stage stage;
 	struct router_command *router_command;
 	int current_index;
@@ -49,11 +48,9 @@ struct config_parser {
 	struct contact_list *current_contact;
 };
 
-struct parser *config_parser_init(
-	struct config_parser *parser,
-	void (*send_callback)(void *, struct router_command *), void *param);
+struct parser *config_parser_init(struct config_parser *parser);
 size_t config_parser_read(struct config_parser *parser,
 	const uint8_t *buffer, size_t length);
 enum ud3tn_result config_parser_reset(struct config_parser *parser);
 
-#endif /* CONFIGPARSER_H_INCLUDED */
+#endif // RTCOMPAT_CONFIGPARSER_H_INCLUDED

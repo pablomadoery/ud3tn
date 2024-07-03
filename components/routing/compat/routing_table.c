@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
+#include "routing/compat/node.h"
+#include "routing/compat/router.h"
+#include "routing/compat/routing_table.h"
+
 #include "ud3tn/bundle.h"
 #include "ud3tn/common.h"
-#include "ud3tn/node.h"
-#include "ud3tn/router.h"
-#include "ud3tn/routing_table.h"
 #include "ud3tn/simplehtab.h"
 
 #include <stdbool.h>
@@ -86,23 +87,6 @@ struct node_table_entry *routing_table_lookup_eid(const char *eid)
 	return (struct node_table_entry *)htab_get(&eid_table, eid);
 }
 
-
-uint8_t routing_table_lookup_hot_node(
-	struct node **target, uint8_t max)
-{
-	struct node_list *cur = node_list;
-	uint8_t c = 0;
-
-	while (cur != NULL) {
-		if (HAS_FLAG(cur->node->flags, NODE_FLAG_INTERNET_ACCESS)) {
-			target[c] = cur->node;
-			if (++c == max)
-				break;
-		}
-		cur = cur->next;
-	}
-	return c;
-}
 
 /* NODE LIST MODIFICATION */
 static void add_node_to_tables(struct node *node);
@@ -235,7 +219,7 @@ bool routing_table_delete_node(
 {
 	struct node_list **entry_ptr, *old_node_entry;
 	struct node *cur_node;
-	struct contact_list *modified = NULL, *deleted = NULL, *next, *tmp;
+	struct contact_list *modified = NULL, *deleted = NULL, *next;
 
 	entry_ptr = get_node_entry_ptr_by_eid(new_node->eid);
 	if (entry_ptr != NULL) {
@@ -258,6 +242,8 @@ bool routing_table_delete_node(
 			cur_node->contacts = contact_list_difference(
 				cur_node->contacts, new_node->contacts,
 				&modified, &deleted);
+			/* Add node again before re-scheduling bundles */
+			add_node_to_tables(cur_node);
 			/* Process modified contacts */
 			while (modified != NULL) {
 				reschedule_bundles(
@@ -270,15 +256,8 @@ bool routing_table_delete_node(
 			while (deleted != NULL) {
 				reschedule_bundles(
 					deleted->data, rescheduler);
-				if (deleted->data->active) {
-					tmp = deleted;
-					deleted = tmp->next;
-					free(tmp);
-				} else {
-					deleted = contact_list_free(deleted);
-				}
+				deleted = contact_list_free(deleted);
 			}
-			add_node_to_tables(cur_node);
 			free_node(new_node);
 		}
 		return true;
@@ -349,16 +328,6 @@ static void remove_node_from_tables(struct node *node, bool drop_contacts,
 		if (drop_contacts) {
 			reschedule_bundles(cur_contact->data,
 					   rescheduler);
-			// If the contact is active, un-associate it to prevent
-			// freeing it right now.
-			if (cur_contact->data->active) {
-				cur_contact->data->node = NULL;
-				*cur_slot = cur_contact->next;
-				free(cur_contact);
-				// List item was replaced by next item,
-				// process this one now...
-				continue;
-			}
 		}
 		cur_slot = &(*cur_slot)->next;
 	}
@@ -486,8 +455,10 @@ void routing_table_contact_passed(
 	if (contact->node != NULL) {
 		while (contact->contact_bundles != NULL) {
 			rescheduler.reschedule_func(
+				rescheduler.reschedule_func_context,
 				contact->contact_bundles->data,
-				rescheduler.reschedule_func_context
+				contact->contact_bundles->frag_offset,
+				contact->contact_bundles->frag_length
 			);
 			tmp = contact->contact_bundles->next;
 			free(contact->contact_bundles);
@@ -502,19 +473,27 @@ void routing_table_contact_passed(
 static void reschedule_bundles(
 	struct contact *contact, struct rescheduling_handle rescheduler)
 {
-	struct bundle *b;
-
 	ASSERT(contact != NULL);
 	if (!contact)
 		return;
 
 	/* Empty the bundle list and queue them in for re-scheduling */
 	while (contact->contact_bundles != NULL) {
-		b = contact->contact_bundles->data;
-		router_remove_bundle_from_contact(contact, b);
+		struct bundle *const bdl = contact->contact_bundles->data;
+		const uint64_t f_offset = contact->contact_bundles->frag_offset;
+		const uint64_t f_length = contact->contact_bundles->frag_length;
+
+		router_remove_bundle_from_contact(
+			contact,
+			bdl,
+			f_offset,
+			f_length
+		);
 		rescheduler.reschedule_func(
-			b,
-			rescheduler.reschedule_func_context
+			rescheduler.reschedule_func_context,
+			bdl,
+			f_offset,
+			f_length
 		);
 	}
 }

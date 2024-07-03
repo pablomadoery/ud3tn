@@ -58,6 +58,7 @@ const struct ud3tn_cmdline_options *parse_cmdline(int argc, char *argv[])
 	result->aap2_socket = NULL;
 	result->aap2_bdm_secret = NULL;
 	result->bundle_version = DEFAULT_BUNDLE_VERSION;
+	result->external_dispatch = false;
 	result->status_reporting = false;
 	result->allow_remote_configuration = false;
 	result->exit_immediately = false;
@@ -69,7 +70,7 @@ const struct ud3tn_cmdline_options *parse_cmdline(int argc, char *argv[])
 	result->eid = NULL;
 	result->cla_options = NULL;
 
-	const char *GETOPT_SHORTOPTS = ":a:b:c:e:l:L:m:p:s:S:x:rRhu";
+	const char *GETOPT_SHORTOPTS = ":a:b:c:e:l:L:m:p:s:S:x:rRhud";
 	int option_index = 0;
 
 	if (!argv || argc <= 1)
@@ -99,6 +100,9 @@ const struct ud3tn_cmdline_options *parse_cmdline(int argc, char *argv[])
 				return NULL;
 			}
 			result->cla_options = strdup(optarg);
+			break;
+		case 'd':
+			result->external_dispatch = true;
 			break;
 		case 'e':
 			if (!optarg || validate_local_eid(optarg) != UD3TN_OK ||
@@ -261,6 +265,7 @@ static void shorten_long_cli_options(const int argc, char *argv[])
 		{"--bp-version", "-b"},
 		{"--cla", "-c"},
 		{"--eid", "-e"},
+		{"--external-dispatch", "-d"},
 		{"--help", "-h"},
 		{"--lifetime", "-l"},
 		{"--max-bundle-size", "-m"},
@@ -287,7 +292,8 @@ static void print_usage_text(void)
 	const char *usage_text = "Usage: ud3tn\n"
 		"    [-a HOST, --aap-host HOST] [-p PORT, --aap-port PORT]\n"
 		"    [-b 6|7, --bp-version 6|7] [-c CLA_OPTIONS, --cla CLA_OPTIONS]\n"
-		"    [-e EID, --eid EID] [-h, --help] [-l SECONDS, --lifetime SECONDS]\n"
+		"    [-d, --external-dispatch] [-e EID, --eid EID]\n"
+		"    [-h, --help] [-l SECONDS, --lifetime SECONDS]\n"
 		"    [-m BYTES, --max-bundle-size BYTES] [-r, --status-reports]\n"
 		"    [-R, --allow-remote-config] [-L " LOG_LEVELS ", --log-level " LOG_LEVELS "]\n"
 		"    [-s PATH --aap-socket PATH] [-S PATH --aap2-socket PATH]\n"
@@ -305,6 +311,7 @@ static void print_help_text(void)
 		"  -b, --bp-version 6|7        bundle protocol version of bundles created via AAP\n"
 		"  -c, --cla CLA_OPTIONS       configure the CLA subsystem according to the\n"
 		"                                syntax documented in the man page\n"
+		"  -d, --external-dispatch     do not load the internal minimal router, allow for using an AAP 2.0 BDM\n"
 		"  -e, --eid EID               local endpoint identifier\n"
 		"  -h, --help                  print this text and exit\n"
 		"  -l, --lifetime SECONDS      lifetime of bundles created via AAP\n"

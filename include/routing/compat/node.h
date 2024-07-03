@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
-#ifndef NODE_H_INCLUDED
-#define NODE_H_INCLUDED
+#ifndef RTCOMPAT_NODE_H_INCLUDED
+#define RTCOMPAT_NODE_H_INCLUDED
 
 #include "ud3tn/bundle.h"
 #include "ud3tn/result.h"
@@ -9,6 +9,8 @@
 
 struct routed_bundle_list {
 	struct bundle *data;
+	uint64_t frag_offset;
+	uint64_t frag_length;
 	struct routed_bundle_list *next;
 };
 
@@ -21,9 +23,9 @@ struct contact {
 	int32_t remaining_capacity_p0;
 	int32_t remaining_capacity_p1;
 	int32_t remaining_capacity_p2;
+	bool link_active;
 	struct endpoint_list *contact_endpoints;
 	struct routed_bundle_list *contact_bundles;
-	int8_t active;
 };
 
 struct contact_list {
@@ -93,4 +95,4 @@ int add_contact_to_ordered_list(
 int remove_contact_from_list(
 	struct contact_list **list, struct contact *contact);
 
-#endif // NODE_H_INCLUDED
+#endif // RTCOMPAT_NODE_H_INCLUDED

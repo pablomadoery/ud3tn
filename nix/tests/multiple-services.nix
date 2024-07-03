@@ -57,6 +57,7 @@
         logLevel = 3;
         maxBundleSize = 4294967295; # u32_max
         statusReports = true;
+        externalDispatch = true;
       };
     };
   };

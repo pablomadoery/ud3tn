@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
-#include "agents/config_parser.h"
+#include "routing/compat/config_parser.h"
+#include "routing/compat/node.h"
+#include "routing/compat/router.h"
 
 #include "platform/hal_io.h"
 
 #include "ud3tn/eid.h"
-#include "ud3tn/node.h"
-#include "ud3tn/router.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -32,8 +32,6 @@ static const uint8_t COMMAND_END_MARKER = ';';
 static const uint8_t DEFAULT_EID_BUFFER_SIZE = 16;
 static const uint8_t DEFAULT_CLA_ADDR_BUFFER_SIZE = 21;
 static const uint8_t DEFAULT_INT_BUFFER_SIZE = 16;
-
-static void send_router_command(struct config_parser *parser);
 
 static void begin_read_data_eid(
 	struct config_parser *parser, struct endpoint_list **target)
@@ -473,9 +471,6 @@ static void config_parser_read_byte(struct config_parser *parser, uint8_t byte)
 	} else {
 		read_command(parser, *(char *)(&byte));
 	}
-
-	if (parser->basedata->status == PARSER_STATUS_DONE)
-		send_router_command(parser);
 }
 
 size_t config_parser_read(struct config_parser *parser,
@@ -484,7 +479,6 @@ size_t config_parser_read(struct config_parser *parser,
 	size_t i = 0;
 
 	while (i < length) {
-		config_parser_read_byte(parser, buffer[i]);
 		if (parser->basedata->status != PARSER_STATUS_GOOD &&
 		    parser->basedata->status != PARSER_STATUS_DONE) {
 			LOGF_WARN(
@@ -495,7 +489,10 @@ size_t config_parser_read(struct config_parser *parser,
 			config_parser_reset(parser);
 			return length;
 		}
+		config_parser_read_byte(parser, buffer[i]);
 		i++;
+		if (parser->basedata->status == PARSER_STATUS_DONE)
+			break;
 	}
 
 	return i;
@@ -533,31 +530,14 @@ enum ud3tn_result config_parser_reset(struct config_parser *parser)
 	return UD3TN_OK;
 }
 
-struct parser *config_parser_init(
-	struct config_parser *parser,
-	void (*send_callback)(void *, struct router_command *), void *param)
+struct parser *config_parser_init(struct config_parser *parser)
 {
 	parser->basedata = malloc(sizeof(struct parser));
 	if (parser->basedata == NULL)
 		return NULL;
-	parser->send_callback = send_callback;
-	parser->send_param = param;
 	parser->basedata->status = PARSER_STATUS_ERROR;
 	parser->router_command = NULL;
 	if (config_parser_reset(parser) != UD3TN_OK)
 		return NULL;
 	return parser->basedata;
-}
-
-static void send_router_command(struct config_parser *parser)
-{
-	struct router_command *ptr;
-
-	if (parser->send_callback == NULL)
-		return;
-	ptr = parser->router_command;
-	/* Unset router cmd, the recipient has to take care of it... */
-	parser->router_command = NULL;
-	parser->send_callback(parser->send_param, ptr);
-	/* Don't reset the parser here as the input task must know the state */
 }

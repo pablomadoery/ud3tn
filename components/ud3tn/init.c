@@ -12,6 +12,8 @@
 
 #include "cla/cla.h"
 
+#include "routing/compat/router_agent.h"
+
 #include "platform/hal_io.h"
 #include "platform/hal_platform.h"
 #include "platform/hal_queue.h"
@@ -165,6 +167,19 @@ void start_tasks(const struct ud3tn_cmdline_options *const opt)
 	if (!aa2_cfg) {
 		LOG_ERROR("INIT: AAP2 agent could not be initialized!");
 		abort();
+	}
+
+	if (!opt->external_dispatch) {
+		const int cra_rv = compat_router_agent_setup(
+			&bundle_agent_interface,
+			opt->allow_remote_configuration,
+			opt->aap2_bdm_secret
+		);
+
+		if (cra_rv) {
+			LOG_ERROR("INIT: Router could not be initialized!");
+			abort();
+		}
 	}
 
 	daemon_mode = true;
