@@ -33,7 +33,7 @@ struct dispatch_next_hop {
 struct dispatch_result {
 	enum bundle_dispatch_reason orig_reason;
 	int next_hop_count;
-	struct dispatch_next_hop next_hops[];
+	struct dispatch_next_hop *next_hops;
 };
 
 /**

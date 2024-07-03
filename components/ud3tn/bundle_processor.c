@@ -450,6 +450,7 @@ static inline void handle_signal(
 		);
 		for (int i = 0; i < signal.dispatch_result->next_hop_count; i++)
 			free(signal.dispatch_result->next_hops[i].node_id);
+		free(signal.dispatch_result->next_hops);
 		free(signal.dispatch_result);
 		break;
 	case BP_SIGNAL_FIB_UPDATE_REQUEST:
