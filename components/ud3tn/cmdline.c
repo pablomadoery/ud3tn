@@ -132,8 +132,7 @@ const struct ud3tn_cmdline_options *parse_cmdline(int argc, char *argv[])
 			LOG_LEVEL = optarg[0] - '0';
 			break;
 		case 'm':
-			if (parse_uint64(optarg, &result->mbs)
-					!= UD3TN_OK || !result->mbs) {
+			if (parse_uint64(optarg, &result->mbs) != UD3TN_OK) {
 				LOG_ERROR("Invalid maximum bundle size provided!");
 				return NULL;
 			}
