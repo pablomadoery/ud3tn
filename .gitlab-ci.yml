@@ -426,6 +426,29 @@ fragment-reassembly-test:
         - wait $UD3TN1_PID
         - wait $UD3TN2_PID
 
+fragment-mbs-test:
+    stage: functional_test
+    when: always
+    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.8-bookworm
+    script:
+        - bash test/dockerfiles/prepare_for_test.sh . /ud3tn_build sanitize-strict=yes
+        - cd /ud3tn_build
+        - rm -f ./ud3tn.socket
+        - rm -f ./ud3tn.aap2.socket
+        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -L 4 -c "mtcp:*,4222" -m 110 & UD3TN_PID=$!
+        - source /ud3tn_venv/bin/activate
+        - pip install -e "pyd3tn"
+        - pip install -e "python-ud3tn-utils"
+        - while ! nc -z localhost 4222; do sleep 0.1; done
+        - while ! [ -r ./ud3tn.aap2.socket ]; do sleep 0.1; done
+        - aap2-configure-link ipn:2.0 mtcp:localhost:4223
+        - (sleep 1; aap2-send ipn:2.1 BUNDLEFRAGMENTEDINTOTWOPARTS -v) &
+        - python tools/cla/mtcp_sink.py -b 7 -p 4223 --print-pl -c 2 > test.bin
+        - diff test.bin <(echo BUNDLEFRAGMENT; echo EDINTOTWOPARTS)
+        - kill -TERM $UD3TN_PID
+        - echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
+        - wait $UD3TN_PID
+
 ipv6-compatibility-test:
     stage: functional_test
     when: always
