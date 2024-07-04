@@ -60,7 +60,9 @@ let
       };
 
       allowRemoteConfig = lib.mkOption {
-        description = "Allow configuration via bundles received from CLAs.";
+        description = ''
+          Allow configuration via bundles received from CLAs or from unauthorized AAP clients.
+        '';
         default = false;
         type = lib.types.bool;
       };
@@ -103,6 +105,17 @@ let
         description = "Higher or lower log level 1|2|3 specifies more or less detailed output.";
         default = 1;
         type = lib.types.enum [ 1 2 3 ];
+      };
+
+      maxBundleSize = lib.mkOption {
+        description = ''
+          Threshold used to determine if a bundle has to be fragmented.
+          The effective threshold will be determined as the minimum of this argument and all
+          maximum bundle sizes reported by the activated CLAs. A value of zero means "unlimited"
+          (2^64 bytes).
+        '';
+        default = 0;
+        type = lib.types.ints.unsigned;
       };
 
       openFirewall = lib.mkOption {
@@ -162,6 +175,7 @@ let
               "--eid ${cfg.eid}"
               "--lifetime ${toString cfg.lifetime}"
               "--log-level ${toString cfg.logLevel}"
+              "--max-bundle-size ${toString cfg.maxBundleSize}"
             ]
             # If a UNIX and a TCP socket parameter is provided, μD3TN favours the UNIX socket, so
             # the --aap-socket parameter is only set if neither aap.host nor aap.port is defined
@@ -222,7 +236,7 @@ in
           eid = "dtn://ud3tn-b.dtn/";
           lifetime = 43200;
           logLevel = 3;
-          maxBundleSize = "4294967295"; # u32_max
+          maxBundleSize = 4294967295; # u32_max
           statusReports = true;
         };
       }
