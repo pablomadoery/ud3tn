@@ -494,7 +494,21 @@ static void execute_bdm_dispatch(
 		return;
 	}
 
-	// TODO: maximum_bundle_size_bytes -> failure!
+	if (dispatch_result->next_hop_count > BUNDLE_MAX_FRAGMENT_COUNT) {
+		LOGF_INFO(
+			"BundleProcessor: Number of next hops provided by BDM for bundle %p exceeds maximum fragment count (%u > %u)",
+			bundle,
+			dispatch_result->next_hop_count,
+			BUNDLE_MAX_FRAGMENT_COUNT
+		);
+		bundle_forwarding_contraindicated(
+			ctx,
+			bundle,
+			BUNDLE_SR_REASON_NO_KNOWN_ROUTE
+		);
+		return;
+	}
+
 	for (int i = 0; i < dispatch_result->next_hop_count; i++) {
 		struct dispatch_next_hop nh = dispatch_result->next_hops[i];
 		const bool is_to_be_fragmented = (

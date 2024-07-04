@@ -16,6 +16,11 @@
 #define BUNDLE_SEND_TIMEOUT_MS 10
 #endif // BUNDLE_SEND_TIMEOUT_MS
 
+// Maximum number of fragments that may be created by the BPA.
+#ifndef BUNDLE_MAX_FRAGMENT_COUNT
+#define BUNDLE_MAX_FRAGMENT_COUNT (1 << 16)
+#endif // BUNDLE_MAX_FRAGMENT_COUNT
+
 // Interface to the bundle agent, provided to other agents and the CLA.
 struct bundle_agent_interface {
 	char *local_eid;
