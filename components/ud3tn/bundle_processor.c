@@ -545,6 +545,7 @@ static void execute_bdm_dispatch(
 			if (send_bundle(ctx, f, nh.node_id) != UD3TN_OK) {
 				send_error = true;
 				bundle_free(f);
+				continue;
 			}
 			// Also increment the refcount for the original bundle,
 			// which we handle when receiving TX events.
