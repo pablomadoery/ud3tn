@@ -5,10 +5,10 @@
 let
   cfg = config.services.ud3tn;
 
-  mkClaOptions = { defaultPort, addActiveOption ? false }: {
+  mkClaOptions = { defaultPort, enable ? true, addActiveOption ? false }: {
     enable = lib.mkOption {
       description = "Whether to enable the CLA.";
-      default = true;
+      default = enable;
       type = lib.types.bool;
     };
 
@@ -85,7 +85,7 @@ let
           };
         };
         tcpclv3 = mkClaOptions { defaultPort = 4556; };
-        tcpspp = mkClaOptions { defaultPort = 4223; addActiveOption = true; };
+        tcpspp = mkClaOptions { defaultPort = 4223; enable = false; addActiveOption = true; };
       };
 
       eid = lib.mkOption {
