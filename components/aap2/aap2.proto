@@ -259,6 +259,14 @@ message BundleDispatchInfo {
   // The CLA address that the bundle was previously dispatched to. Only set in
   // case the DispatchEvent reports TX success/failure.
   string dispatched_to_cla_addr = 7;
+
+  // The largest size of a bundle, including BP headers, that can reliably be
+  // sent via the initialized CLAs. This value is determined as the minimum of
+  // the maximum bundle sizes reported by all loaded CLAs and the maximum
+  // bundle size specified on the command line. If set to zero, a maximum
+  // bundle size of 2^64 bytes should be assumed. µD3TN will automatically
+  // attempt to fragment bundles larger than the maximum bundle size.
+  uint64 max_bundle_size_bytes = 8;
 }
 
 // Message informing a BDM Client about a relevant bundle status change,

@@ -115,6 +115,8 @@ UD3TN_2=$!
 ip netns exec $NS1 sudo -u $RUNAS_USER AAP2_ADM_SECRET=$AAP2_ADM_SECRET "$WORK_DIR/build/posix/ud3tn" $UFLAG --bdm-secret-var AAP2_ADM_SECRET -c "sqlite:$SOCK_DIR/ud3tn3.sqlite;mtcp:$IP1,4223" -e "dtn://ud3tn3.dtn/" -s "$SOCK_DIR/ud3tn3.socket" -S "$SOCK_DIR/ud3tn3.aap2.socket" > "$SOCK_DIR/ud3tn3.log" 2>&1 &
 UD3TN_3=$!
 
+sleep 1 # give ud3tn some time to start
+
 if [[ $USE_BDM == 1 ]]; then
 
     echo "MODE: BDM CONTACT DISPATCH" >&2

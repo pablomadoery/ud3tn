@@ -8,6 +8,7 @@ import pytest
 from ud3tn_utils.config import ConfigMessage, make_contact
 
 from pyd3tn.bundle7 import serialize_bundle7, BundleProcFlag
+from pyd3tn.mtcp import MTCPConnection
 from pyd3tn.spp import TCPSPPConnection
 
 from .helpers import (
@@ -15,19 +16,13 @@ from .helpers import (
     UD3TN_CONFIG_EP,
     UD3TN_HOST,
     TCPSPP_PORT,
+    SMTCP_PORT,
     SPP_USE_CRC,
     TCP_TIMEOUT,
     TEST_SCRIPT_EID,
     validate_bundle7,
     send_delete_gs,
 )
-
-CLA_ADDR = {
-    TEST_SCRIPT_EID: "tcpspp:",
-    "dtn://1/": "tcpspp:",
-    "dtn://2/": "tcpspp:",
-    "dtn://3/": "tcpspp:",
-}
 
 BUNDLE_SIZE = 2000
 
@@ -82,14 +77,14 @@ CONTACT_LIST = [
 ]
 
 
-def configure_contacts(conn, serialize_func, contact_list):
+def configure_contacts(conn, serialize_func, contact_list, cla_addr):
     for eid, start, duration, rate, tx, rx in CONTACT_LIST:
         conn.send_bundle(serialize_func(
             TEST_SCRIPT_EID,
             UD3TN_CONFIG_EP,
             bytes(ConfigMessage(
                 eid,
-                CLA_ADDR[eid],
+                cla_addr,
                 contacts=[
                     make_contact(start, duration, rate),
                 ],
@@ -140,7 +135,7 @@ def receive_and_check(conn, validate_func, is_frag_func, expected_bundles):
 
 
 def perform_routing_test(connection_obj, serialize_func, validate_func,
-                         is_frag_func):
+                         is_frag_func, cla_addr):
     # estimate target pl size by subtracting estimated header size
     pl_size = BUNDLE_SIZE - (
         len(serialize_func("dtn://1/", "dtn://2/", b"\x42" * BUNDLE_SIZE)) -
@@ -148,7 +143,7 @@ def perform_routing_test(connection_obj, serialize_func, validate_func,
     )
     print("Estimated payload size: {}".format(pl_size))
     with connection_obj as conn:
-        configure_contacts(conn, serialize_func, CONTACT_LIST)
+        configure_contacts(conn, serialize_func, CONTACT_LIST, cla_addr)
         try:
             cur_off = 0
             cur_time = time.time()
@@ -200,4 +195,20 @@ def test_routing_spp_bundle7():
         serialize_bundle7,
         validate_bundle7,
         bundle7_is_fragment,
+        "tcpspp:",
+    )
+
+
+@pytest.mark.skipif("smtcp" not in TESTED_CLAS, reason="not selected")
+def test_routing_smtcp_bundle7():
+    perform_routing_test(
+        MTCPConnection(
+            UD3TN_HOST,
+            SMTCP_PORT,
+            timeout=TCP_TIMEOUT,
+        ),
+        serialize_bundle7,
+        validate_bundle7,
+        bundle7_is_fragment,
+        "smtcp:",
     )

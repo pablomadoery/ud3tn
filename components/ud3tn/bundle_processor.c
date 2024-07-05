@@ -40,6 +40,7 @@ struct bp_context {
 	struct agent_manager *agent_manager;
 	const char *local_eid;
 	char *local_eid_prefix;
+	uint64_t maximum_bundle_size_bytes;
 	bool local_eid_is_ipn;
 	bool status_reporting;
 
@@ -240,6 +241,7 @@ void bundle_processor_task(void * const param)
 		.agent_manager = p->agent_manager,
 		.local_eid = p->local_eid,
 		.local_eid_prefix = NULL,
+		.maximum_bundle_size_bytes = p->maximum_bundle_size_bytes,
 		.status_reporting = p->status_reporting,
 		.reassembly_list = NULL,
 		.known_bundle_list = NULL,
@@ -492,6 +494,21 @@ static void execute_bdm_dispatch(
 		return;
 	}
 
+	if (dispatch_result->next_hop_count > BUNDLE_MAX_FRAGMENT_COUNT) {
+		LOGF_INFO(
+			"BundleProcessor: Number of next hops provided by BDM for bundle %p exceeds maximum fragment count (%u > %u)",
+			bundle,
+			dispatch_result->next_hop_count,
+			BUNDLE_MAX_FRAGMENT_COUNT
+		);
+		bundle_forwarding_contraindicated(
+			ctx,
+			bundle,
+			BUNDLE_SR_REASON_NO_KNOWN_ROUTE
+		);
+		return;
+	}
+
 	for (int i = 0; i < dispatch_result->next_hop_count; i++) {
 		struct dispatch_next_hop nh = dispatch_result->next_hops[i];
 		const bool is_to_be_fragmented = (
@@ -515,7 +532,7 @@ static void execute_bdm_dispatch(
 			);
 
 			if (f == NULL) {
-				LOGF_WARN(
+				LOGF_DEBUG(
 					"BundleProcessor: Fragmentation failed for bundle %p to %s",
 					bundle,
 					nh.node_id
@@ -524,10 +541,20 @@ static void execute_bdm_dispatch(
 				continue;
 			}
 
+			LOGF_DEBUG(
+				"BundleProcessor: Created fragment %p for bundle %p [%llu, %llu], forwarding to %s",
+				f,
+				bundle,
+				frag_offset_rel,
+				frag_offset_rel + nh.fragment_length,
+				nh.node_id
+			);
+
 			f->parent = bundle;
 			if (send_bundle(ctx, f, nh.node_id) != UD3TN_OK) {
 				send_error = true;
 				bundle_free(f);
+				continue;
 			}
 			// Also increment the refcount for the original bundle,
 			// which we handle when receiving TX events.
@@ -1349,8 +1376,139 @@ static void send_status_report(
 	}
 }
 
+static enum ud3tn_result enqueue_bundle_for_tx(
+	QueueIdentifier_t tx_queue_handle,
+	struct bundle *const bundle,
+	const char *next_hop_node_id, const char *next_hop_cla_addr)
+{
+	LOGF_DEBUG(
+		"BundleProcessor: Enqueuing bundle %p to \"%s\" for link with \"%s\".",
+		bundle,
+		bundle->destination,
+		next_hop_node_id
+	);
+
+	struct cla_contact_tx_task_command command = {
+		.type = TX_COMMAND_BUNDLE,
+		.bundle = bundle,
+	};
+
+	command.node_id = strdup(next_hop_node_id);
+	ASSERT(command.node_id);
+
+	command.cla_address = strdup(next_hop_cla_addr);
+	ASSERT(command.cla_address);
+
+	bundle->forwarding_refcount++;
+
+	const enum ud3tn_result result = hal_queue_try_push_to_back(
+		tx_queue_handle,
+		&command,
+		BUNDLE_SEND_TIMEOUT_MS
+	);
+
+	if (result != UD3TN_OK)
+		bundle->forwarding_refcount--;
+
+	return result;
+}
+
+static enum ud3tn_result fragment_and_enqueue_bundle(
+	QueueIdentifier_t tx_queue_handle,
+	struct bundle *const bundle,
+	const char *next_hop_node_id, const char *next_hop_cla_addr,
+	const uint64_t mbs_bytes)
+{
+	ASSERT(mbs_bytes != 0);
+	const uint64_t frag_min_sz_first = bundle_get_first_fragment_min_size(
+		bundle
+	);
+	const uint64_t frag_min_sz_mid = bundle_get_mid_fragment_min_size(
+		bundle
+	);
+	const uint64_t frag_min_sz_last = bundle_get_last_fragment_min_size(
+		bundle
+	);
+	uint64_t cur_offset = 0;
+	uint64_t remaining_payload = bundle->payload_block->length;
+	uint64_t next_frag_min_size = frag_min_sz_first;
+
+	while (remaining_payload > 0) {
+		uint64_t frag_pay_sz;
+
+		if (remaining_payload + next_frag_min_size <= mbs_bytes) {
+			if (remaining_payload + frag_min_sz_last <= mbs_bytes)
+				frag_pay_sz = remaining_payload;
+			else
+				frag_pay_sz = mbs_bytes - frag_min_sz_last;
+		} else {
+			frag_pay_sz = mbs_bytes - next_frag_min_size;
+		}
+
+		struct bundle *f = bundlefragmenter_fragment_bundle(
+			bundle,
+			cur_offset,
+			frag_pay_sz
+		);
+
+		if (f == NULL) {
+			LOGF_DEBUG(
+				"BundleProcessor: Fragmentation failed for bundle %p to %s",
+				bundle,
+				next_hop_node_id
+			);
+			return UD3TN_FAIL;
+		}
+
+		LOGF_DEBUG(
+			"BundleProcessor: Created fragment %p for bundle %p [%llu, %llu], forwarding to %s",
+			f,
+			bundle,
+			cur_offset,
+			cur_offset + frag_pay_sz,
+			next_hop_node_id
+		);
+
+		// Enforce only one layer of nesting. We free it below.
+		if (bundle->parent != NULL)
+			f->parent = bundle->parent;
+		else
+			f->parent = bundle;
+
+		const enum ud3tn_result rv = enqueue_bundle_for_tx(
+			tx_queue_handle,
+			f,
+			next_hop_node_id,
+			next_hop_cla_addr
+		);
+
+		// We cannot expect that the next calls work, so abort.
+		if (rv != UD3TN_OK) {
+			bundle_free(f);
+			return UD3TN_FAIL;
+		}
+
+		// Increment the refcount for the original bundle (only done
+		// for the fragment upon enqueuing).
+		if (bundle->parent != NULL)
+			bundle->parent->forwarding_refcount++;
+		else
+			bundle->forwarding_refcount++;
+
+		next_frag_min_size = frag_min_sz_mid;
+		remaining_payload -= frag_pay_sz;
+		cur_offset += frag_pay_sz;
+	}
+
+	// The bundle already was a fragment. We only keep the top-level ref.
+	if (bundle->parent != NULL)
+		bundle_free(bundle);
+
+	return UD3TN_OK;
+}
+
 static enum ud3tn_result send_bundle(
-	const struct bp_context *const ctx, struct bundle *bundle,
+	const struct bp_context *const ctx, struct bundle *const bundle,
 	const char *next_hop)
 {
 	struct fib_entry *entry = fib_lookup_node(ctx->fib, next_hop);
@@ -1395,33 +1553,57 @@ static enum ud3tn_result send_bundle(
 		return UD3TN_FAIL;
 	}
 
-	LOGF_DEBUG("BundleProcessor: Queuing bundle to \"%s\" for link with \"%s\".",
-	     bundle->destination, next_hop);
-
-	struct cla_contact_tx_task_command command = {
-		.type = TX_COMMAND_BUNDLE,
-		.bundle = bundle,
-	};
-
-	command.node_id = strdup(next_hop);
-	ASSERT(command.node_id);
-
-	command.cla_address = strdup(entry->cla_addr);
-	ASSERT(command.cla_address);
-
-	bundle->forwarding_refcount++;
-
-	const enum ud3tn_result result = hal_queue_try_push_to_back(
-		tx_queue.tx_queue_handle,
-		&command,
-		BUNDLE_SEND_TIMEOUT_MS
+	const uint64_t cla_mbs_bytes = cla_config->vtable->cla_mbs_get(
+		cla_config
 	);
+	const uint64_t bp_mbs_bytes = ctx->maximum_bundle_size_bytes;
+	const uint64_t mbs_bytes = ((bp_mbs_bytes == 0) ? cla_mbs_bytes : (
+		(cla_mbs_bytes == 0)
+		? bp_mbs_bytes
+		: MIN(bp_mbs_bytes, cla_mbs_bytes)
+	));
+	const uint64_t serialized_size_bytes = bundle_get_serialized_size(
+		bundle
+	);
+
+	enum ud3tn_result result;
+
+	if (mbs_bytes != 0 && serialized_size_bytes > mbs_bytes) {
+		LOGF_DEBUG(
+			"BundleProcessor: Bundle %p serialized size of %llu byte exceeds maximum bundle size of %llu byte",
+			bundle,
+			serialized_size_bytes,
+			mbs_bytes
+		);
+		if (bundle_must_not_fragment(bundle)) {
+			LOGF_DEBUG(
+				"BundleProcessor: Bundle %p must not be fragmented - cannot be sent",
+				bundle
+			);
+			result = UD3TN_FAIL;
+		} else {
+			result = fragment_and_enqueue_bundle(
+				tx_queue.tx_queue_handle,
+				bundle,
+				next_hop,
+				entry->cla_addr,
+				mbs_bytes
+			);
+			// NOTE that if result is UD3TN_OK bundle may be freed
+		}
+	} else {
+		result = enqueue_bundle_for_tx(
+			tx_queue.tx_queue_handle,
+			bundle,
+			next_hop,
+			entry->cla_addr
+		);
+	}
+
 	hal_semaphore_release(tx_queue.tx_queue_sem); // taken by get_tx_queue
 
-	if (result != UD3TN_OK) {
-		bundle->forwarding_refcount--;
+	if (result != UD3TN_OK)
 		LOGF_INFO("BundleProcessor: Failed to send bundle %p", bundle);
-	}
 
 	return result;
 }

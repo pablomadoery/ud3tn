@@ -349,6 +349,7 @@ def _calc_bundle_schedule(
     fwd_dict: Dict[str, Set[ContactDefinition]],
     capmap: Dict[ContactDefinition, Dict[BundleIDType, int]],
     bid: BundleIDType,
+    mbs_bytes: int,
     # allow to override the following for re-scheduling
     fragment_offset: int = 0,
     fragment_length: int = 0,
@@ -379,11 +380,16 @@ def _calc_bundle_schedule(
     fragment_results: List[FragmentDispatchTupleType] = []
     for contact in sorted(next_hop_contacts, key=lambda c: c.start):
         cur_time = time.time()
-        contact_crcap_bytes = _get_cur_remaining_contact_capacity(
+        # Determine max. bundle size for this contact
+        contact_crcap_bytes: int = _get_cur_remaining_contact_capacity(
             contact,
             cur_time,
             capmap,
         )
+        if mbs_bytes:
+            contact_mbs_bytes = min(contact_crcap_bytes, mbs_bytes)
+        else:
+            contact_mbs_bytes = contact_crcap_bytes
         bundle_fragment_min_size_bytes = (
             bundle_first_fragment_min_size_bytes
             if not fragment_results
@@ -400,15 +406,16 @@ def _calc_bundle_schedule(
             else bundle_first_fragment_min_size_bytes
         )
         logger.debug(
-            "Considering contact: %s (cap = %d, bms = %d, now = %d)",
+            "Considering contact: %s (cap = %d, bms = %d, mbs = %d, now = %d)",
             contact,
             contact_crcap_bytes,
             bundle_min_size,
+            contact_mbs_bytes,
             _loop_time_to_contact_time(cur_time),
         )
-        if contact_crcap_bytes < bundle_min_size:
+        if contact_mbs_bytes < bundle_min_size:
             continue
-        fragment_size: int = min(bundle_max_bytes, contact_crcap_bytes)
+        fragment_size: int = min(bundle_max_bytes, contact_mbs_bytes)
         fragment_payload_size = (
             fragment_size - bundle_fragment_min_size_bytes
         )
@@ -595,6 +602,7 @@ async def _reschedule_bundles(
                 fwd_dict,
                 capmap,
                 bid,
+                0,  # no mbs as we already scheduled this bundle appropriately
                 # from sched_set, as ID is for the whole/as-received bundle!
                 fo,
                 fps,
@@ -768,13 +776,15 @@ def _schedule_bundle(
     capmap: Dict[ContactDefinition, Dict[BundleIDType, int]],
     scheduled_bundles: SchedDictType,
     sched_db: SchedDBType,
-    storage_node_id: str
+    storage_node_id: str,
+    mbs_bytes: int,
 ) -> DispatchResult:
     try:
         fragment_results = _calc_bundle_schedule(
             fwd_dict,
             capmap,
             bid,
+            mbs_bytes,
         )
         if len(fragment_results) == 0:
             raise ScheduleException("no route found")
@@ -922,6 +932,7 @@ async def _process_dispatch_event(
             scheduled_bundles,
             sched_db,
             storage_node_id,
+            dr.additional_information.max_bundle_size_bytes,
         )
     return None
 

@@ -13,7 +13,7 @@
 // Default options string provided to the CLA subsystem.
 #ifndef DEFAULT_CLA_OPTIONS
 #define DEFAULT_CLA_OPTIONS \
-	"sqlite:file::memory:?cache=shared;tcpclv3:*,4556;tcpspp:*,4223,false,1;smtcp:*,4222,false;mtcp:*,4224"
+	"sqlite:file::memory:?cache=shared;tcpclv3:*,4556;smtcp:*,4222,false;mtcp:*,4224"
 #endif // DEFAULT_CLA_OPTIONS
 
 // Default TCP IP/port used for the application agent interface.
@@ -67,6 +67,7 @@ struct ud3tn_cmdline_options {
 	bool status_reporting;
 	bool allow_remote_configuration;
 	bool exit_immediately; // after parsing --help or --usage etc.
+	uint64_t mbs; // maximum bundle size
 	uint64_t lifetime_s;
 };
 

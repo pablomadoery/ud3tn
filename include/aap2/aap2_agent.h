@@ -25,7 +25,8 @@ struct aap2_agent_config *aap2_agent_setup(
 	const struct bundle_agent_interface *bundle_agent_interface,
 	const char *socket_path,
 	const char *node, const char *service,
-	const uint8_t bp_version, uint64_t lifetime_ms);
+	uint8_t bp_version, uint64_t lifetime_ms,
+	uint64_t max_bundle_size_bytes);
 
 void aap2_agent_terminate(struct aap2_agent_config *const config);
 

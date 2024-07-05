@@ -78,6 +78,8 @@ void cla_terminate_all(void);
 
 struct cla_config *cla_config_get(const char *cla_addr);
 
+uint64_t cla_get_max_bundle_size_bytes(void);
+
 /*
  * Private API
  */

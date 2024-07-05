@@ -212,6 +212,13 @@ typedef struct _aap2_BundleDispatchInfo {
     /* The CLA address that the bundle was previously dispatched to. Only set in
  case the DispatchEvent reports TX success/failure. */
     char *dispatched_to_cla_addr;
+    /* The largest size of a bundle, including BP headers, that can reliably be
+ sent via the initialized CLAs. This value is determined as the minimum of
+ the maximum bundle sizes reported by all loaded CLAs and the maximum
+ bundle size specified on the command line. If set to zero, a maximum
+ bundle size of 2^64 bytes should be assumed. µD3TN will automatically
+ attempt to fragment bundles larger than the maximum bundle size. */
+    uint64_t max_bundle_size_bytes;
 } aap2_BundleDispatchInfo;
 
 /* Message informing a BDM Client about a relevant bundle status change,
@@ -379,7 +386,7 @@ extern "C" {
 #define aap2_ConnectionConfig_init_default       {0, _aap2_AuthType_MIN, NULL, NULL, 0}
 #define aap2_BundleADU_init_default              {NULL, NULL, 0, 0, 0, 0, {_aap2_BundleADUFlags_MIN, _aap2_BundleADUFlags_MIN}}
 #define aap2_Bundle_init_default                 {NULL, NULL, 0, 0, 0, 0, 0, 0}
-#define aap2_BundleDispatchInfo_init_default     {0, 0, 0, 0, 0, NULL, NULL}
+#define aap2_BundleDispatchInfo_init_default     {0, 0, 0, 0, 0, NULL, NULL, 0}
 #define aap2_DispatchEvent_init_default          {false, aap2_Bundle_init_default, _aap2_DispatchReason_MIN, false, aap2_BundleDispatchInfo_init_default}
 #define aap2_Link_init_default                   {_aap2_LinkStatus_MIN, NULL, NULL, _aap2_LinkFlags_MIN}
 #define aap2_Keepalive_init_default              {0}
@@ -391,7 +398,7 @@ extern "C" {
 #define aap2_ConnectionConfig_init_zero          {0, _aap2_AuthType_MIN, NULL, NULL, 0}
 #define aap2_BundleADU_init_zero                 {NULL, NULL, 0, 0, 0, 0, {_aap2_BundleADUFlags_MIN, _aap2_BundleADUFlags_MIN}}
 #define aap2_Bundle_init_zero                    {NULL, NULL, 0, 0, 0, 0, 0, 0}
-#define aap2_BundleDispatchInfo_init_zero        {0, 0, 0, 0, 0, NULL, NULL}
+#define aap2_BundleDispatchInfo_init_zero        {0, 0, 0, 0, 0, NULL, NULL, 0}
 #define aap2_DispatchEvent_init_zero             {false, aap2_Bundle_init_zero, _aap2_DispatchReason_MIN, false, aap2_BundleDispatchInfo_init_zero}
 #define aap2_Link_init_zero                      {_aap2_LinkStatus_MIN, NULL, NULL, _aap2_LinkFlags_MIN}
 #define aap2_Keepalive_init_zero                 {0}
@@ -427,6 +434,7 @@ extern "C" {
 #define aap2_BundleDispatchInfo_expiration_time_ms_tag 5
 #define aap2_BundleDispatchInfo_dispatched_to_node_id_tag 6
 #define aap2_BundleDispatchInfo_dispatched_to_cla_addr_tag 7
+#define aap2_BundleDispatchInfo_max_bundle_size_bytes_tag 8
 #define aap2_DispatchEvent_bundle_tag            1
 #define aap2_DispatchEvent_reason_tag            2
 #define aap2_DispatchEvent_additional_information_tag 3
@@ -508,7 +516,8 @@ X(a, STATIC,   SINGULAR, UINT64,   min_frag_size_last,   3) \
 X(a, STATIC,   SINGULAR, UINT64,   dispatch_time_ms,   4) \
 X(a, STATIC,   SINGULAR, UINT64,   expiration_time_ms,   5) \
 X(a, POINTER,  SINGULAR, STRING,   dispatched_to_node_id,   6) \
-X(a, POINTER,  SINGULAR, STRING,   dispatched_to_cla_addr,   7)
+X(a, POINTER,  SINGULAR, STRING,   dispatched_to_cla_addr,   7) \
+X(a, STATIC,   SINGULAR, UINT64,   max_bundle_size_bytes,   8)
 #define aap2_BundleDispatchInfo_CALLBACK NULL
 #define aap2_BundleDispatchInfo_DEFAULT NULL
 

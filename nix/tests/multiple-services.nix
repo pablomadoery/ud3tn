@@ -55,6 +55,7 @@
         eid = "dtn://ud3tn-b.dtn/";
         lifetime = 43200;
         logLevel = 3;
+        maxBundleSize = 4294967295; # u32_max
         statusReports = true;
       };
     };
