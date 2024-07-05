@@ -2,7 +2,7 @@
 import pytest
 import time
 
-from cbor.cbor import loads
+import cbor2
 
 from ud3tn_utils.config import ConfigMessage, make_contact
 from pyd3tn.bundle7 import serialize_bundle7, create_bundle7, BlockType
@@ -77,7 +77,7 @@ def test_bundle_age():
             age_block = next(filter(
                 lambda b: b.block_type == BlockType.BUNDLE_AGE, bundle.blocks
             ))
-            bundle_age = loads(age_block.data)
+            bundle_age = cbor2.loads(age_block.data)
             assert bundle_age >= 42000
             assert bundle_age <= round(42000 + duration_ms + 1)
             time.sleep(RECEIVING_CONTACT[1])

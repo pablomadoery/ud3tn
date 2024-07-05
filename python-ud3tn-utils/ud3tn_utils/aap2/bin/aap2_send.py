@@ -5,7 +5,7 @@
 import argparse
 import logging
 
-import cbor
+import cbor2
 
 from ud3tn_utils.aap2 import (
     AAP2TCPClient,
@@ -57,7 +57,7 @@ def build_bpdu(inner_source, inner_dest, payload):
         compatibility=False,
     )
 
-    return cbor.dumps(bibe_ar.record_data)
+    return cbor2.dumps(bibe_ar.record_data)
 
 
 def main():

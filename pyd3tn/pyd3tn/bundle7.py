@@ -15,8 +15,7 @@ import threading
 from enum import IntEnum, IntFlag
 from datetime import datetime, timezone, timedelta
 from binascii import hexlify
-import cbor  # type: ignore
-from cbor.cbor import CBOR_ARRAY  # type: ignore
+import cbor2  # type: ignore
 from .crc import crc16_x25, crc32_c
 from .helpers import DTN_EPOCH, UNIX_TO_DTN_OFFSET
 
@@ -307,7 +306,7 @@ class PrimaryBlock(object):
 
         # encode each field
         for field in primary_block:
-            binary.append(cbor.dumps(field))
+            binary.append(cbor2.dumps(field))
 
         if self.crc_type == CRCType.CRC32:
             # Empty CRC-32 bit field: CBOR "byte string"
@@ -329,7 +328,7 @@ class PrimaryBlock(object):
             else:
                 primary_block.append(struct.pack('!H', crc))
 
-        return cbor.dumps(primary_block)
+        return cbor2.dumps(primary_block)
 
     def __repr__(self):
         return (
@@ -425,7 +424,7 @@ class CanonicalBlock(object):
             empty_crc = b'\x42\x00\x00'
 
         binary = struct.pack('B', 0x80 | (len(block) + 1)) + b''.join(
-            [cbor.dumps(item) for item in block]
+            [cbor2.dumps(item) for item in block]
         ) + empty_crc
 
         if self.crc_type == CRCType.CRC32:
@@ -449,7 +448,7 @@ class CanonicalBlock(object):
             else:
                 block.append(struct.pack('!H', crc))
 
-        return cbor.dumps(block)
+        return cbor2.dumps(block)
 
     def __repr__(self):
         return (
@@ -505,7 +504,7 @@ class PayloadBlock(CanonicalBlock):
 class CBORBlock(CanonicalBlock):
 
     def __init__(self, block_type, cbor_data, **kwargs):
-        super().__init__(block_type, cbor.dumps(cbor_data), **kwargs)
+        super().__init__(block_type, cbor2.dumps(cbor_data), **kwargs)
 
 
 # ----------------------
@@ -515,7 +514,7 @@ class CBORBlock(CanonicalBlock):
 class AdministrativeRecord(PayloadBlock):
 
     def __init__(self, bundle, record_type_code, record_data):
-        super().__init__(data=cbor.dumps([
+        super().__init__(data=cbor2.dumps([
             record_type_code,
             record_data
         ]))
@@ -776,7 +775,7 @@ class Bundle(object, metaclass=BundleMeta):
 
     def __bytes__(self):
         # Header for indefinite array
-        head = struct.pack('B', CBOR_ARRAY | 31)
+        head = b'\x9f'
         # Stop-code for indefinite array
         stop = b'\xff'
         return head + b''.join(bytes(block) for block in self) + stop
@@ -791,7 +790,7 @@ class Bundle(object, metaclass=BundleMeta):
 
     @staticmethod
     def parse(data):
-        cbor_data = cbor.loads(data)
+        cbor_data = cbor2.loads(data)
         # At least a primary and a payload block are required
         assert len(cbor_data) >= 2
         primary_block = PrimaryBlock.from_cbor(cbor_data[0])
@@ -810,7 +809,7 @@ class Bundle(object, metaclass=BundleMeta):
            dict: If the type of the AR is known, a dict containing the fields
            record_type and record_data is returned. Else returns an empty dict.
         """
-        record_data = cbor.loads(data)
+        record_data = cbor2.loads(data)
         record_type = record_data[0]
 
         if record_type == RecordType.BUNDLE_STATUS_REPORT:
