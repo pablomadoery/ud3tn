@@ -14,7 +14,9 @@ A general introduction of µD3TN is available on its project web site at https:/
 - Several Bundle Protocol convergence layers, such as:
   - MTCP ([draft version 0](https://datatracker.ietf.org/doc/html/draft-ietf-dtn-mtcpcl-00)),
   - TCPCLv3 ([RFC 7242](https://datatracker.ietf.org/doc/html/rfc7242)),
-  - CCSDS Space Packet Protocol ([SPP](https://public.ccsds.org/Pubs/133x0b2e1.pdf)).
+  - CCSDS Space Packet Protocol ([SPP](https://public.ccsds.org/Pubs/133x0b2e1.pdf)),
+  - BIBE ([draft version 3](https://datatracker.ietf.org/doc/html/draft-ietf-dtn-bibect-03), see [doc/Bundle-in-Bundle Encapsulation_(BIBE).md](doc/Bundle-in-Bundle&#32;Encapsulation_(BIBE).md)),
+- A persistent storage backend based on SQLite (see [doc/sqlite-storage.md](doc/sqlite-storage.md)).
 
 ## Pre-compiled binaries
 
@@ -45,7 +47,8 @@ Mandatory arguments to long options are mandatory for short options, too.
   -s, --aap-socket PATH       path to the UNIX domain socket of the application agent service
   -S, --aap2-socket PATH      path to the UNIX domain socket of the experimental AAP 2.0 service
   -u, --usage                 print usage summary and exit
-  -x, --bdm-secret-var VAR    restrict AAP 2.0 BDM functions to clients providing the secret in the given environment variable
+  -x, --bdm-secret-var VAR    restrict AAP 2.0 BDM functions to clients providing the secret in the
+                                given environment variable
 
 Default POSIX invocation: ud3tn \
   -b 7 \
@@ -60,7 +63,7 @@ Default POSIX invocation: ud3tn \
 The AAP interface can use either a UNIX domain socket (`-s` option) or bind to a TCP address (`-a` and `-p` options).
 Examples for `CLA_OPTIONS` are documented in the [man page](doc/ud3tn.1),
 which can be viewed with `man --local-file doc/ud3tn.1`.
-Default arguments and internal settings such as storage, routing, and connection parameters can be adjusted in [`include/ud3tn/config.h`](include/ud3tn/config.h).
+Default arguments and internal settings such as storage, routing, and connection parameters can be adjusted by providing a customised `config.mk` file.
 
 ### Configure contacts with other µD3TN / BP nodes
 
@@ -151,7 +154,7 @@ Beside the µD3TN daemon binary, two types of library can be built using `make p
 
 ### Test
 
-The µD3TN development is accompanied by extensive testing. For this purpose, you should install `gdb` and a recent version of Python 3 (>= 3.8), plus the, `venv`, `pip`, and `setuptools` packages for your Python version. Our test suite covering static analysis, unit, and integration tests is documented in [`doc/testing.md`](doc/testing.md).
+The µD3TN development is accompanied by extensive testing. For this purpose, you should install `gdb` and a recent version of Python 3 (>= 3.8), plus the, `venv` and `pip` packages for your Python version. Our test suite covering static analysis, unit, and integration tests is documented in [`doc/testing.md`](doc/testing.md).
 
 ### Contribute
 
@@ -160,15 +163,16 @@ Contributions in any form (e.g., bug reports, feature, or merge requests) are ve
 ```
 .
 ├── components             C source code
-├── include                C header files
+├── doc                    documentation
+├── dockerfiles            Templates for creating Docker images
 ├── external               3rd party source code
 ├── generated              generated source code (e.g. for Protobuf)
-├── test                   various test routines
-├── doc                    documentation
+├── include                C header files
 ├── mk                     make scripts
-├── dockerfiles            Templates for creating Docker images
-├── python-ud3tn-utils     Python bindings for AAP
+├── nix                    nix derivations, modules and tests
 ├── pyd3tn                 Python implementation of several DTN protocols
+├── python-ud3tn-utils     Python bindings for AAP
+├── test                   various test routines
 └── tools                  various utility scripts
 ```
 
@@ -186,7 +190,7 @@ The external libraries shipped with µD3TN and contained in `external/` are subj
 
 ## Ecosystem
 
-- [`ud3tn-utils`](https://pypi.org/project/ud3tn-utils/) is a Python package that provides bindings for µD3TN's [Application Agent Protocol](doc/ud3tn_aap.md).
+- [`ud3tn-utils`](https://pypi.org/project/ud3tn-utils/) is a Python package that provides bindings for µD3TN's [Application Agent Protocol](doc/ud3tn_aap.md) and [Application Agent Protocol v2](doc/aap20.md).
 - [`aap.lua`](tools/aap.lua) is a Wireshark dissector for µD3TN's [Application Agent Protocol](doc/ud3tn_aap.md). It can be installed by copying it into one of the Lua script folders listed in the Wireshark GUI at `Help > About Wireshark > Folders`.
 - [`pyD3TN`](https://pypi.org/project/pyD3TN/) is a Python package that provides implementations of several DTN related RFCs.
 - [`aiodtnsim`](https://gitlab.com/d3tn/aiodtnsim) is a minimal framework for performing DTN simulations based on Python 3.7 and asyncio.
@@ -195,4 +199,6 @@ The external libraries shipped with µD3TN and contained in `external/` are subj
 ## See also
 
 - [RFC 4838](https://datatracker.ietf.org/doc/html/rfc4838) for a general introduction about DTN networks.
-- [ION](https://sourceforge.net/projects/ion-dtn/): NASA's bundle protocol implementation that has been successfully demonstrated to be interoperable with µD3TN.
+- [ION](https://github.com/nasa-jpl/ION-DTN): NASA's (JPL) bundle protocol implementation that has been successfully demonstrated to be interoperable with µD3TN.
+- [HDTN](https://github.com/nasa/HDTN): NASA's performance optimized implementation of the DTN standard.
+- [DTN7-rs](https://github.com/dtn7/dtn7-rs): Rust implementation of a disruption-tolerant networking (DTN) daemon for the Bundle Protocol version 7 - RFC9171.
