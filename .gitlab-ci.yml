@@ -38,7 +38,7 @@ build-clang-posix-release:
 
 .nix:
     when: always
-    image: nixos/nix:2.18.1
+    image: nixos/nix:2.22.2
     before_script:
         - mkdir -p $HOME/.config/nix
         - echo "experimental-features = nix-command flakes" > $HOME/.config/nix/nix.conf
