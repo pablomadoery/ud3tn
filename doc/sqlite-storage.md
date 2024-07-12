@@ -18,25 +18,25 @@ In real scenarios, the storage is accessed via a BDM. The BDM decides when bundl
 2. Run a second μD3TN instance as receiver
 
     ```sh
-    ./build/posix/ud3tn --eid dtn://a.dtn/ --aap-socket ud3tn-a.socket --cla "mtcp:*,4225"
+    ./build/posix/ud3tn --eid dtn://ud3tn2.dtn/ --aap2-socket ud3tn2.aap2.socket --cla "mtcp:*,4225"
     ```
 
 3. Connect a receiver to the second μD3TN instance
 
     ```sh
-    aap-receive --socket ud3tn-a.socket --agentid bundlesink
+    aap2-receive --socket ud3tn2.aap2.socket --agentid bundlesink
     ```
 
 4. Configure a "virtual" contact to the destination node via the SQLiteCLA
 
     ```sh
-    aap-config --schedule 1 10 100000 dtn://a.dtn/ sqlite
+    aap2-config --schedule 1 10 100000 dtn://ud3tn2.dtn/ sqlite
     ```
 
-5. Send a bundle to `dtn://a.dtn`
+5. Send a bundle to `dtn://ud3tn2.dtn`
 
     ```sh
-    aap-send dtn://a.dtn/bundlesink "Hello"
+    aap2-send dtn://ud3tn2.dtn/bundlesink "Hello"
     ```
 
 6. Query the database to verify the bundle is stored
@@ -48,20 +48,20 @@ In real scenarios, the storage is accessed via a BDM. The BDM decides when bundl
 7. Configure a contact
 
     ```sh
-    aap-config --schedule 1 60 100000 dtn://a.dtn/ mtcp:localhost:4225
+    aap2-config --schedule 1 60 100000 dtn://ud3tn2.dtn/ mtcp:localhost:4225
     ```
 8. Send a command to the SQLiteAgent to inject the stored bundle back to μD3TN
 
     ```sh
-    aap-storage-agent push --dest-eid-glob "dtn://a.dtn*"
+    aap2-storage-agent push --dest-eid-glob "dtn://ud3tn2.dtn*"
     ```
 
-9. Verify the bundle is received by `aap-receive`
+9. Verify the bundle is received by `aap2-receive`
 
 10. Send a command to the SQLiteAgent to delete the stored bundle
 
     ```sh
-    aap-storage-agent delete --dest-eid-glob "dtn://a.dtn*"
+    aap2-storage-agent delete --dest-eid-glob "dtn://ud3tn2.dtn*"
     ```
 
 11. Query the database to verify the bundle is deleted
