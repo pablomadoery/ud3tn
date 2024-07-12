@@ -5,6 +5,8 @@ The SQLite-based persistent storage back-end is implemented in μD3TN as an ordi
 To interact with the SQLite storage, for example to delete bundles or send them to μD3TN, special commands can be sent to a local application agent that is connected to the SQLiteCLA. The protocol spoken by SQLiteAgent is based on Protobuf and allows to apply an operation to a set of packages selected by the destination EID.
 Note that only local bundles with the AAP 2.0 flag `BUNDLE_ADU_WITH_BDM_AUTH` will be accepted for security reasons.
 
+In real scenarios, the storage is accessed via a BDM. The BDM decides when bundles should be sent to the storage and when they should be retrieved. Nevertheless, for simple tests, you want to interact with the storage without a BDM. This requires a workaround in which a "virtual" contact to the storage is configured. This process is described in the following section.
+
 ## How to interact with the storage
 
 1. Run μD3TN with enabled MTCP and SQLite CLA
@@ -25,7 +27,7 @@ Note that only local bundles with the AAP 2.0 flag `BUNDLE_ADU_WITH_BDM_AUTH` wi
     aap-receive --socket ud3tn-a.socket --agentid bundlesink
     ```
 
-4. Configure a contact to the destination node via the SQLiteCLA
+4. Configure a "virtual" contact to the destination node via the SQLiteCLA
 
     ```sh
     aap-config --schedule 1 10 100000 dtn://a.dtn/ sqlite
@@ -54,7 +56,7 @@ Note that only local bundles with the AAP 2.0 flag `BUNDLE_ADU_WITH_BDM_AUTH` wi
     aap-storage-agent push --dest-eid-glob "dtn://a.dtn*"
     ```
 
-9. Verify the bundle is received by `aap_receive`
+9. Verify the bundle is received by `aap-receive`
 
 10. Send a command to the SQLiteAgent to delete the stored bundle
 
