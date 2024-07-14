@@ -8,13 +8,15 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// Default Agent IDs.
-#ifndef AGENT_ID_CONFIG_DTN
-#define AGENT_ID_CONFIG_DTN "config"
-#endif // AGENT_ID_CONFIG_DTN
-#ifndef AGENT_ID_CONFIG_IPN
-#define AGENT_ID_CONFIG_IPN "9000"
-#endif // AGENT_ID_CONFIG_IPN
+// Compat. router: Agent ID of the config. agent if using the dtn scheme.
+#ifndef ROUTER_AGENT_ID_CONFIG_DTN
+#define ROUTER_AGENT_ID_CONFIG_DTN "config"
+#endif // ROUTER_AGENT_ID_CONFIG_DTN
+
+// Compat. router: Agent ID of the config. agent if using the ipn scheme.
+#ifndef ROUTER_AGENT_ID_CONFIG_IPN
+#define ROUTER_AGENT_ID_CONFIG_IPN "9000"
+#endif // ROUTER_AGENT_ID_CONFIG_IPN
 
 int compat_router_agent_setup(
 	const struct bundle_agent_interface *bundle_agent_interface,

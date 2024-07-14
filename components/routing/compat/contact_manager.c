@@ -20,6 +20,7 @@
 #include <stdbool.h>
 #include <string.h>
 
+#define MAX_CONCURRENT_CONTACTS ROUTER_MAX_CONCURRENT_CONTACTS
 
 struct contact_manager_task_parameters {
 	Semaphore_t semaphore;

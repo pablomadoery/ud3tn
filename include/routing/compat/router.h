@@ -14,20 +14,20 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// Maximum number of fragments created by the router.
+// Compat. router: Maximum number of fragments created by the router.
 #ifndef ROUTER_MAX_FRAGMENTS
 #define ROUTER_MAX_FRAGMENTS 512
 #endif // ROUTER_MAX_FRAGMENTS
 
-// Default maximum bundle size.
+// Compat. router: Default maximum bundle size.
 #ifndef ROUTER_GLOBAL_MBS
 #define ROUTER_GLOBAL_MBS SIZE_MAX
 #endif // ROUTER_GLOBAL_MBS
 
-// Default minimum payload for creating a fragment.
-#ifndef FRAGMENT_MIN_PAYLOAD
-#define FRAGMENT_MIN_PAYLOAD 8
-#endif // FRAGMENT_MIN_PAYLOAD
+// Compat. router: Default minimum payload for creating a fragment.
+#ifndef ROUTER_FRAGMENT_MIN_PAYLOAD
+#define ROUTER_FRAGMENT_MIN_PAYLOAD 8
+#endif // ROUTER_FRAGMENT_MIN_PAYLOAD
 
 struct router_config {
 	size_t global_mbs;

@@ -14,7 +14,7 @@
 static struct node_list *node_list;
 static struct contact_list *contact_list;
 
-static struct htab_entrylist *htab_elem[NODE_HTAB_SLOT_COUNT];
+static struct htab_entrylist *htab_elem[ROUTER_NODE_HTAB_SLOT_COUNT];
 static struct htab eid_table;
 static uint8_t eid_table_initialized;
 
@@ -26,7 +26,7 @@ enum ud3tn_result routing_table_init(void)
 		return UD3TN_OK;
 	node_list = NULL;
 	contact_list = NULL;
-	htab_init(&eid_table, NODE_HTAB_SLOT_COUNT, htab_elem);
+	htab_init(&eid_table, ROUTER_NODE_HTAB_SLOT_COUNT, htab_elem);
 	eid_table_initialized = 1;
 	return UD3TN_OK;
 }

@@ -18,7 +18,7 @@
 
 static struct router_config RC = {
 	.global_mbs = ROUTER_GLOBAL_MBS,
-	.fragment_min_payload = FRAGMENT_MIN_PAYLOAD,
+	.fragment_min_payload = ROUTER_FRAGMENT_MIN_PAYLOAD,
 };
 
 struct router_config router_get_config(void)

@@ -532,8 +532,8 @@ int compat_router_agent_setup(
 		.is_subscriber = true,
 		.sink_identifier = (
 			is_ipn
-			? AGENT_ID_CONFIG_IPN
-			: AGENT_ID_CONFIG_DTN
+			? ROUTER_AGENT_ID_CONFIG_IPN
+			: ROUTER_AGENT_ID_CONFIG_DTN
 		),
 		.trx_callback = rx_callback,
 		.fib_callback = fib_callback,
@@ -561,8 +561,8 @@ int compat_router_agent_setup(
 		.is_subscriber = false,
 		.sink_identifier = (
 			is_ipn
-			? AGENT_ID_CONFIG_IPN
-			: AGENT_ID_CONFIG_DTN
+			? ROUTER_AGENT_ID_CONFIG_IPN
+			: ROUTER_AGENT_ID_CONFIG_DTN
 		),
 		.secret = aap2_admin_secret,
 	};

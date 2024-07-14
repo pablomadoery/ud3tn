@@ -10,10 +10,11 @@
 
 #include <stdint.h>
 
-// Maximum number of concurrent contacts that can be handled by CM.
-#ifndef MAX_CONCURRENT_CONTACTS
-#define MAX_CONCURRENT_CONTACTS 10
-#endif // MAX_CONCURRENT_CONTACTS
+// Compat. router: Maximum number of concurrent contacts that can be handled by
+// the Contact Manager.
+#ifndef ROUTER_MAX_CONCURRENT_CONTACTS
+#define ROUTER_MAX_CONCURRENT_CONTACTS 10
+#endif // ROUTER_MAX_CONCURRENT_CONTACTS
 
 struct contact_manager_params {
 	enum ud3tn_result task_creation_result;
