@@ -406,6 +406,13 @@ struct cla_config *cla_config_get(const char *cla_addr)
 		if (addr_len < name_len)
 			continue;
 		if (memcmp(name, cla_addr, name_len) == 0) {
+			if (addr_len == name_len || cla_addr[name_len] != ':') {
+				LOGF_WARN(
+					"CLA address \"%s\" invalid: missing colon after CLA name",
+					cla_addr
+				);
+				return NULL;
+			}
 			if (!global_instances[i])
 				LOGF_WARN(
 					"CLA \"%s\" compiled-in but not enabled!",
