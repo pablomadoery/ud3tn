@@ -250,14 +250,6 @@ static void read_command(struct config_parser *parser, const uint8_t byte)
 			parser->basedata->status = PARSER_STATUS_ERROR;
 		}
 		break;
-	case RP_EXPECT_NODE_CONF_CLA_ADDR_SEPARATOR:
-		if (byte == NODE_CONF_CLA_ADDR_SEPARATOR)
-			parser->stage = RP_EXPECT_CLA_ADDR_START_DELIMITER;
-		else if (byte == COMMAND_END_MARKER)
-			parser->basedata->status = PARSER_STATUS_DONE;
-		else
-			parser->basedata->status = PARSER_STATUS_ERROR;
-		break;
 	case RP_EXPECT_CLA_ADDR_START_DELIMITER:
 		if (byte == CLA_ADDR_START_DELIMITER) {
 			begin_read_cla_addr(parser);
