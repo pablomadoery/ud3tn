@@ -518,9 +518,10 @@ ion-bibe-interoperability-test:
         - source /ud3tn_venv/bin/activate
         - bash test/ion_interoperability/bibe_forwarding_test/run.sh
 
-ione-bibe-interoperability-test:
-    extends: ion-bibe-interoperability-test
-    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ione-interop:1.1.0
+# Not compatible as of 2024-07-24, needs a deprecated/old config. format.
+# ione-bibe-interoperability-test:
+#     extends: ion-bibe-interoperability-test
+#     image: registry.gitlab.com/d3tn/ud3tn-docker-images/ione-interop:1.1.0
 
 data-decoder-test:
     stage: functional_test
