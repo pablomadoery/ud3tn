@@ -2,7 +2,7 @@
 
 Multiple functional tests as well as the integration test toolchain in the µD3TN
 project are using Python scripts to speed up development compared to pure C
-test implementations. Some of the scripts are part of the `python-ud3tn-utils` package others are located in the [tools/](tools/) directory.
+test implementations. Some of the scripts are part of the `python-ud3tn-utils` package, while others are located in the [tools/](tools/) directory.
 The integration test toolchain can be found in the
 [test/integration/](test/integration/) directory. Both leverage a Python 3
 implementation of several DTN protocols and convergence layers, provided in the

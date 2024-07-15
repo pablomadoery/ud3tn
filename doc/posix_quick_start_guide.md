@@ -100,7 +100,7 @@ Now, both µD3TN instances are up and running. Let's continue with the next step
 µD3TN needs to be _configured_ to know which DTN nodes are reachable during which time intervals (_contacts_) and with which data rates. This configuration occurs at runtime and is not persistent at the moment. Thus, after each start you have to re-configure µD3TN.
 
 Configuration occurs via DTN bundles containing a specific [configuration message format](./contacts_data_format.md) destined for the configuration endpoint ID `<µD3TN Node ID>/config`.
-In its default configuration (that can be changed via build flags), for security reasons, µD3TN only accepts such bundles via the local AAP socket.
+In its default configuration (that can be changed via the `--allow-remote-config` commandline argument), for security reasons, µD3TN only accepts configuration bundles with the administrative authorization flag of AAP 2.0. `aap2-config` will automatically attempt to set this flag. Note that in release builds or if you have set it when launching µD3TN, you need to specify the administrative secret on invocation of `aap2-config`.
 
 To simplify the configuration process, we provide a Python tool for configuration.
 Make sure you have activated the Python virtual environment or made available the `pyd3tn` and `ud3tn-utils` packages in another way.

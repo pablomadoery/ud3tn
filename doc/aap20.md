@@ -139,7 +139,7 @@ In the implementation it is split into two parts: the "Agent Manager" that provi
 
 ### Bundle Protocol Agent
 
-The BPA is mainly a handler for Bundle Protocol processing details and a forwarder for the currently-active links of the bundle node. Also, it allows for connecting the applications through the Application Agent.
+The BPA is mainly a handler for Bundle Protocol processing details and a forwarder for the currently-active links of the bundle node. Also, it allows for connecting the applications through the Application Agent (AA).
 
 **Note:** The interface between the BPA and the AA may be realized using either
 
@@ -150,7 +150,7 @@ The BPA is mainly a handler for Bundle Protocol processing details and a forward
 
 2. direct function calls, with the AA running in the BPA thread.
 
-Currently 2. is the approach we consider for the first implementation.
+The AAP 2.0 implementation uses the first approach, whereas the integrated compatibility router and the echo agent use the second approach.
 
 **Runtime state in the BPA related to the interface:**
 
