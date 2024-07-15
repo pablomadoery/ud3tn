@@ -139,16 +139,18 @@ In the implementation it is split into two parts: the "Agent Manager" that provi
 
 ### Bundle Protocol Agent
 
-The BPA is mainly a handler for Bundle Protocol processing details and a forwarder for the currently-active links of the bundle node. Also, it allows for connecting the applications through the Application Agent.
+The BPA is mainly a handler for Bundle Protocol processing details and a forwarder for the currently-active links of the bundle node. Also, it allows for connecting the applications through the Application Agent (AA).
 
-**Note:**The interface between the BPA and the AA may be realized using either
+**Note:** The interface between the BPA and the AA may be realized using either
 
-a) a bi-directional RPC interface with two queues
+1. a bi-directional RPC interface with two queues
+  
     - The *Bundle Processor Queue* for sending commands and data (bundles, registraion requests, RPC calls) to the BP.
     - The *Agent Queue*, which is present once per registered Agent (there are other agents e.g. for internal echo functionality). It is created by the Agent and provided in the initial registration request to the BP. The BP uses it to send RPC calls and data to the Agent.
-b) direct function calls, with the AA running in the BPA thread.
 
-Currently b) is the approach we consider for the first implementation.
+2. direct function calls, with the AA running in the BPA thread.
+
+The AAP 2.0 implementation uses the first approach, whereas the integrated compatibility router and the echo agent use the second approach.
 
 **Runtime state in the BPA related to the interface:**
 
@@ -214,4 +216,4 @@ This section documents some example interactions possible via AAP 2.0 integrated
 
 **BDM interaction initiating a link and dispatching bundles from storage:**
 
-![BDM interaction initiating a link and dispatching bundles from storage](figures/aap20-seq_link_dispatch.svg)
+![BDM interaction initiating a link and dispatching bundles from storage](aap20-seq_link_dispatch.svg)
