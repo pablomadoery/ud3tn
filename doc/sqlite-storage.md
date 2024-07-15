@@ -9,6 +9,135 @@ In real scenarios, the storage is accessed via a BDM. The BDM decides when bundl
 
 ## How to interact with the storage
 
+### Option 1: Using the external next-hop routing BDM
+
+This is the easiest option to use the persistent storage. Just launch µD3TN with the external BDM and it will make use of the storage system automatically.
+
+1. Run μD3TN with enabled MTCP and SQLite CLA and external dispatch flag
+
+    ```sh
+    ./build/posix/ud3tn --cla "sqlite:ud3tn.sqlite;mtcp:*,4224" --external-dispatch
+    ```
+
+2. Run the BDM
+
+    ```sh
+    aap2-bdm-ud3tn-routing -v
+    ```
+
+3. Run a second μD3TN instance as receiver
+
+    ```sh
+    ./build/posix/ud3tn --eid dtn://ud3tn2.dtn/ --aap2-socket ud3tn2.aap2.socket --cla "mtcp:*,4225"
+    ```
+
+4. Connect a receiver to the second μD3TN instance
+
+    ```sh
+    aap2-receive --socket ud3tn2.aap2.socket --agentid bundlesink
+    ```
+
+5. Configure a contact starting a bit later
+
+    ```sh
+    aap2-config --schedule 30 60 100000 dtn://ud3tn2.dtn/ mtcp:localhost:4225
+    ```
+
+6. Send a bundle to `dtn://ud3tn2.dtn`
+
+    ```sh
+    aap2-send dtn://ud3tn2.dtn/bundlesink "Hello"
+    ```
+
+7. Query the database to verify the bundle is stored (before contact starts)
+
+    ```sh
+    sqlite3 ud3tn.sqlite "SELECT source, destination, creation_timestamp, hex(bundle) FROM bundles;"
+    ```
+
+8. Wait until the contact starts
+
+9. Verify the bundle is received by `aap2-receive`
+
+10. Query the database to verify the bundle has been deleted automatically
+
+    ```sh
+    sqlite3 ud3tn.sqlite "SELECT source, destination, creation_timestamp, hex(bundle) FROM bundles;"
+    ```
+
+### Option 2: Using the external static BDM
+
+1. Run μD3TN with enabled MTCP and SQLite CLA and external dispatch flag
+
+    ```sh
+    ./build/posix/ud3tn --cla "sqlite:ud3tn.sqlite;mtcp:*,4224"
+    ```
+
+2. Run the BDM with a rule to forward the bundles to storage
+
+    ```sh
+    aap2-bdm-static <(echo '{"dtn://ud3tn2.dtn/": "dtn:storage"}')
+    ```
+
+3. Run a second μD3TN instance as receiver
+
+    ```sh
+    ./build/posix/ud3tn --eid dtn://ud3tn2.dtn/ --aap2-socket ud3tn2.aap2.socket --cla "mtcp:*,4225"
+    ```
+
+4. Connect a receiver to the second μD3TN instance
+
+    ```sh
+    aap2-receive --socket ud3tn2.aap2.socket --agentid bundlesink
+    ```
+
+5. Send a bundle to `dtn://ud3tn2.dtn`
+
+    ```sh
+    aap2-send dtn://ud3tn2.dtn/bundlesink "Hello"
+    ```
+
+6. Query the database to verify the bundle is stored
+
+    ```sh
+    sqlite3 ud3tn.sqlite "SELECT source, destination, creation_timestamp, hex(bundle) FROM bundles;"
+    ```
+
+7. Terminate the BDM and re-run it with a rule to forward bundles to the second node
+
+    ```sh
+    ^C
+    aap2-bdm-static <(echo '{"dtn://ud3tn2.dtn/": "mtcp:localhost:4225"}')
+    ```
+
+8. Instruct µD3TN to connect to the second node
+
+    ```sh
+    aap2-configure-link dtn://ud3tn2.dtn/ mtcp:localhost:4225
+    ```
+
+9. Send a command to the SQLiteAgent to inject the stored bundle back to μD3TN
+
+    ```sh
+    aap2-storage-agent push --dest-eid-glob "dtn://ud3tn2.dtn*"
+    ```
+
+10. Verify the bundle is received by `aap2-receive`
+
+11. Send a command to the SQLiteAgent to delete the stored bundle
+
+    ```sh
+    aap2-storage-agent delete --dest-eid-glob "dtn://ud3tn2.dtn*"
+    ```
+
+12. Query the database to verify the bundle is deleted
+
+    ```sh
+    sqlite3 ud3tn.sqlite "SELECT source, destination, creation_timestamp, hex(bundle) FROM bundles;"
+    ```
+
+### Option 3: Using the integrated minimal next-hop routing approach
+
 1. Run μD3TN with enabled MTCP and SQLite CLA
 
     ```sh
@@ -30,7 +159,7 @@ In real scenarios, the storage is accessed via a BDM. The BDM decides when bundl
 4. Configure a "virtual" contact to the destination node via the SQLiteCLA
 
     ```sh
-    aap2-config --schedule 1 10 100000 dtn://ud3tn2.dtn/ sqlite
+    aap2-config --schedule 1 10 100000 dtn://ud3tn2.dtn/ sqlite:
     ```
 
 5. Send a bundle to `dtn://ud3tn2.dtn`
@@ -50,6 +179,7 @@ In real scenarios, the storage is accessed via a BDM. The BDM decides when bundl
     ```sh
     aap2-config --schedule 1 60 100000 dtn://ud3tn2.dtn/ mtcp:localhost:4225
     ```
+
 8. Send a command to the SQLiteAgent to inject the stored bundle back to μD3TN
 
     ```sh
