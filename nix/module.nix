@@ -95,6 +95,12 @@ let
         type = lib.types.str;
       };
 
+      externalDispatch = lib.mkOption {
+        description = "Do not load the internal minimal router, allow for using an AAP 2.0 BDM.";
+        default = false;
+        type = lib.types.bool;
+      };
+
       lifetime = lib.mkOption {
         description = "Lifetime in seconds of bundles created via AAP.";
         default = 86400;
@@ -184,6 +190,7 @@ let
             ++ lib.optional (cfg.aap.host != null) "--aap-host ${cfg.aap.host}"
             ++ lib.optional (cfg.aap.port != null) "--aap-port ${toString cfg.aap.port}"
             ++ lib.optional cfg.allowRemoteConfig "--allow-remote-config"
+            ++ lib.optional cfg.externalDispatch "--external-dispatch"
             ++ lib.optional cfg.statusReports "--status-reports"
           );
         };
@@ -234,6 +241,7 @@ in
             };
           };
           eid = "dtn://ud3tn-b.dtn/";
+          externalDispatch = true;
           lifetime = 43200;
           logLevel = 3;
           maxBundleSize = 4294967295; # u32_max

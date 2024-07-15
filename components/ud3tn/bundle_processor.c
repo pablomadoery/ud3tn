@@ -61,22 +61,24 @@ struct bp_context {
 	} *known_bundle_list;
 };
 
+struct fib_update_params {
+	const char *cla_addr;
+	struct bp_context *bp_context;
+};
+
 /* DECLARATIONS */
 
 static inline void handle_signal(
 	struct bp_context *const ctx,
 	const struct bundle_processor_signal signal);
 
-static void handle_fib_update_request(
-	struct bp_context *const ctx,
-	struct fib_association *fib_request);
 static bool send_fib_to_agent(
 	void *context, const char *node_id,
 	const struct fib_entry *link);
+static bool send_fib_updates_to_agent(
+	void *param, const char *node_id,
+	const struct fib_entry *link);
 
-static void execute_bdm_dispatch(
-	struct bp_context *const ctx, struct bundle *const bundle,
-	const struct dispatch_result *const dispatch_result);
 static enum ud3tn_result bundle_dispatch(
 	struct bp_context *const ctx, struct bundle *bundle);
 static bool bundle_endpoint_is_local(
@@ -311,6 +313,7 @@ static inline void handle_signal(
 	struct agent_manager_parameters *aaps;
 	agent_no_t agent_feedback;
 	struct fib_entry *fib_entry;
+	struct fib_update_params fup = { .bp_context = ctx };
 	struct bundle *bundle;
 
 	switch (signal.type) {
@@ -327,13 +330,14 @@ static inline void handle_signal(
 		} else {
 			bundle = signal.bundle;
 		}
+		bundle->forwarding_refcount--;
 		LOGF_DEBUG(
-			"BundleProcessor: TX of bundle %p to %s via %s OK",
+			"BundleProcessor: TX of bundle %p to %s via %s OK (-> %d references)",
 			bundle,
 			signal.peer_node_id,
-			signal.peer_cla_addr
+			signal.peer_cla_addr,
+			bundle->forwarding_refcount
 		);
-		bundle->forwarding_refcount--;
 		// If the handover fails, declare success immediately.
 		if (agent_handover_to_dispatch(
 			ctx->agent_manager,
@@ -357,13 +361,14 @@ static inline void handle_signal(
 		} else {
 			bundle = signal.bundle;
 		}
+		bundle->forwarding_refcount--;
 		LOGF_DEBUG(
-			"BundleProcessor: TX of bundle %p to %s via %s FAILED",
+			"BundleProcessor: TX of bundle %p to %s via %s FAILED (-> %d references)",
 			bundle,
 			signal.peer_node_id,
-			signal.peer_cla_addr
+			signal.peer_cla_addr,
+			bundle->forwarding_refcount
 		);
-		bundle->forwarding_refcount--;
 		if (agent_handover_to_dispatch(
 			ctx->agent_manager,
 			bundle,
@@ -420,7 +425,8 @@ static inline void handle_signal(
 		);
 		fib_entry = fib_insert_link(ctx->fib, signal.peer_cla_addr);
 		fib_entry->status = FIB_LINK_STATUS_ACTIVE;
-		agent_send_fib_info(ctx->agent_manager, fib_entry, NULL, ctx);
+		fup.cla_addr = fib_entry->cla_addr;
+		fib_foreach(ctx->fib, send_fib_updates_to_agent, &fup);
 		free(signal.peer_cla_addr);
 		break;
 	case BP_SIGNAL_LINK_DOWN:
@@ -428,32 +434,35 @@ static inline void handle_signal(
 			"BundleProcessor: Marking link to CLA address \"%s\" as inactive",
 			signal.peer_cla_addr
 		);
-		fib_remove_cla_addr(ctx->fib, signal.peer_cla_addr);
-		fib_entry = malloc(sizeof(struct fib_entry));
-		ASSERT(fib_entry != NULL);
-		if (fib_entry == NULL)
-			break;
-		// allocation ownership moved
-		fib_entry->cla_addr = signal.peer_cla_addr;
+		fib_entry = fib_insert_link(ctx->fib, signal.peer_cla_addr);
 		fib_entry->status = FIB_LINK_STATUS_TEARDOWN;
-		fib_entry->flags = FIB_LINK_FLAG_NONE;
-		agent_send_fib_info(ctx->agent_manager, fib_entry, NULL, ctx);
-		free(fib_entry);
+		fup.cla_addr = fib_entry->cla_addr;
+		fib_foreach(ctx->fib, send_fib_updates_to_agent, &fup);
+		// TODO: This drops the flags associated with the entry. We
+		// should associate the flags with the node, not the CLA addr.
+		fib_remove_cla_addr(ctx->fib, signal.peer_cla_addr);
 		free(signal.peer_cla_addr);
 		break;
 	case BP_SIGNAL_BUNDLE_BDM_DISPATCH:
 		bundle = signal.bundle;
-		execute_bdm_dispatch(
+		bundle_processor_execute_bdm_dispatch(
 			ctx,
 			bundle,
 			signal.dispatch_result
 		);
 		for (int i = 0; i < signal.dispatch_result->next_hop_count; i++)
 			free(signal.dispatch_result->next_hops[i].node_id);
+		free(signal.dispatch_result->next_hops);
 		free(signal.dispatch_result);
 		break;
 	case BP_SIGNAL_FIB_UPDATE_REQUEST:
-		handle_fib_update_request(ctx, signal.fib_request);
+		bundle_processor_handle_fib_update_request(
+			ctx,
+			signal.fib_request
+		);
+		free(signal.fib_request->node_id);
+		free(signal.fib_request->cla_addr);
+		free(signal.fib_request);
 		break;
 	default:
 		LOGF_WARN(
@@ -464,8 +473,8 @@ static inline void handle_signal(
 	}
 }
 
-static void execute_bdm_dispatch(
-	struct bp_context *const ctx, struct bundle *const bundle,
+void bundle_processor_execute_bdm_dispatch(
+	const struct bp_context *const ctx, struct bundle *const bundle,
 	const struct dispatch_result *const dispatch_result)
 {
 	bool send_error = false;
@@ -572,6 +581,14 @@ static void execute_bdm_dispatch(
 		// NOTE: IMPORTANT: This must only be executed once, as
 		// bundle_processor_inform will only keep free one slot and
 		// otherwise the looping notification will block.
+		// NOTE: Even though `send_bundle` might fail because the
+		// specified FIB entry is not present or the link is not active,
+		// we report with the "CLA enqueue failed" reason here, because
+		// this is what the BDM requested and the rest should be
+		// ensured beforehand by it. Otherwise we cannot reliably
+		// differentiate in the BDM between an initial request and a
+		// failed dispatch due to the FIB entry being removed and the
+		// BDM might react as if it performs initial bundle processing.
 		if (agent_handover_to_dispatch(
 			ctx->agent_manager,
 			bundle,
@@ -588,7 +605,7 @@ static void execute_bdm_dispatch(
 	}
 }
 
-static void handle_fib_update_request(
+void bundle_processor_handle_fib_update_request(
 	struct bp_context *const ctx,
 	struct fib_association *fib_request)
 {
@@ -669,10 +686,6 @@ static void handle_fib_update_request(
 			);
 		fib_remove_node(ctx->fib, fib_request->node_id);
 	}
-
-	free(fib_request->node_id);
-	free(fib_request->cla_addr);
-	free(fib_request);
 }
 
 static bool send_fib_to_agent(void *context, const char *node_id,
@@ -681,6 +694,26 @@ static bool send_fib_to_agent(void *context, const char *node_id,
 	struct bp_context *const ctx = context;
 
 	agent_send_fib_info(ctx->agent_manager, link, node_id, ctx);
+	return true;
+}
+
+static bool send_fib_updates_to_agent(
+	void *param, const char *node_id,
+	const struct fib_entry *link)
+{
+	struct fib_update_params *p = param;
+
+	// TODO: Make this more efficient, e.g., by putting a mapping of
+	// CLA address -> EIDs pointing to it into the FIB.
+	if (strcmp(link->cla_addr, p->cla_addr) == 0) {
+		agent_send_fib_info(
+			p->bp_context->agent_manager,
+			link,
+			node_id,
+			p->bp_context
+		);
+	}
+
 	return true;
 }
 
@@ -741,7 +774,7 @@ static enum ud3tn_result bundle_forward(
 {
 	/* 4.3.4. Hop Count (BPv7-bis) */
 	if (!hop_count_validation(bundle)) {
-		LOGF_INFO(
+		LOGF_DEBUG(
 			"BundleProcessor: Deleting bundle %p: Hop Limit Exceeded",
 			bundle
 		);
@@ -793,7 +826,7 @@ static enum ud3tn_result bundle_forward(
 
 	// Could not dispatch externally
 	if (rv < 0) {
-		LOGF_WARN("BundleProcessor: External dispatch for bundle %p to \"%s\" failed.",
+		LOGF_DEBUG("BundleProcessor: BDM dispatch for bundle %p to \"%s\" failed.",
 		     bundle, bundle->destination);
 		bundle_forwarding_contraindicated(
 			ctx,
@@ -868,7 +901,7 @@ static void bundle_forwarding_failed(
 		return;
 	}
 
-	LOGF_INFO(
+	LOGF_DEBUG(
 		"BundleProcessor: Deleting bundle %p: Forwarding Failed",
 		bundle
 	);
@@ -879,7 +912,7 @@ static void bundle_forwarding_failed(
 static void bundle_expired(
 	const struct bp_context *const ctx, struct bundle *bundle)
 {
-	LOGF_INFO(
+	LOGF_DEBUG(
 		"BundleProcessor: Deleting bundle %p: Lifetime Expired",
 		bundle
 	);
@@ -929,7 +962,7 @@ static void bundle_receive(struct bp_context *const ctx, struct bundle *bundle)
 					BUNDLE_V6_BLOCK_FLAG_FWD_UNPROC;
 				break;
 			case BUNDLE_HRESULT_DELETED:
-				LOGF_INFO(
+				LOGF_DEBUG(
 					"BundleProcessor: Deleting bundle %p: Block Unintelligible",
 					bundle
 				);
@@ -1006,7 +1039,7 @@ static void bundle_deliver_local(
 			get_agent_id(ctx, bundle->destination) == NULL) {
 		// If it is no admin. record and we have no agent to deliver
 		// it to, drop it.
-		LOGF_INFO(
+		LOGF_DEBUG(
 			"BundleProcessor: Received bundle not destined for any registered EID (from = %s, to = %s), dropping.",
 			bundle->source,
 			bundle->destination
@@ -1111,7 +1144,7 @@ static void try_reassemble(
 	bool added_as_known = false;
 
 	if (!payload) {
-		LOG_ERROR("BundleProcessor: Cannot allocate reassembly buffer!");
+		LOG_WARN("BundleProcessor: Cannot allocate reassembly buffer!");
 		return; // currently not enough memory to reassemble
 	}
 
@@ -1270,13 +1303,13 @@ static void bundle_deliver_adu(const struct bp_context *const ctx, struct bundle
 			);
 			agent_forward(ctx->agent_manager, agent_id, adu, ctx);
 		} else if (record != NULL) {
-			LOGF_INFO(
+			LOGF_DEBUG(
 				"BundleProcessor: Received administrative record of unknown type %u, discarding.",
 				record->type
 			);
 			bundle_adu_free_members(adu);
 		} else {
-			LOG_INFO("BundleProcessor: Received administrative record we cannot parse, discarding.");
+			LOG_DEBUG("BundleProcessor: Received administrative record we cannot parse, discarding.");
 			bundle_adu_free_members(adu);
 		}
 
@@ -1327,6 +1360,7 @@ static void bundle_delete(
 /* 5.15 (BPv7-bis) */
 static void bundle_discard(struct bundle *bundle)
 {
+	LOGF_DEBUG("BundleProcessor: Discarding bundle %p", bundle);
 	bundle_drop(bundle);
 }
 
@@ -1369,7 +1403,7 @@ static void send_status_report(
 	if (b != NULL) {
 		bundle_add_rc(b, BUNDLE_RET_CONSTRAINT_DISPATCH_PENDING);
 		if (bundle_forward(ctx, b) != UD3TN_OK)
-			LOGF_INFO(
+			LOGF_DEBUG(
 				"BundleProcessor: Failed sending status report for bundle %p.",
 				bundle
 			);
@@ -1514,7 +1548,7 @@ static enum ud3tn_result send_bundle(
 	struct fib_entry *entry = fib_lookup_node(ctx->fib, next_hop);
 
 	if (entry == NULL) {
-		LOGF_INFO(
+		LOGF_DEBUG(
 			"BundleProcessor: No FIB entry for \"%s\"",
 			next_hop
 		);
@@ -1522,7 +1556,7 @@ static enum ud3tn_result send_bundle(
 	}
 
 	if (entry->status != FIB_LINK_STATUS_ACTIVE) {
-		LOGF_INFO(
+		LOGF_DEBUG(
 			"BundleProcessor: Link toward \"%s\" is inactive",
 			next_hop
 		);
@@ -1536,7 +1570,7 @@ static enum ud3tn_result send_bundle(
 	struct cla_config *cla_config = cla_config_get(entry->cla_addr);
 
 	if (!cla_config) {
-		LOGF_WARN("BundleProcessor: Could not obtain CLA for address \"%s\"",
+		LOGF_DEBUG("BundleProcessor: Could not obtain CLA for address \"%s\"",
 		     entry->cla_addr);
 		return UD3TN_FAIL;
 	}
@@ -1548,7 +1582,7 @@ static enum ud3tn_result send_bundle(
 	);
 
 	if (!tx_queue.tx_queue_handle) {
-		LOGF_WARN("BundleProcessor: Could not obtain queue for TX to \"%s\" via \"%s\"",
+		LOGF_DEBUG("BundleProcessor: Could not obtain queue for TX to \"%s\" via \"%s\"",
 		     next_hop, entry->cla_addr);
 		return UD3TN_FAIL;
 	}
@@ -1603,7 +1637,7 @@ static enum ud3tn_result send_bundle(
 	hal_semaphore_release(tx_queue.tx_queue_sem); // taken by get_tx_queue
 
 	if (result != UD3TN_OK)
-		LOGF_INFO("BundleProcessor: Failed to send bundle %p", bundle);
+		LOGF_DEBUG("BundleProcessor: Failed to send bundle %p", bundle);
 
 	return result;
 }
@@ -1633,7 +1667,7 @@ static bool hop_count_validation(struct bundle *bundle)
 
 	/* If block data cannot be parsed, ignore it */
 	if (!success) {
-		LOGF_INFO(
+		LOGF_DEBUG(
 			"BundleProcessor: Could not parse hop-count block of bundle %p.",
 			bundle
 		);

@@ -1,0 +1,344 @@
+// SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
+#include "routing/compat/contact_manager.h"
+#include "routing/compat/node.h"
+#include "routing/compat/routing_table.h"
+
+#include "ud3tn/common.h"
+
+#include "cla/cla.h"
+#include "cla/cla_contact_tx_task.h"
+
+#include "platform/hal_io.h"
+#include "platform/hal_platform.h"
+#include "platform/hal_queue.h"
+#include "platform/hal_semaphore.h"
+#include "platform/hal_task.h"
+#include "platform/hal_time.h"
+
+#include <stddef.h>
+#include <stdlib.h>
+#include <stdbool.h>
+#include <string.h>
+
+#define MAX_CONCURRENT_CONTACTS ROUTER_MAX_CONCURRENT_CONTACTS
+
+struct contact_manager_task_parameters {
+	Semaphore_t semaphore;
+	QueueIdentifier_t control_queue;
+	QueueIdentifier_t bp_queue;
+	struct contact_list **contact_list_ptr;
+};
+
+struct contact_info {
+	char *eid;
+	char *cla_addr;
+	uint64_t to_ms;
+};
+
+struct contact_manager_context {
+	struct contact_info current_contacts[MAX_CONCURRENT_CONTACTS];
+	int8_t current_contact_count;
+	uint64_t next_contact_time_ms;
+};
+
+static bool contact_active(
+	const struct contact_manager_context *const ctx,
+	const struct contact *contact)
+{
+	int8_t i;
+
+	for (i = 0; i < ctx->current_contact_count; i++) {
+		if (!strcmp(ctx->current_contacts[i].eid, contact->node->eid) &&
+			ctx->current_contacts[i].to_ms == contact->to_ms
+		)
+			return true;
+	}
+	return false;
+}
+
+static int8_t remove_expired_contacts(
+	struct contact_manager_context *const ctx,
+	const uint64_t current_timestamp_ms, struct contact_info list[])
+{
+	/* Check for ending contacts */
+	/* We do this first as it frees space in the list */
+	int8_t i, c, removed = 0;
+
+	for (i = ctx->current_contact_count - 1; i >= 0; i--) {
+		if (ctx->current_contacts[i].to_ms <= current_timestamp_ms) {
+			ASSERT(i <= MAX_CONCURRENT_CONTACTS);
+			/* The TX task takes care of re-scheduling */
+			list[removed++] = ctx->current_contacts[i];
+			/* If it's not the last element, we have to move mem */
+			if (i != ctx->current_contact_count - 1) {
+				for (c = i; c < ctx->current_contact_count; c++)
+					ctx->current_contacts[c] =
+						ctx->current_contacts[c + 1];
+			}
+			ctx->current_contact_count--;
+		}
+	}
+	return removed;
+}
+
+static uint8_t check_upcoming(
+	struct contact_manager_context *const ctx,
+	struct contact *c, struct contact_info list[], const uint8_t index)
+{
+	// Contact is already active, do nothing
+	if (contact_active(ctx, c))
+		return 0;
+
+	// Too many contacts are already active, cannot add another...
+	if (ctx->current_contact_count >= MAX_CONCURRENT_CONTACTS) {
+		LOGF_WARN(
+			"ContactManager: Cannot start contact with \"%s\", too many contacts are already active",
+			c->node->eid
+		);
+		return 0;
+	}
+
+	/* Add contact */
+	ctx->current_contacts[ctx->current_contact_count].eid = strdup(
+		c->node->eid
+	);
+	if (!ctx->current_contacts[ctx->current_contact_count].eid) {
+		LOG_WARN("ContactManager: Failed to copy EID");
+		return 0;
+	}
+	ctx->current_contacts[ctx->current_contact_count].cla_addr = strdup(
+		c->node->cla_addr
+	);
+	if (!ctx->current_contacts[ctx->current_contact_count].cla_addr) {
+		LOG_WARN("ContactManager: Failed to copy CLA address");
+		free(ctx->current_contacts[ctx->current_contact_count].eid);
+		return 0;
+	}
+	ctx->current_contacts[ctx->current_contact_count].to_ms = c->to_ms;
+	list[index] = ctx->current_contacts[ctx->current_contact_count];
+	ctx->current_contact_count++;
+
+	return 1;
+}
+
+static int8_t process_upcoming_list(
+	struct contact_manager_context *const ctx,
+	struct contact_list *contact_list, const uint64_t current_timestamp_ms,
+	struct contact_info list[])
+{
+	int8_t added = 0;
+	struct contact_list *cur_entry;
+
+	ctx->next_contact_time_ms = UINT64_MAX;
+	cur_entry = contact_list;
+	while (cur_entry != NULL) {
+		if (cur_entry->data->from_ms <= current_timestamp_ms) {
+			if (cur_entry->data->to_ms > current_timestamp_ms) {
+				added += check_upcoming(
+					ctx,
+					cur_entry->data,
+					list,
+					added
+				);
+				if (cur_entry->data->to_ms <
+				    ctx->next_contact_time_ms)
+					ctx->next_contact_time_ms =
+						cur_entry->data->to_ms;
+			}
+		} else {
+			if (cur_entry->data->from_ms <
+			    ctx->next_contact_time_ms)
+				ctx->next_contact_time_ms = (
+					cur_entry->data->from_ms
+				);
+			/* As our contact_list is sorted ascending by */
+			/* from-time we can stop checking here */
+			break;
+		}
+		cur_entry = cur_entry->next;
+	}
+	return added;
+}
+
+static void check_for_contacts(
+	struct contact_manager_context *const ctx,
+	struct contact_list **contact_list,
+	Semaphore_t semphr, QueueIdentifier_t bp_queue)
+{
+	struct contact_info added_contacts[MAX_CONCURRENT_CONTACTS];
+	struct contact_info removed_contacts[MAX_CONCURRENT_CONTACTS];
+	const uint64_t current_timestamp_ms = hal_time_get_timestamp_ms();
+
+	ASSERT(semphr != NULL);
+	ASSERT(bp_queue != NULL);
+
+	hal_semaphore_take_blocking(semphr);
+
+	const int8_t removed_count = remove_expired_contacts(
+		ctx,
+		current_timestamp_ms,
+		removed_contacts
+	);
+	const int8_t added_count = process_upcoming_list(
+		ctx,
+		*contact_list, // dereference only when we have the semaphore!
+		current_timestamp_ms,
+		added_contacts
+	);
+
+	hal_semaphore_release(semphr);
+	ASSERT(ctx->next_contact_time_ms > current_timestamp_ms);
+
+	for (int8_t i = 0; i < added_count; i++) {
+		LOGF_INFO(
+			"ContactManager: Scheduled contact with \"%s\" started.",
+			added_contacts[i].eid
+		);
+
+		struct fib_association *req = malloc(
+			sizeof(struct fib_association)
+		);
+
+		if (!req)
+			break;
+
+		req->status = FIB_LINK_STATUS_ACTIVE;
+		req->flags = FIB_LINK_FLAG_NONE;
+		req->node_id = strdup(added_contacts[i].eid);
+		req->cla_addr = strdup(added_contacts[i].cla_addr);
+
+		bundle_processor_inform(
+			bp_queue,
+			(struct bundle_processor_signal){
+				.type = BP_SIGNAL_FIB_UPDATE_REQUEST,
+				.fib_request = req,
+			}
+		);
+
+		// cppcheck-suppress memleak
+	}
+	for (int8_t i = 0; i < removed_count; i++) {
+		LOGF_INFO(
+			"ContactManager: Scheduled contact with \"%s\" ended.",
+			removed_contacts[i].eid
+		);
+
+		struct fib_association *req = malloc(
+			sizeof(struct fib_association)
+		);
+
+		if (!req)
+			break;
+
+		req->status = FIB_LINK_STATUS_TEARDOWN;
+		req->flags = FIB_LINK_FLAG_NONE;
+		req->node_id = removed_contacts[i].eid;
+		req->cla_addr = removed_contacts[i].cla_addr;
+
+		bundle_processor_inform(
+			bp_queue,
+			(struct bundle_processor_signal){
+				.type = BP_SIGNAL_FIB_UPDATE_REQUEST,
+				.fib_request = req,
+			}
+		);
+
+		removed_contacts[i].eid = NULL;
+		removed_contacts[i].cla_addr = NULL;
+	}
+}
+
+static void contact_manager_task(void *cm_parameters)
+{
+	struct contact_manager_task_parameters *parameters =
+		(struct contact_manager_task_parameters *)cm_parameters;
+	int signal;
+	uint64_t cur_time_ms, next_time_ms;
+	int64_t delay_ms;
+	struct contact_manager_context ctx = {
+		.current_contact_count = 0,
+		.next_contact_time_ms = UINT64_MAX,
+	};
+
+	if (!parameters) {
+		LOG_ERROR("ContactManager: Cannot start, parameters not defined");
+		abort();
+	}
+	for (;;) {
+		check_for_contacts(
+			&ctx,
+			parameters->contact_list_ptr,
+			parameters->semaphore,
+			parameters->bp_queue
+		);
+		cur_time_ms = hal_time_get_timestamp_ms();
+		delay_ms = -1; // infinite blocking on queue
+		if (ctx.next_contact_time_ms < UINT64_MAX) {
+			next_time_ms = ctx.next_contact_time_ms;
+			if (next_time_ms <= cur_time_ms)
+				continue;
+
+			const uint64_t udelay = next_time_ms - cur_time_ms + 1;
+
+			// The queue implementation does not support to wait
+			// longer than 292 years due to a conversion to
+			// nanoseconds. Block indefinitely in this case.
+			if (udelay < HAL_QUEUE_MAX_DELAY_MS &&
+					udelay <= (uint64_t)INT64_MAX)
+				delay_ms = udelay;
+		}
+		hal_queue_receive(
+			parameters->control_queue,
+			&signal,
+			delay_ms
+		);
+	}
+}
+
+struct contact_manager_params contact_manager_start(
+	QueueIdentifier_t bp_queue,
+	struct contact_list **clistptr)
+{
+	struct contact_manager_params ret = {
+		.task_creation_result = UD3TN_FAIL,
+		.semaphore = NULL,
+		.control_queue = NULL,
+	};
+	QueueIdentifier_t queue;
+	struct contact_manager_task_parameters *cmt_params;
+	Semaphore_t semaphore = hal_semaphore_init_binary();
+
+	if (semaphore == NULL)
+		return ret;
+	hal_semaphore_release(semaphore);
+	queue = hal_queue_create(1, sizeof(int));
+	if (queue == NULL) {
+		hal_semaphore_delete(semaphore);
+		return ret;
+	}
+	cmt_params = malloc(sizeof(struct contact_manager_task_parameters));
+	if (cmt_params == NULL) {
+		hal_semaphore_delete(semaphore);
+		hal_queue_delete(queue);
+		return ret;
+	}
+	cmt_params->semaphore = semaphore;
+	cmt_params->control_queue = queue;
+	cmt_params->bp_queue = bp_queue;
+	cmt_params->contact_list_ptr = clistptr;
+
+	ret.task_creation_result = hal_task_create(
+		contact_manager_task,
+		cmt_params,
+		true,
+		NULL
+	);
+	if (ret.task_creation_result == UD3TN_OK) {
+		ret.semaphore = semaphore;
+		ret.control_queue = queue;
+	} else {
+		hal_semaphore_delete(semaphore);
+		hal_queue_delete(queue);
+	}
+	return ret;
+}

@@ -255,3 +255,25 @@
 # The number of slots in the CLA-address hashtable of µD3TN's Forwarding
 # Information Base (FIB).
 #CPPFLAGS += -DFIB_CLA_ADDR_HTAB_SLOT_COUNT=64
+
+# Compat. router: Agent ID of the config. agent if using the dtn scheme.
+#CPPFLAGS += -DROUTER_AGENT_ID_CONFIG_DTN=\"config\"
+
+# Compat. router: Agent ID of the config. agent if using the ipn scheme.
+#CPPFLAGS += -DROUTER_AGENT_ID_CONFIG_IPN=\"9000\"
+
+# Compat. router: Default minimum payload for creating a fragment.
+#CPPFLAGS += -DROUTER_FRAGMENT_MIN_PAYLOAD=8
+
+# Compat. router: Default maximum bundle size.
+#CPPFLAGS += -DROUTER_GLOBAL_MBS=SIZE_MAX
+
+# Compat. router: Maximum number of concurrent contacts that can be handled by
+# the Contact Manager.
+#CPPFLAGS += -DROUTER_MAX_CONCURRENT_CONTACTS=10
+
+# Compat. router: Maximum number of fragments created by the router.
+#CPPFLAGS += -DROUTER_MAX_FRAGMENTS=512
+
+# Compat. router: Number of slots in the node hash table.
+#CPPFLAGS += -DROUTER_NODE_HTAB_SLOT_COUNT=128

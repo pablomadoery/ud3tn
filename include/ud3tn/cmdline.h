@@ -64,6 +64,7 @@ struct ud3tn_cmdline_options {
 	char *aap2_bdm_secret;
 	uint8_t bundle_version;
 	uint8_t log_level;
+	bool external_dispatch;
 	bool status_reporting;
 	bool allow_remote_configuration;
 	bool exit_immediately; // after parsing --help or --usage etc.

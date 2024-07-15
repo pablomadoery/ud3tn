@@ -27,6 +27,8 @@ void testud3tn(void)
 	RUN_TEST_GROUP(bibe_parser);
 	RUN_TEST_GROUP(bibe_validation);
 	RUN_TEST_GROUP(bundle);
+	RUN_TEST_GROUP(node);
+	RUN_TEST_GROUP(routingTable);
 #ifdef PLATFORM_POSIX
 	RUN_TEST_GROUP(simple_queue);
 #endif // PLATFORM_POSIX

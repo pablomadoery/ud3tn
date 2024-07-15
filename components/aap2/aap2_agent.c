@@ -1286,13 +1286,23 @@ static int dispatch_from_queue(struct aap2_agent_comm_config *const config,
 	}
 
 	dispatch_result = malloc(
-		sizeof(struct dispatch_result) +
-		sizeof(struct dispatch_next_hop[
-			response.dispatch_result.next_hops_count])
+		sizeof(struct dispatch_result)
 	);
 
 	if (!dispatch_result) {
 		LOG_WARN("AAP2Agent: Memory allocation failed.");
+		pb_release(aap2_AAPResponse_fields, &response);
+		goto failure;
+	}
+
+	dispatch_result->next_hops = malloc(
+		sizeof(struct dispatch_next_hop[
+			response.dispatch_result.next_hops_count])
+	);
+
+	if (!dispatch_result->next_hops) {
+		LOG_WARN("AAP2Agent: Memory allocation failed.");
+		free(dispatch_result);
 		pb_release(aap2_AAPResponse_fields, &response);
 		goto failure;
 	}
@@ -1326,6 +1336,7 @@ static int dispatch_from_queue(struct aap2_agent_comm_config *const config,
 		}
 	);
 
+	// cppcheck-suppress memleak
 	return 0;
 
 failure:
@@ -1334,6 +1345,7 @@ failure:
 	if (dispatch_result) {
 		dispatch_result->orig_reason = data.reason;
 		dispatch_result->next_hop_count = 0;
+		dispatch_result->next_hops = NULL;
 	}
 
 	bundle_processor_inform(

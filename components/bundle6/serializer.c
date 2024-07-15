@@ -99,8 +99,8 @@ enum ud3tn_result bundle6_serialize(
 	write_bytes(ok, dict_desc->dict_length_bytes, dict);
 	/* Write remaining SDNV values */
 	if (HAS_FLAG(bundle->proc_flags, BUNDLE_FLAG_IS_FRAGMENT)) {
-		serialize_u32(ok, buffer, bundle->fragment_offset);
-		serialize_u32(ok, buffer, bundle->total_adu_length);
+		serialize_u64(ok, buffer, bundle->fragment_offset);
+		serialize_u64(ok, buffer, bundle->total_adu_length);
 	}
 
 	/* Serialize bundle blocks */
@@ -131,7 +131,7 @@ enum ud3tn_result bundle6_serialize(
 					      eid_info.dict_ssp_offset);
 			}
 		}
-		serialize_u32(ok, buffer, cur_entry->data->length);
+		serialize_u64(ok, buffer, cur_entry->data->length);
 		write_bytes(ok, cur_entry->data->length, cur_entry->data->data);
 		cur_entry = cur_entry->next;
 	}

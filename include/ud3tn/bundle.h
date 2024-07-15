@@ -126,7 +126,7 @@ struct bundle_block {
 	uint8_t number;
 	enum bundle_block_flags flags;
 
-	uint32_t length;
+	uint64_t length;
 	uint8_t *data;
 
 	/* RFC 5050: EID references associated to the block */
@@ -169,8 +169,8 @@ struct bundle {
 	uint64_t lifetime_ms;
 	union crc crc;
 
-	uint32_t fragment_offset;
-	uint32_t total_adu_length;
+	uint64_t fragment_offset;
+	uint64_t total_adu_length;
 
 	/**
 	 * Aggregate length of the serialized primary block fields.
@@ -198,8 +198,8 @@ struct bundle_unique_identifier {
 	char *source;
 	uint64_t creation_timestamp_ms;
 	uint64_t sequence_number;
-	uint32_t fragment_offset;
-	uint32_t payload_length;
+	uint64_t fragment_offset;
+	uint64_t payload_length;
 };
 
 enum bundle_administrative_record_type {
@@ -350,8 +350,8 @@ struct bundle_administrative_record {
 	struct bundle_custody_signal *custody_signal;
 	struct bibe_protocol_data_unit *bpdu;
 
-	uint32_t fragment_offset;
-	uint32_t fragment_length;
+	uint64_t fragment_offset;
+	uint64_t fragment_length;
 	uint64_t event_timestamp;
 	uint32_t event_nanoseconds;
 

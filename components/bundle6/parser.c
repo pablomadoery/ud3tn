@@ -542,7 +542,7 @@ static void bundle6_parser_read_byte(struct bundle6_parser *state,
 		}
 		break;
 	case PARSER_STAGE_FRAGMENT_OFFSET:
-		sdnv_read_u32(
+		sdnv_read_u64(
 			&state->sdnv_state,
 			&state->bundle->fragment_offset,
 			byte);
@@ -550,7 +550,7 @@ static void bundle6_parser_read_byte(struct bundle6_parser *state,
 			state, PARSER_STAGE_ADU_LENGTH);
 		break;
 	case PARSER_STAGE_ADU_LENGTH:
-		sdnv_read_u32(
+		sdnv_read_u64(
 			&state->sdnv_state,
 			&state->bundle->total_adu_length,
 			byte);
@@ -634,7 +634,7 @@ static void bundle6_parser_read_byte(struct bundle6_parser *state,
 		}
 		break;
 	case PARSER_STAGE_BLOCK_DATA_LENGTH:
-		sdnv_read_u32(
+		sdnv_read_u64(
 			&state->sdnv_state,
 			&(*state->current_block_entry)
 				->data->length,

@@ -82,8 +82,8 @@ static struct bundle *generate_record(
 		(*cur++) = prefix_2;
 	/* Write fragment info if present */
 	if (fragment) {
-		cur += sdnv_write_u32(cur, bundle->fragment_offset);
-		cur += sdnv_write_u32(cur, bundle->payload_block->length);
+		cur += sdnv_write_u64(cur, bundle->fragment_offset);
+		cur += sdnv_write_u64(cur, bundle->payload_block->length);
 	}
 	/* Add a "DTN time": 1) TS, 2) Nanoseconds since start of cur. second */
 	cur += sdnv_write_u64(cur, (timestamp_ms / 1000));
@@ -277,13 +277,13 @@ static void record_parser_read_byte(struct record_parser *parser, uint8_t byte)
 		}
 		break;
 	case RP_EXPECT_FRAGMENT_OFFSET:
-		sdnv_read_u32(&parser->sdnv_state,
+		sdnv_read_u64(&parser->sdnv_state,
 			&parser->record->fragment_offset, byte);
 		record_parser_wait_for_sdnv(
 			parser, RP_EXPECT_FRAGMENT_LENGTH);
 		break;
 	case RP_EXPECT_FRAGMENT_LENGTH:
-		sdnv_read_u32(&parser->sdnv_state,
+		sdnv_read_u64(&parser->sdnv_state,
 			&parser->record->fragment_length, byte);
 		record_parser_wait_for_sdnv(
 			parser, RP_EXPECT_RECORD_DTN_SECONDS);
