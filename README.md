@@ -80,15 +80,16 @@ This repository includes convenient python tools that can be used after [prepari
 
 ### Leverage AAP to make applications delay and disruption tolerant
 
-Once a µD3TN enabled DTN network has been created, applications can leverage the custom Application Agent Protocol (AAP) to interact with it. Applications typically use AAP to:
+Once a µD3TN enabled DTN network has been created, applications can leverage the Application Agent Protocol (AAP) to interact with it. Applications typically use AAP to:
 
 - register themselves at a µD3TN instance with a local identifier,
 - inject bundles (hand over a payload and a destination EID to µD3TN, µD3TN then creates a corresponding bundle and tries to forward / deliver it), and
 - listen for application data addressed to their identifier.
 
-The protocol is defined at [`doc/ud3tn_aap.md`](doc/ud3tn_aap.md). Like above, there are [dedicated python scripts for various tasks](python-ud3tn-utils/ud3tn_utils/aap/bin). Python bindings for AAP are available under the name [`ud3tn-utils`](https://pypi.org/project/ud3tn-utils/) in the Python package manager PyPI.
+µD3TN implements two versions of AAP:
 
-µD3TN v0.13.0 also contains an experimental preview of AAP 2.0, the next generation application protocol. In the future, AAP 2.0 will support controlling bundle forwarding decisions and links to other nodes. In the current version, only basic ADU send/receive functionality is implemented, matching the feature set of AAP 1.0 (extended by more ADU metadata). Please refer to the [AAP 2.0 Overview](doc/aap20.md) and the [AAP 2.0 Protobuf Description](components/aap2/aap2.proto) for more details.
+- AAP (v1): a simple binary protocol defined in [`doc/ud3tn_aap.md`](doc/ud3tn_aap.md), which supports only the basic operations listed above. There are [dedicated python scripts using AAP for various tasks](python-ud3tn-utils/ud3tn_utils/aap/bin) provided. Python bindings for AAP are also available in the [`ud3tn-utils`](https://pypi.org/project/ud3tn-utils/) Python package.
+- AAP 2.0: the next generation application protocol based on Protobuf, with more control over bundle metadata plus experimental support for controlling bundle forwarding decisions and links to other nodes. Please refer to the [AAP 2.0 Overview](doc/aap20.md) and the [AAP 2.0 Protobuf Definition](components/aap2/aap2.proto) for more details.
 
 ## Develop
 
