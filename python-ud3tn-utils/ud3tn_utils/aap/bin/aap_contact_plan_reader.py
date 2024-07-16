@@ -176,7 +176,9 @@ def main():
         "provided by µD3TN and, thus, has been deprecated. Please use "
         "aap2-config to configure contacts with the compatibility BDM "
         "and provide the administrative secret to both µD3TN and the "
-        "configuration tool in release builds."
+        "configuration tool in release builds. "
+        "For using this tool with the current version of µD3TN, "
+        "please specify the --allow-remote-config commandline flag."
     )
 
     args = parser.parse_args()
