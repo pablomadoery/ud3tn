@@ -1,10 +1,28 @@
-Next Release
-------------
+v0.14.0-rc1
+-----------
 
-It is planned to provide a modular forwarding and routing interface along with two DTN routing algorithms and a persistent storage feature based on SQLite in the next release.
+This pre-release contains two major new features, which should be considered experimental:
 
-- Graceful Termination of CLAs
-- License change: µD3TN is now provided unter the terms of the GNU AGPL.
+1. A modular forwarding and routing interface leveraging AAP 2.0:
+    - AAP 2.0 is extended to allow applications to a) control and monitor outgoing links and b) perform forwarding decisions.
+    - A shared-secret authentication + authorization procedure is implemented — applications intending to perform privileged actions need to specify an "administrative secret" passed to µD3TN at launch through an environment variable.
+    - Moreover, two Python implementations of forwarding algorithms (Bundle Dispatch Modules, BDMs) are provided: a "compatibility BDM" implementing the well-known µD3TN forwarding approach and a simple static BDM based on a JSON routing table, intended to be used as a template for developing further BDMs.
+2. A persistent storage feature based on SQLite, implemented as a CLA that represents a "storage-only bundle node" conceptionally:
+    - This makes persistent storage a "next hop" to which bundles can be sent based on the decision of the used forwarding algorithm.
+    - Releasing and/or dropping bundles from storage is controlled through a Protobuf-based API provided by the storage system on a dedicated endpoint.
+    - Authorization is ensured via a flag set through AAP 2.0 if the administrative secret has been specified.
+
+Additionally, the following changes are contained in this release:
+
+- Graceful Termination of CLAs and the AAP 2.0 agent.
+- License change: µD3TN as a whole is now provided unter the terms of the GNU AGPL. Some parts (e.g. the Python tools and some modules) will stay under the terms of the Apache 2 and BSD licenses.
+- Extend the provided Nix tooling and integration.
+- Allow FIB entries to specify a "direct dispatch" flag that causes the BPA to not consult the BDM, but directly forward bundles if their destination matches.
+- Restructuring of the integrated next-hop forwarding approach so it is much more modular and can be fully disabled when using an external forwarding daemon (BDM).
+- Move the Python tools to the `python-ud3tn-utils` package (links are provided in Git for backward-compatibility).
+- Reliability and consistency improvements as well as general cleanups and bug fixes.
+
+Note: The `aap_config.py` utility has been deprecated in favor of `aap2-config`, as it cannot set the flag required for secure operation. To continue using it, µD3TN needs to be launched with the `--allow-remote-config` commandline argument.
 
 v0.13.0 "Maxwell"
 -----------------

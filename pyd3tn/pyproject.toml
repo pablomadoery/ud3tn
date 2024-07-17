@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pyD3TN"
-version = "0.13.0"
+version = "0.14.0-rc1"
 description = "Collection of DTN protocol implementations"
 readme = "README.md"
 license = { text = "AGPL-3.0-only" }

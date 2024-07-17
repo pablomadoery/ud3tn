@@ -5,7 +5,7 @@
 rec {
   ud3tn = pkgs.stdenv.mkDerivation {
     pname = "ud3tn";
-    version = "0.13.0";
+    version = "0.14.0-rc1";
 
     src = pkgs.lib.sourceByRegex ../. [
       "Makefile"
