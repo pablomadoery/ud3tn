@@ -5,7 +5,7 @@ This pre-release contains two major new features, which should be considered exp
 
 1. A modular forwarding and routing interface leveraging AAP 2.0:
     - AAP 2.0 is extended to allow applications to a) control and monitor outgoing links and b) perform forwarding decisions.
-    - A shared-secret authentication + authorization procedure is implemented - applications intending to perform privileged actions need to specify an "administrative secret" passed to µD3TN at launch through an environment variable.
+    - A shared-secret authentication + authorization procedure is implemented — applications intending to perform privileged actions need to specify an "administrative secret" passed to µD3TN at launch through an environment variable.
     - Moreover, two Python implementations of forwarding algorithms (Bundle Dispatch Modules, BDMs) are provided: a "compatibility BDM" implementing the well-known µD3TN forwarding approach and a simple static BDM based on a JSON routing table, intended to be used as a template for developing further BDMs.
 2. A persistent storage feature based on SQLite, implemented as a CLA that represents a "storage-only bundle node" conceptionally:
     - This makes persistent storage a "next hop" to which bundles can be sent based on the decision of the used forwarding algorithm.
