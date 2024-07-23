@@ -1,0 +1,79 @@
+site_name: μD3TN
+site_url: https://d3tn.gitlab.io/ud3tn/
+repo_url: https://gitlab.com/d3tn/ud3tn/
+repo_name: μD3TN
+site_author: D3TN GmbH
+copyright: D3TN GmbH
+docs_dir: mkdocs
+
+markdown_extensions:
+  - admonition
+  - def_list
+  - footnotes
+  - toc:
+      permalink: '#'
+
+theme:
+  name: material
+  logo: logo.png
+  favicon: logo.png
+  features:
+    - content.code.copy
+    #- navigation.tabs
+    - navigation.expand
+    - navigation.path
+    - search.highlight
+    - search.suggest
+  palette:
+    # Palette toggle for light mode
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    # Palette toggle for dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+
+nav:
+  - Home: index.md
+  - References:
+    - ud3tn: 'doxygen-ud3tn/links.md'
+    - ud3tn-utils: 'references/ud3tn-utils.md'
+    - pyd3tn: 'references/pyd3tn.md'
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [ ../python-ud3tn-utils, ../pyd3tn ]
+          options:
+            inherited_members: true
+            merge_init_into_class: true
+            show_root_heading: true
+            #show_source: false
+            show_symbol_type_heading: true
+            show_symbol_type_toc: true
+  - mkdoxy:
+      projects:
+        doxygen-ud3tn:
+          src-dirs: ../components ../include
+          full-doc: True
+          # IDK, but it looks like these options are not being applied...
+          #doxy-cfg:
+          #  SOURCE_BROWSER: False
+          #  INLINE_SOURCES: False
+          #  VERBATIM_HEADERS: False
+          #  SHOW_USED_FILES: False
+
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  #anchors: warn # available >v1.6.0
+  nav:
+    omitted_files: info

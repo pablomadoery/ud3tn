@@ -38,7 +38,7 @@
       });
 
       devShells = forAllSystems ({ pkgs, ... }: {
-        default = import ./nix/shell.nix { pkgs = pkgs.extend self.overlays.default; };
+        default = import ./nix/shell.nix { inherit pkgs self; };
       });
 
       formatter = forAllSystems ({ pkgs, ... }: pkgs.nixpkgs-fmt);

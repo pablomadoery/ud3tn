@@ -51,4 +51,43 @@ rec {
     nativeBuildInputs = [ setuptools ];
     propagatedBuildInputs = [ cbor2 protobuf pyd3tn ];
   };
+
+  mkdocs-html = pkgs.stdenv.mkDerivation {
+    pname = "mkdocs-html";
+    inherit version;
+
+    src = pkgs.lib.sourceByRegex ../. [
+      "^doc$"
+      "^doc/mkdocs.*"
+      "^include.*"
+      "^components.*"
+      "^pyd3tn.*"
+      "^python-ud3tn-utils.*"
+    ];
+
+    nativeBuildInputs = with pkgs; [
+      doxygen
+    ] ++ (with python3Packages; [
+      mkdocs
+      mkdocs-material
+      mkdocstrings
+      mkdocstrings-python
+      (
+        buildPythonPackage rec {
+          pname = "mkdoxy";
+          version = "1.2.4";
+          src = fetchPypi {
+            inherit pname version;
+            sha256 = "14a2bd1df990f34f81d180d2dec62c29e387ec2f2984032374855c37bc5b020b";
+          };
+          doCheck = false;
+        }
+      )
+    ]);
+
+    buildPhase = ''
+      cd doc/
+      mkdocs build --site-dir $out
+    '';
+  };
 }
