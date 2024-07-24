@@ -39,7 +39,7 @@ rec {
   };
 
   python-ud3tn-utils = with pkgs.python3Packages; buildPythonPackage {
-    name = "ud3tn-utils";
+    name = "python-ud3tn-utils";
     src = ../python-ud3tn-utils;
     format = "pyproject";
     nativeBuildInputs = [ setuptools ];
