@@ -116,7 +116,7 @@ Use the `--recursive` option if you `git clone` the project or run
    - Note that on some systems, such as BSD flavors, you may need to explicitly call GNU Make using the `gmake` command. In this case, just substitute all calls to `make` in the documentation by `gmake`.
    - Some build-time options (e.g., building with sanitizers) can be easily specified as arguments to `make`. See `config.mk.example` for the values you can specify. Example: `make sanitize=yes`
 
-#### Nix-based build and development (x86_64-linux)
+#### Nix-based build and development
 
 1. [Install the nix package manager](https://nixos.org/download)
 2. [Enable flake support](https://nixos.wiki/wiki/Flakes)
