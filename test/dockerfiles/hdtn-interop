@@ -8,10 +8,14 @@ RUN apt-get update && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
+ARG GIT_REF="main"
 RUN git clone https://github.com/nasa/HDTN.git
 ARG SW_DIR=/HDTN
 ENV HDTN_SOURCE_ROOT=${SW_DIR}
-RUN cd $HDTN_SOURCE_ROOT && mkdir build && cd build && cmake .. && make -j8
+
+WORKDIR "$HDTN_SOURCE_ROOT"
+RUN git checkout "$GIT_REF"
+RUN mkdir build && cd build &&cmake .. && make -j8
 
 COPY ./pyd3tn/requirements.txt /req-pyd3tn.txt
 COPY ./python-ud3tn-utils/requirements.txt /req-utils.txt

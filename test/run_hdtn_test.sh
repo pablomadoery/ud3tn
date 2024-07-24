@@ -21,7 +21,7 @@ SINK_AGENTID=5
 SINK_EID=ipn:2.5
 BPGEN_EID=ipn:1.2
 HDTN_CONFIG_FILE=$HDTN_SOURCE_ROOT/config_files/hdtn/hdtn_ingress1tcpcl_port4556_egress1tcpcl_port4558flowid2.json
-HDTN_CONTACT_PLAN=$HDTN_SOURCE_ROOT/module/scheduler/src/contactPlanCutThroughMode.json
+HDTN_CONTACT_PLAN=contactPlanCutThroughMode_unlimitedRate.json
 HDTN_BPGEN_CONFIG=$HDTN_SOURCE_ROOT/config_files/outducts/bpgen_one_tcpcl_port4556.json
 HDTN_BPSINK_CONFIG=$HDTN_SOURCE_ROOT/config_files/inducts/bpsink_one_tcpcl_port4558.json
 
