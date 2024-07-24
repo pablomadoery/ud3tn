@@ -1558,10 +1558,15 @@ static void aap2_agent_comm_task(void *const param)
 			);
 
 			if (!success) {
-				LOGF_INFO(
-					"AAP2Agent: Protobuf decode error: %s (-> assuming connection was closed)",
-					PB_GET_ERROR(&config->pb_istream)
-				);
+				if (config->pb_istream.bytes_left == 0)
+					LOG_INFO("AAP2Agent: Connection closed by client.");
+				else
+					LOGF_WARN(
+						"AAP2Agent: Protobuf decode error: %s",
+						PB_GET_ERROR(
+							&config->pb_istream
+						)
+					);
 				break;
 			}
 
