@@ -25,9 +25,14 @@ def run_aap_recv(aap_client, max_count, output, verify_pl, newline):
     counter = 0
 
     while True:
-        msg = aap_client.receive()
+        try:
+            msg = aap_client.receive()
+        except KeyboardInterrupt:
+            logger.info("Terminated by keyboard interrupt.")
+            sys.exit(130)  # exit status for SIGINT
         if not msg:
-            return
+            logger.warning("µD3TN has closed the connection.")
+            sys.exit(1)
 
         enc = False
         err = False

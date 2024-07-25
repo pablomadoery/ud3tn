@@ -35,10 +35,14 @@ def _send_and_recv(aap_client: AAPClient, dest_eid: str, payload: bytes,
     for i in range(count):
         logger.info("Waiting for reception of bundle #%d of %d", i + 1, count)
         while True:
-            msg = aap_client.receive()
+            try:
+                msg = aap_client.receive()
+            except KeyboardInterrupt:
+                logger.info("Terminated by keyboard interrupt.")
+                sys.exit(130)  # exit status for SIGINT
             if not msg:
-                logger.warning("Received disconnect, terminating")
-                return
+                logger.warning("µD3TN has closed the connection.")
+                sys.exit(1)
             enc = False
             if msg.msg_type == AAPMessageType.RECVBUNDLE:
                 payload = msg.payload

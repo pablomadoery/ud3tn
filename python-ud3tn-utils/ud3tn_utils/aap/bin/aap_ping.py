@@ -27,6 +27,13 @@ from ud3tn_utils.aap.bin.helpers import (
 logger = logging.getLogger(__name__)
 
 
+class PingTerminated(Exception):
+    """An Exception used to signal termination of the ping."""
+
+    def __init__(self, exit_status=0):
+        self.exit_status = exit_status
+
+
 def _send_pings(aap_client, destination, interval, count, stop_event, timeout):
 
     counter = 0
@@ -78,8 +85,8 @@ def _try_receive_ping(aap_client, logger):
 
     # AAPClient.receive will return None, e.g., if uD3TN disconnects.
     if not msg:
-        logger.warning("Lost connection, quitting")
-        sys.exit(1)
+        logger.warning("µD3TN has closed the connection.")
+        raise PingTerminated(1)
 
     if msg.msg_type != AAPMessageType.RECVBUNDLE:
         # Nothing we want, continue loop.
@@ -143,8 +150,10 @@ def run_aap_ping(aap_client, destination, interval, count, logger, timeout):
                 receive_counter += 1
                 # If we got the last bundle, terminate immediately
                 if count and seqno == count - 1:
-                    raise KeyboardInterrupt
-    except KeyboardInterrupt:  # Ctrl+C was pressed or the sender signaled us
+                    raise PingTerminated
+    # Exception handler: Either Ctrl+C was pressed or the sender signaled us a
+    # SIGINT (raising a KeyboardInterrupt), or we are terminating normally.
+    except (KeyboardInterrupt, PingTerminated) as e:
         # Calculate and print some statistics
         duration = time.time() - start_time
         expected_bundles = int(duration / interval) + 1
@@ -155,6 +164,9 @@ def run_aap_ping(aap_client, destination, interval, count, logger, timeout):
         if receive_counter < expected_bundles:
             # Indicate that we did not receive everything
             sys.exit(1)
+        if isinstance(e, PingTerminated) and e.exit_status != 0:
+            # Another exit status was requested
+            sys.exit(e.exit_status)
     finally:  # Note that _try_receive_ping might raise SystemExit
         # Tell the sending thread to terminate
         stop_event.set()
