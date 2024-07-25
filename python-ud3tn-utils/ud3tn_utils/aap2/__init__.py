@@ -9,6 +9,7 @@ from .aap2_client import (
     AAP2UnixClient,
     AAP2Error,
     AAP2CommunicationError,
+    AAP2ServerDisconnected,
     AAP2OperationFailed,
     AAP2UnexpectedMessage,
 )
@@ -41,6 +42,7 @@ __all__ = [
     "AAP2UnixClient",
     "AAP2Error",
     "AAP2CommunicationError",
+    "AAP2ServerDisconnected",
     "AAP2OperationFailed",
     "AAP2UnexpectedMessage",
 

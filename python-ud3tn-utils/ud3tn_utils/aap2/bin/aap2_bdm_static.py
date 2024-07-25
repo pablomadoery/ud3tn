@@ -7,12 +7,14 @@
 import argparse
 import json
 import logging
+import sys
 
 from pyd3tn.eid import get_node_id
 
 from ud3tn_utils.aap2 import (
     AAP2UnixClient,
     AAP2TCPClient,
+    AAP2ServerDisconnected,
     AAPResponse,
     AuthType,
     DispatchReason,
@@ -39,9 +41,14 @@ def run_static_bdm(aap2_client, routing_dict):
     logger.info("Waiting for dispatch event...")
 
     while True:
-        msg = aap2_client.receive_msg()
-        if not msg:
-            return
+        try:
+            msg = aap2_client.receive_msg()
+        except AAP2ServerDisconnected:
+            logger.warning("µD3TN has closed the connection.")
+            sys.exit(1)
+        except KeyboardInterrupt:
+            logger.info("Terminated by keyboard interrupt.")
+            sys.exit(130)  # exit status for SIGINT
 
         if msg.WhichOneof("msg") != "dispatch_event":
             logger.info("Received message with field '%s' set, discarding.",

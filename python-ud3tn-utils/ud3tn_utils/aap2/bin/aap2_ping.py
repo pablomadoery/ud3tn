@@ -19,6 +19,8 @@ import threading
 from ud3tn_utils.aap2 import (
     AAP2UnixClient,
     AAP2TCPClient,
+    AAP2CommunicationError,
+    AAP2ServerDisconnected,
     BundleADU,
     ResponseStatus,
 )
@@ -31,6 +33,13 @@ from ud3tn_utils.aap2.bin.helpers import (
 
 
 logger = logging.getLogger(__name__)
+
+
+class PingTerminated(Exception):
+    """An Exception used to signal termination of the ping."""
+
+    def __init__(self, exit_status=0):
+        self.exit_status = exit_status
 
 
 def _send_pings(
@@ -114,16 +123,19 @@ def _run_send_pings(
 
 
 def _try_receive_ping(aap2_client, logger):
-    # Wait for the next AAP message to be received
-    msg = aap2_client.receive_msg()
+    # Wait for the next AAP message to be received and catch possible
+    # connection errors (e.g., if µD3TN disconnects).
+    try:
+        msg = aap2_client.receive_msg()
+    except AAP2ServerDisconnected:
+        logger.warning("µD3TN has closed the connection, quitting.")
+        raise PingTerminated(1)
+    except AAP2CommunicationError as e:
+        logger.warning("AAP2 communication error, quitting: %s", str(e))
+        raise PingTerminated(1)
 
     # Store the time we received the bundle as early as possible
     recv_time = time.time()
-
-    # AAP2Client.receive will return None, e.g., if uD3TN disconnects.
-    if not msg:
-        logger.warning("Lost connection, quitting")
-        sys.exit(1)
 
     msg_type = msg.WhichOneof("msg")
     if msg_type == "keepalive":
@@ -217,8 +229,10 @@ def run_aap_ping(
                 receive_counter += 1
                 # If we got the last bundle, terminate immediately
                 if count and seqno == count - 1:
-                    raise KeyboardInterrupt
-    except KeyboardInterrupt:  # Ctrl+C was pressed or the sender signaled us
+                    raise PingTerminated
+    # Exception handler: Either Ctrl+C was pressed or the sender signaled us a
+    # SIGINT (raising a KeyboardInterrupt), or we are terminating normally.
+    except (KeyboardInterrupt, PingTerminated) as e:
         # Calculate and print some statistics
         duration = time.time() - start_time
         expected_bundles = int(duration / interval) + 1
@@ -229,6 +243,9 @@ def run_aap_ping(
         if receive_counter < expected_bundles:
             # Indicate that we did not receive everything
             sys.exit(1)
+        if isinstance(e, PingTerminated) and e.exit_status != 0:
+            # Another exit status was requested
+            sys.exit(e.exit_status)
     finally:  # Note that _try_receive_ping might raise SystemExit
         # Tell the sending thread to terminate
         stop_event.set()

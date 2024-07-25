@@ -30,6 +30,12 @@ class AAP2CommunicationError(AAP2Error):
     pass
 
 
+class AAP2ServerDisconnected(AAP2CommunicationError):
+    """An error raised by AAP2Client if the server disconnected."""
+
+    pass
+
+
 class AAP2OperationFailed(AAP2Error):
     """An error raised by AAP2Client when uD3TN indicates a failure."""
 
@@ -231,6 +237,8 @@ class AAP2SyncClient(AAP2Client):
             The secret that can be used for registering additional connections.
 
         Raises:
+            AAP2CommunicationError: On issues receiving data.
+            AAP2ServerDisconnected: If µD3TN disconnected in the meantime.
             AAP2OperationFailed: If uD3TN indicates a processing error.
             protobuf.message.DecodeError: If parsing the response fails.
             OSError: If socket communication fails.
@@ -255,8 +263,10 @@ class AAP2SyncClient(AAP2Client):
         i = 0
         while i < count:
             rv = self.socket.recv_into(mv[i:], count - i)
-            if rv <= 0:
-                raise AAP2CommunicationError("Connection broke on `recv()`")
+            if rv == 0:
+                raise AAP2ServerDisconnected("Server disconnected on `recv()`")
+            elif rv < 0:
+                raise AAP2CommunicationError("Communication error on `recv()`")
             i += rv
         return bytes(buf)
 
@@ -271,7 +281,7 @@ class AAP2SyncClient(AAP2Client):
         while c < PROTOBUF_VARINT_MAX_BYTES:
             data = self.socket.recv(1)
             if not data:
-                raise AAP2CommunicationError("Connection broke on `recv()`")
+                raise AAP2ServerDisconnected("Server disconnected on `recv()`")
             result.append(data[0])
             # No continuation bit set -> exit loop
             if (data[0] & 0x80) == 0:
@@ -291,6 +301,7 @@ class AAP2SyncClient(AAP2Client):
 
         Raises:
             AAP2CommunicationError: On issues receiving data.
+            AAP2ServerDisconnected: If µD3TN disconnected in the meantime.
             protobuf.message.DecodeError: If parsing the message fails.
             OSError: If socket communication fails.
 
@@ -308,6 +319,7 @@ class AAP2SyncClient(AAP2Client):
 
         Raises:
             AAP2CommunicationError: On issues receiving data.
+            AAP2ServerDisconnected: If µD3TN disconnected in the meantime.
             protobuf.message.DecodeError: If parsing the message fails.
             OSError: If socket communication fails.
 
@@ -335,6 +347,7 @@ class AAP2SyncClient(AAP2Client):
             AAP2UnexpectedMessage: If the message received was not of type
                 `BundleADU` (if `adu_msg` was set to `None`).
             AAP2CommunicationError: On issues receiving data.
+            AAP2ServerDisconnected: If µD3TN disconnected in the meantime.
             protobuf.message.DecodeError: If parsing the message fails.
             OSError: If socket communication fails.
 
@@ -526,6 +539,8 @@ class AAP2AsyncClient(AAP2Client):
             The secret that can be used for registering additional connections.
 
         Raises:
+            AAP2CommunicationError: On issues receiving data.
+            AAP2ServerDisconnected: If µD3TN disconnected in the meantime.
             AAP2OperationFailed: If uD3TN indicates a processing error.
             protobuf.message.DecodeError: If parsing the response fails.
             asyncio.IncompleteReadError: If the socket is closed unexpectedly.
@@ -553,7 +568,10 @@ class AAP2AsyncClient(AAP2Client):
         c = 0
         result = bytearray()
         while c < PROTOBUF_VARINT_MAX_BYTES:
-            data = await self.reader.readexactly(1)
+            try:
+                data = await self.reader.readexactly(1)
+            except asyncio.exceptions.IncompleteReadError:
+                raise AAP2ServerDisconnected("Server disconnected")
             result.append(data[0])
             # No continuation bit set -> exit loop
             if (data[0] & 0x80) == 0:
@@ -563,7 +581,10 @@ class AAP2AsyncClient(AAP2Client):
             raise AAP2CommunicationError("Invalid varint received")
         data_len = _DecodeVarint32(result, 0)[0]
         # Read and return data
-        return await self.reader.readexactly(data_len)
+        try:
+            return await self.reader.readexactly(data_len)
+        except asyncio.exceptions.IncompleteReadError:
+            raise AAP2ServerDisconnected("Server disconnected")
 
     async def receive_msg(self):
         """Receive and return the next `AAPMessage`.
@@ -575,8 +596,10 @@ class AAP2AsyncClient(AAP2Client):
 
         Raises:
             AAP2CommunicationError: On issues receiving data.
+            AAP2ServerDisconnected: If µD3TN disconnected in the meantime.
             protobuf.message.DecodeError: If parsing the message fails.
-            asyncio.IncompleteReadError: If the socket is closed unexpectedly.
+            asyncio.exceptions.CancelledError: If receiving is cancelled (e.g.,
+                on program termination).
 
         """
         msg_bin = await self._receive_delimited()
@@ -594,8 +617,10 @@ class AAP2AsyncClient(AAP2Client):
 
         Raises:
             AAP2CommunicationError: On issues receiving data.
+            AAP2ServerDisconnected: If µD3TN disconnected in the meantime.
             protobuf.message.DecodeError: If parsing the message fails.
-            asyncio.IncompleteReadError: If the socket is closed unexpectedly.
+            asyncio.exceptions.CancelledError: If receiving is cancelled (e.g.,
+                on program termination).
 
         """
         msg_bin = await self._receive_delimited()
@@ -623,8 +648,10 @@ class AAP2AsyncClient(AAP2Client):
             AAP2UnexpectedMessage: If the message received was not of type
                 `BundleADU` (if `adu_msg` was set to `None`).
             AAP2CommunicationError: On issues receiving data.
+            AAP2ServerDisconnected: If µD3TN disconnected in the meantime.
             protobuf.message.DecodeError: If parsing the message fails.
-            asyncio.IncompleteReadError: If the socket is closed unexpectedly.
+            asyncio.exceptions.CancelledError: If receiving is cancelled (e.g.,
+                on program termination).
 
         """
         if not adu_msg:
@@ -701,8 +728,10 @@ class AAP2AsyncClient(AAP2Client):
             protobuf.message.EncodeError: If `msg` isn't initialized.
             ConnectionResetError: If the socket is closed unexpectedly.
             AAP2CommunicationError: On issues receiving data.
+            AAP2ServerDisconnected: If µD3TN disconnected in the meantime.
             protobuf.message.DecodeError: If parsing the message fails.
-            asyncio.IncompleteReadError: If the socket is closed unexpectedly.
+            asyncio.exceptions.CancelledError: If receiving is cancelled (e.g.,
+                on program termination).
 
         """
         async with self.lock:
@@ -729,8 +758,10 @@ class AAP2AsyncClient(AAP2Client):
             protobuf.message.EncodeError: If `adu_msg` isn't initialized.
             ConnectionResetError: If the socket is closed unexpectedly.
             AAP2CommunicationError: On issues receiving data.
+            AAP2ServerDisconnected: If µD3TN disconnected in the meantime.
             protobuf.message.DecodeError: If parsing the message fails.
-            asyncio.IncompleteReadError: If the socket is closed unexpectedly.
+            asyncio.exceptions.CancelledError: If receiving is cancelled (e.g.,
+                on program termination).
 
         """
         if adu_msg.payload_length != len(bundle_data):
