@@ -54,9 +54,9 @@ void fib_free(struct fib *const fib)
 		struct htab_entrylist *el = fib->node_htab_elem[i];
 
 		while (el) {
-			char *node_id = el->value;
+			struct fib_entry *entry = el->value;
 
-			free(node_id);
+			free_fib_entry(entry);
 			el = el->next;
 		}
 	}
@@ -64,9 +64,9 @@ void fib_free(struct fib *const fib)
 		struct htab_entrylist *el = fib->cla_addr_htab_elem[i];
 
 		while (el) {
-			struct fib_entry *entry = el->value;
+			struct fib_link *entry = el->value;
 
-			free_fib_entry(entry);
+			free(entry);
 			el = el->next;
 		}
 	}
@@ -79,119 +79,252 @@ void fib_free(struct fib *const fib)
 struct fib_entry *fib_lookup_node(struct fib *const fib,
 				  const char *const node_id)
 {
-	const char *cla_addr = htab_get(&fib->node_htab, node_id);
-
-	if (!cla_addr)
-		return NULL;
-
-	return fib_lookup_cla_addr(fib, cla_addr);
+	return htab_get(&fib->node_htab, node_id);
 }
 
-struct fib_entry *fib_lookup_cla_addr(struct fib *const fib,
+struct fib_link *fib_lookup_cla_addr(struct fib *const fib,
 				      const char *const cla_addr)
 {
 	return htab_get(&fib->cla_addr_htab, cla_addr);
 }
 
-struct fib_entry *fib_insert_link(struct fib *const fib,
-				  const char *const cla_addr)
+struct fib_link *fib_insert_link(struct fib *const fib,
+				 const char *const cla_addr)
 {
-	struct fib_entry *entry = fib_lookup_cla_addr(fib, cla_addr);
+	struct fib_link *entry = fib_lookup_cla_addr(fib, cla_addr);
 
 	if (!entry) {
-		entry = malloc(sizeof(struct fib_entry));
+		entry = malloc(sizeof(struct fib_link));
+
 		if (!entry)
 			return NULL;
-		entry->cla_addr = strdup(cla_addr);
-		if (!entry->cla_addr) {
+
+		entry->status = FIB_LINK_STATUS_UNSPECIFIED;
+		entry->reflist = NULL;
+
+		struct htab_entrylist *rv = htab_add(
+			&fib->cla_addr_htab,
+			cla_addr,
+			entry
+		);
+
+		if (!rv) {
 			free(entry);
 			return NULL;
 		}
-		entry->status = FIB_LINK_STATUS_UNSPECIFIED;
-		entry->flags = FIB_LINK_FLAG_NONE;
-		if (!htab_add(&fib->cla_addr_htab, cla_addr, entry)) {
-			free_fib_entry(entry);
-			return NULL;
-		}
+
+		entry->cla_addr = rv->key;
 	}
 
 	return entry;
 }
 
-struct fib_entry *fib_insert(struct fib *const fib,
-			     const char *const node_id,
-			     const char *const cla_addr)
+static void fib_remove_node_ref(struct fib *const fib,
+				struct fib_link *link_if_known,
+				const char *const node_id,
+				const char *const cla_addr)
 {
-	struct fib_entry *entry = fib_insert_link(fib, cla_addr);
+	struct fib_link *link = (
+		link_if_known ? link_if_known : fib_lookup_cla_addr(
+			fib,
+			cla_addr
+		)
+	);
 
-	if (!entry)
+	if (link) {
+		struct fib_link_reflist **e = &link->reflist;
+
+		while (*e) {
+			if (strcmp((*e)->node_id, node_id) == 0) {
+				struct fib_link_reflist *tmp = *e;
+
+				*e = (*e)->next;
+				free(tmp);
+				break;
+			}
+			e = &(*e)->next;
+		}
+	}
+}
+
+struct fib_entry *fib_insert_node(struct fib *const fib,
+				  const char *const node_id,
+				  const char *const cla_addr)
+{
+	// First, ensure that a fib_link is present in the table.
+	struct fib_link *link = fib_insert_link(fib, cla_addr);
+
+	if (!link)
 		return NULL;
 
 	// Override if a mapping node_id -> cla_addr exists!
-	void *prev_value = NULL;
-	char *cla_addr_dup = strdup(cla_addr);
+	struct fib_entry *prev_value = NULL;
+	struct fib_entry *new_entry = malloc(sizeof(struct fib_entry));
 
-	if (!cla_addr_dup)
+	if (!new_entry)
 		return NULL;
 
-	struct htab_entrylist *htab_entry = htab_update(
-		&fib->node_htab, node_id, cla_addr_dup, &prev_value);
+	new_entry->flags = FIB_ENTRY_FLAG_NONE;
+	new_entry->cla_addr = strdup(cla_addr);
 
-	if (!htab_entry) {
-		free(cla_addr_dup);
+	if (!new_entry->cla_addr) {
+		free(new_entry);
 		return NULL;
 	}
-	if (prev_value)
-		free(prev_value);
 
-	return entry;
+	struct fib_link_reflist *ref = malloc(sizeof(struct fib_link_reflist));
+
+	if (!ref) {
+		free_fib_entry(new_entry);
+		return NULL;
+	}
+
+	struct htab_entrylist *htab_entry = htab_update(
+		&fib->node_htab, node_id, new_entry, (void **)&prev_value);
+
+	if (!htab_entry) {
+		free_fib_entry(new_entry);
+		free(ref);
+		return NULL;
+	}
+
+	if (prev_value) {
+		fib_remove_node_ref(fib, NULL, node_id, prev_value->cla_addr);
+		free_fib_entry(prev_value);
+	}
+
+	// Prepend to existing reflist.
+	ref->node_id = htab_entry->key;
+	ref->next = link->reflist;
+	link->reflist = ref;
+
+	return new_entry;
 }
 
-bool fib_remove_node(struct fib *const fib, const char *const node_id)
+bool fib_remove_node(struct fib *const fib, const char *const node_id,
+		     bool drop_all_associated)
 {
-	char *cla_addr = htab_remove(&fib->node_htab, node_id);
-
-	if (!cla_addr)
-		return false;
-
-	free(cla_addr);
-	return true;
-}
-
-bool fib_remove_cla_addr(struct fib *const fib, const char *const cla_addr)
-{
-	struct fib_entry *entry = htab_remove(&fib->cla_addr_htab, cla_addr);
+	// NOTE: We cannot remove it, yet, as the key (the node_id char*) has
+	// to stay valid -- it is referenced in the fib_link_reflist.
+	struct fib_entry *entry = htab_get(&fib->node_htab, node_id);
 
 	if (!entry)
 		return false;
 
+	struct fib_link *link = htab_get(&fib->cla_addr_htab, entry->cla_addr);
+
+	ASSERT(link);
+	if (!link)
+		return false;
+
+	if (drop_all_associated) {
+		struct fib_link_reflist *e = link->reflist;
+		struct fib_link_reflist *tmp;
+
+		while (e) {
+			htab_remove(&fib->node_htab, e->node_id);
+			tmp = e;
+			e = e->next;
+			free(tmp);
+		}
+		link->reflist = NULL;
+	} else {
+		fib_remove_node_ref(fib, link, node_id, entry->cla_addr);
+	}
+
+	if (!link->reflist && link->status != FIB_LINK_STATUS_UP)
+		fib_remove_link(fib, entry->cla_addr);
+
+	htab_remove(&fib->node_htab, node_id);
 	free_fib_entry(entry);
 	return true;
 }
 
-void fib_foreach(struct fib *fib, fib_iter_fun *callback, void *context)
+bool fib_remove_link(struct fib *const fib, const char *const cla_addr)
+{
+	struct fib_link *entry = htab_get(&fib->cla_addr_htab, cla_addr);
+
+	if (!entry || entry->reflist)
+		return false;
+
+	htab_remove(&fib->cla_addr_htab, cla_addr);
+	free(entry);
+	return true;
+}
+
+void fib_foreach(struct fib *fib, fib_iter_fun *callback, void *context,
+		 const char *cla_addr_filter)
 {
 	struct htab_entrylist *const *const node_entries = fib->node_htab_elem;
 	const size_t node_slots = fib->node_htab.slot_count;
+
+	// If we have a CLA address, we can use the reflist in the link struct.
+	if (cla_addr_filter) {
+		const struct fib_link *const link = fib_lookup_cla_addr(
+			fib,
+			cla_addr_filter
+		);
+
+		if (!link)
+			return;
+
+		const struct fib_link_reflist *refs = link->reflist;
+
+		while (refs) {
+			const struct fib_entry *const entry = fib_lookup_node(
+				fib,
+				refs->node_id
+			);
+
+			ASSERT(entry);
+			if (!entry) {
+				refs = refs->next;
+				continue;
+			}
+
+			const bool rv = callback(
+				context,
+				refs->node_id,
+				entry,
+				link
+			);
+
+			if (!rv)
+				return;
+			refs = refs->next;
+		}
+
+		return;
+	}
 
 	for (size_t i = 0; i < node_slots; i++) {
 		const struct htab_entrylist *el = node_entries[i];
 
 		while (el) {
-			const char *cla_addr = el->value;
-			const struct fib_entry *data = fib_lookup_cla_addr(
+			const struct fib_entry *entry = el->value;
+			// We support that `callback` calls `fib_remove_node`.
+			const struct htab_entrylist *const next = el->next;
+			const struct fib_link *const link = fib_lookup_cla_addr(
 				fib,
-				cla_addr
+				entry->cla_addr
 			);
 
-			if (!data)
+			ASSERT(link);
+			if (!link) {
+				el = next;
 				continue;
+			}
 
-			const bool rv = callback(context, el->key, data);
+			const bool rv = callback(
+				context,
+				el->key,
+				entry,
+				link
+			);
 
 			if (!rv)
 				return;
-			el = el->next;
+			el = next;
 		}
 	}
 }

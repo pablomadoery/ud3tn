@@ -91,12 +91,14 @@ static void am_test_trx(struct bundle_adu data,
 }
 
 static void am_test_fib(const struct fib_entry *fib_entry, const char *node_id,
+			enum fib_link_status link_status,
 			void *param, const void *bp_context)
 {
 	TEST_ASSERT_EQUAL_PTR(test_ptr1, param);
 	TEST_ASSERT_EQUAL_PTR(test_ptr2, bp_context);
 	TEST_ASSERT_EQUAL_PTR(test_ptr3, fib_entry);
 	TEST_ASSERT_EQUAL_PTR(test_ptr4, node_id);
+	TEST_ASSERT_EQUAL(FIB_LINK_STATUS_UP, link_status);
 }
 
 static bool am_test_bdm(struct bundle *bundle,
@@ -311,7 +313,13 @@ TEST(agent_manager, fwd_to_sub)
 	rv2 = agent_forward(am, VALID_DEMUX_CHARS, data_bdl, test_ptr2);
 	TEST_ASSERT_EQUAL(rv3, rv2);
 	// FIB fwd test
-	rvi = agent_send_fib_info(am, test_ptr3, test_ptr4, test_ptr2);
+	rvi = agent_send_fib_info(
+		am,
+		test_ptr3,
+		test_ptr4,
+		FIB_LINK_STATUS_UP,
+		test_ptr2
+	);
 	TEST_ASSERT_EQUAL(-1, rvi); // unregistered as FIB agent
 	testagent2.is_subscriber = false;
 	testagent2.auth_trx = false; // same sink -- if not TRX we can re-reg.
@@ -319,13 +327,25 @@ TEST(agent_manager, fwd_to_sub)
 	testagent2.fib_callback = am_test_fib;
 	rv2 = agent_register(am, testagent2);
 	TEST_ASSERT_NOT_EQUAL(AGENT_NO_INVALID, rv2);
-	rvi = agent_send_fib_info(am, test_ptr3, test_ptr4, test_ptr2);
+	rvi = agent_send_fib_info(
+		am,
+		test_ptr3,
+		test_ptr4,
+		FIB_LINK_STATUS_UP,
+		test_ptr2
+	);
 	TEST_ASSERT_EQUAL(-1, rvi); // no subscriber
 	TEST_ASSERT_EQUAL(rv2, agent_deregister(am, rv2));
 	testagent2.is_subscriber = true;
 	rv2 = agent_register(am, testagent2);
 	TEST_ASSERT_NOT_EQUAL(AGENT_NO_INVALID, rv2);
-	rvi = agent_send_fib_info(am, test_ptr3, test_ptr4, test_ptr2);
+	rvi = agent_send_fib_info(
+		am,
+		test_ptr3,
+		test_ptr4,
+		FIB_LINK_STATUS_UP,
+		test_ptr2
+	);
 	TEST_ASSERT_EQUAL(0, rvi);
 	rvi = agent_handover_to_dispatch(
 		am,

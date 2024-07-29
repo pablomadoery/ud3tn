@@ -70,6 +70,7 @@ struct agent {
 	// A callback function for passing FIB updates to the agent.
 	void (*fib_callback)(const struct fib_entry *fib_entry,
 			     const char *node_id,
+			     enum fib_link_status link_status,
 			     void *param, const void *bp_context);
 	// A callback function for passing dispatch requests to the agent.
 	bool (*bdm_callback)(struct bundle *bundle,
@@ -140,6 +141,7 @@ agent_no_t agent_forward(struct agent_manager *am, const char *sink_identifier,
  * @param node_id The node ID that the FIB entry is associated to, to be passed
  *                to the agent. If the data shall persist after the execution
  *                of the callback, the agent must create a copy explicitly.
+ * @param link_status The current link status stored in the FIB.
  * @param bp_context The bundle processor context passed to the agent callback.
  *
  * @return 0 on success, or -1 on error (e.g., if no suitable agent was found).
@@ -148,7 +150,9 @@ agent_no_t agent_forward(struct agent_manager *am, const char *sink_identifier,
  */
 int agent_send_fib_info(struct agent_manager *am,
 			const struct fib_entry *fib_entry,
-			const char *node_id, const void *bp_context);
+			const char *node_id,
+			enum fib_link_status link_status,
+			const void *bp_context);
 
 /**
  * Invoke the callback associated with the agent subscribed for bundle dispatch

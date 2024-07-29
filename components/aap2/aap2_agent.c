@@ -106,6 +106,13 @@ enum aap2_agent_command_type {
 	AAP2_ACMD_FINALIZE,
 };
 
+struct fib_association {
+	char *node_id;
+	char *cla_addr;
+	enum fib_entry_flags flags;
+	enum fib_link_status status;
+};
+
 struct aap2_agent_command {
 	enum aap2_agent_command_type type;
 	union {
@@ -437,6 +444,7 @@ static bool agent_dispatch(struct bundle *const bundle,
 
 static void agent_fib_update(const struct fib_entry *const entry,
 			     const char *node_id,
+			     enum fib_link_status link_status,
 			     void *param, const void *bp_context)
 {
 	(void)bp_context;
@@ -452,7 +460,7 @@ static void agent_fib_update(const struct fib_entry *const entry,
 
 	entry_dup.node_id = node_id ? strdup(node_id) : NULL;
 	entry_dup.cla_addr = strdup(entry->cla_addr);
-	entry_dup.status = entry->status;
+	entry_dup.status = link_status;
 	entry_dup.flags = entry->flags;
 
 	ASSERT(entry_dup.cla_addr != NULL);
@@ -861,7 +869,7 @@ static aap2_ResponseStatus process_link_msg(
 		msg->peer_cla_addr
 	);
 
-	struct fib_association *req = malloc(sizeof(struct fib_association));
+	struct fib_request *req = malloc(sizeof(struct fib_request));
 
 	if (!req)
 		return aap2_ResponseStatus_RESPONSE_STATUS_ERROR;
@@ -869,14 +877,14 @@ static aap2_ResponseStatus process_link_msg(
 	// Intended status. UNSPECIFIED means to only create the mapping,
 	// and not create or change any existing CLA state.
 	switch (msg->status) {
-	case aap2_LinkStatus_LINK_STATUS_ACTIVE:
-		req->status = FIB_LINK_STATUS_ACTIVE;
+	case aap2_LinkStatus_LINK_STATUS_UP:
+		req->type = FIB_REQUEST_CREATE_LINK;
 		break;
-	case aap2_LinkStatus_LINK_STATUS_TEARDOWN:
-		req->status = FIB_LINK_STATUS_TEARDOWN;
+	case aap2_LinkStatus_LINK_STATUS_DOWN:
+		req->type = FIB_REQUEST_DROP_LINK;
 		break;
-	case aap2_LinkStatus_LINK_STATUS_UNSPECIFIED:
-		req->status = FIB_LINK_STATUS_UNSPECIFIED;
+	case aap2_LinkStatus_LINK_STATUS_DROP_CLA_MAPPING:
+		req->type = FIB_REQUEST_DEL_NODE_ASSOC;
 		break;
 	default:
 		free(req);
@@ -884,9 +892,9 @@ static aap2_ResponseStatus process_link_msg(
 	}
 
 	if (msg->flag == aap2_LinkFlags_LINK_FLAG_DIRECT)
-		req->flags = FIB_LINK_FLAG_DIRECT;
+		req->flags = FIB_ENTRY_FLAG_DIRECT;
 	else
-		req->flags = FIB_LINK_FLAG_NONE;
+		req->flags = FIB_ENTRY_FLAG_NONE;
 
 	req->cla_addr = msg->peer_cla_addr;
 	// take ownership
@@ -1373,19 +1381,19 @@ static int send_fib_update_from_queue(
 	msg.msg.link.peer_node_id = data.node_id;
 	switch (data.status) {
 	case FIB_LINK_STATUS_UNSPECIFIED:
-		msg.msg.link.status = aap2_LinkStatus_LINK_STATUS_REQUESTED;
+		msg.msg.link.status = aap2_LinkStatus_LINK_STATUS_UNSPECIFIED;
 		break;
-	case FIB_LINK_STATUS_ACTIVE:
-		msg.msg.link.status = aap2_LinkStatus_LINK_STATUS_ACTIVE;
+	case FIB_LINK_STATUS_UP:
+		msg.msg.link.status = aap2_LinkStatus_LINK_STATUS_UP;
 		break;
-	case FIB_LINK_STATUS_TEARDOWN:
-		msg.msg.link.status = aap2_LinkStatus_LINK_STATUS_TEARDOWN;
+	case FIB_LINK_STATUS_DOWN:
+		msg.msg.link.status = aap2_LinkStatus_LINK_STATUS_DOWN;
 		break;
 	default:
 		msg.msg.link.status = aap2_LinkStatus_LINK_STATUS_UNSPECIFIED;
 		break;
 	}
-	if (data.flags & FIB_LINK_FLAG_DIRECT)
+	if ((data.flags & FIB_ENTRY_FLAG_DIRECT) != 0)
 		msg.msg.link.flag = aap2_LinkFlags_LINK_FLAG_DIRECT;
 
 	LOGF_DEBUG(

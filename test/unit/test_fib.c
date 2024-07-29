@@ -33,7 +33,7 @@ TEST_TEAR_DOWN(fib)
 
 TEST(fib, fib_insert_lookup_remove_link)
 {
-	struct fib_entry *r, *r2;
+	struct fib_link *r, *r2;
 
 	// Add a single element
 	r = fib_insert_link(fib, TEST_CLA_ADDR_1);
@@ -41,15 +41,12 @@ TEST(fib, fib_insert_lookup_remove_link)
 	TEST_ASSERT_NOT_EQUAL(TEST_CLA_ADDR_1, r->cla_addr);
 	TEST_ASSERT_EQUAL_STRING(TEST_CLA_ADDR_1, r->cla_addr);
 	TEST_ASSERT_EQUAL(FIB_LINK_STATUS_UNSPECIFIED, r->status);
-	TEST_ASSERT_EQUAL(FIB_LINK_FLAG_NONE, r->flags);
-	r->status = FIB_LINK_STATUS_ACTIVE;
-	r->flags = FIB_LINK_FLAG_DIRECT;
+	r->status = FIB_LINK_STATUS_UP;
 	// Try to insert it twice
 	r2 = fib_insert_link(fib, TEST_CLA_ADDR_1);
 	TEST_ASSERT_EQUAL_PTR(r, r2);
 	TEST_ASSERT_EQUAL_STRING(TEST_CLA_ADDR_1, r->cla_addr);
-	TEST_ASSERT_EQUAL(FIB_LINK_STATUS_ACTIVE, r->status);
-	TEST_ASSERT_EQUAL(FIB_LINK_FLAG_DIRECT, r->flags);
+	TEST_ASSERT_EQUAL(FIB_LINK_STATUS_UP, r->status);
 	r2 = fib_lookup_cla_addr(fib, TEST_CLA_ADDR_1);
 	TEST_ASSERT_EQUAL_PTR(r, r2);
 	// Add a second element
@@ -61,24 +58,24 @@ TEST(fib, fib_insert_lookup_remove_link)
 	TEST_ASSERT_NOT_EQUAL(r2, r);
 	r2 = fib_lookup_cla_addr(fib, TEST_CLA_ADDR_2);
 	TEST_ASSERT_EQUAL_PTR(r, r2);
-	r->status = FIB_LINK_STATUS_TEARDOWN;
+	r->status = FIB_LINK_STATUS_DOWN;
 	r2 = fib_lookup_cla_addr(fib, TEST_CLA_ADDR_2);
-	TEST_ASSERT_EQUAL(FIB_LINK_STATUS_TEARDOWN, r2->status);
+	TEST_ASSERT_EQUAL(FIB_LINK_STATUS_DOWN, r2->status);
 	// Remove something that does not exist
-	TEST_ASSERT_FALSE(fib_remove_cla_addr(fib, TEST_CLA_ADDR_3));
+	TEST_ASSERT_FALSE(fib_remove_link(fib, TEST_CLA_ADDR_3));
 	// Remove first element, check that second remains
-	TEST_ASSERT_TRUE(fib_remove_cla_addr(fib, TEST_CLA_ADDR_1));
+	TEST_ASSERT_TRUE(fib_remove_link(fib, TEST_CLA_ADDR_1));
 	r = fib_lookup_cla_addr(fib, TEST_CLA_ADDR_1);
 	TEST_ASSERT_NULL(r);
 	r = fib_lookup_cla_addr(fib, TEST_CLA_ADDR_2);
 	TEST_ASSERT_NOT_NULL(r);
 	TEST_ASSERT_EQUAL_STRING(TEST_CLA_ADDR_2, r->cla_addr);
-	TEST_ASSERT_EQUAL(FIB_LINK_STATUS_TEARDOWN, r->status);
+	TEST_ASSERT_EQUAL(FIB_LINK_STATUS_DOWN, r->status);
 	// Remove rest, twice
-	TEST_ASSERT_TRUE(fib_remove_cla_addr(fib, TEST_CLA_ADDR_2));
+	TEST_ASSERT_TRUE(fib_remove_link(fib, TEST_CLA_ADDR_2));
 	r = fib_lookup_cla_addr(fib, TEST_CLA_ADDR_2);
 	TEST_ASSERT_NULL(r);
-	TEST_ASSERT_FALSE(fib_remove_cla_addr(fib, TEST_CLA_ADDR_2));
+	TEST_ASSERT_FALSE(fib_remove_link(fib, TEST_CLA_ADDR_2));
 	r = fib_lookup_cla_addr(fib, TEST_CLA_ADDR_2);
 	TEST_ASSERT_NULL(r);
 	// Try re-insert
@@ -91,77 +88,89 @@ TEST(fib, fib_insert_lookup_remove_link)
 TEST(fib, fib_insert_lookup_remove_node)
 {
 	struct fib_entry *r, *r2;
+	struct fib_link *l, *l2;
 
 	// Add a single element
-	r = fib_insert(fib, TEST_NODE_ID_1, TEST_CLA_ADDR_1);
+	r = fib_insert_node(fib, TEST_NODE_ID_1, TEST_CLA_ADDR_1);
 	TEST_ASSERT_NOT_NULL(r);
 	TEST_ASSERT_NOT_EQUAL(TEST_CLA_ADDR_1, r->cla_addr);
 	TEST_ASSERT_EQUAL_STRING(TEST_CLA_ADDR_1, r->cla_addr);
-	TEST_ASSERT_EQUAL(FIB_LINK_STATUS_UNSPECIFIED, r->status);
-	TEST_ASSERT_EQUAL(FIB_LINK_FLAG_NONE, r->flags);
-	r->status = FIB_LINK_STATUS_ACTIVE;
+	TEST_ASSERT_EQUAL(FIB_ENTRY_FLAG_NONE, r->flags);
+	l = fib_lookup_cla_addr(fib, TEST_CLA_ADDR_1);
+	TEST_ASSERT_NOT_NULL(l);
+	TEST_ASSERT_EQUAL(FIB_LINK_STATUS_UNSPECIFIED, l->status);
+	l->status = FIB_LINK_STATUS_UP;
 	// Try to insert it twice
-	r2 = fib_insert(fib, TEST_NODE_ID_1, TEST_CLA_ADDR_1);
-	TEST_ASSERT_EQUAL_PTR(r, r2);
-	TEST_ASSERT_EQUAL_STRING(TEST_CLA_ADDR_1, r->cla_addr);
-	TEST_ASSERT_EQUAL(FIB_LINK_STATUS_ACTIVE, r->status);
-	r2 = fib_lookup_cla_addr(fib, TEST_CLA_ADDR_1);
-	TEST_ASSERT_EQUAL_PTR(r, r2);
-	r2 = fib_lookup_node(fib, TEST_NODE_ID_1);
-	TEST_ASSERT_EQUAL_PTR(r, r2);
+	r2 = fib_insert_node(fib, TEST_NODE_ID_1, TEST_CLA_ADDR_1);
+	TEST_ASSERT_NOT_NULL(r2);
+	TEST_ASSERT_EQUAL_STRING(TEST_CLA_ADDR_1, r2->cla_addr);
+	l2 = fib_lookup_cla_addr(fib, TEST_CLA_ADDR_1);
+	TEST_ASSERT_EQUAL_PTR(l, l2);
+	TEST_ASSERT_EQUAL(FIB_LINK_STATUS_UP, l2->status);
+	r = fib_lookup_node(fib, TEST_NODE_ID_1);
+	TEST_ASSERT_EQUAL_PTR(r2, r);
 	// Change the CLA address
-	r = fib_insert(fib, TEST_NODE_ID_1, TEST_CLA_ADDR_4);
+	r = fib_insert_node(fib, TEST_NODE_ID_1, TEST_CLA_ADDR_4);
 	TEST_ASSERT_NOT_EQUAL(r2, r);
 	TEST_ASSERT_EQUAL_STRING(TEST_CLA_ADDR_4, r->cla_addr);
-	TEST_ASSERT_EQUAL(FIB_LINK_STATUS_UNSPECIFIED, r->status);
+	l = fib_lookup_cla_addr(fib, TEST_CLA_ADDR_4);
+	TEST_ASSERT_NOT_NULL(l);
+	TEST_ASSERT_EQUAL(FIB_LINK_STATUS_UNSPECIFIED, l->status);
+	// Make link active so it does not get deleted with the node.
+	l->status = FIB_LINK_STATUS_UP;
 	// Check that Link and status is kept
-	r = fib_lookup_cla_addr(fib, TEST_CLA_ADDR_1);
-	TEST_ASSERT_NOT_NULL(r);
-	TEST_ASSERT_EQUAL(FIB_LINK_STATUS_ACTIVE, r->status);
+	l = fib_lookup_cla_addr(fib, TEST_CLA_ADDR_1);
+	TEST_ASSERT_NOT_NULL(l);
+	TEST_ASSERT_EQUAL(FIB_LINK_STATUS_UP, l->status);
 	// Add a second element, Link first
-	r = fib_insert_link(fib, TEST_CLA_ADDR_2);
-	TEST_ASSERT_NOT_NULL(r);
+	l = fib_insert_link(fib, TEST_CLA_ADDR_2);
+	TEST_ASSERT_NOT_NULL(l);
 	TEST_ASSERT_NULL(fib_lookup_node(fib, TEST_NODE_ID_2));
-	r2 = fib_insert(fib, TEST_NODE_ID_2, TEST_CLA_ADDR_2);
-	TEST_ASSERT_EQUAL_PTR(r, r2);
-	r2 = fib_lookup_cla_addr(fib, TEST_CLA_ADDR_2);
-	TEST_ASSERT_EQUAL_PTR(r, r2);
-	r->status = FIB_LINK_STATUS_TEARDOWN;
+	r2 = fib_insert_node(fib, TEST_NODE_ID_2, TEST_CLA_ADDR_2);
+	TEST_ASSERT_NOT_NULL(r2);
+	l2 = fib_lookup_cla_addr(fib, r2->cla_addr);
+	TEST_ASSERT_EQUAL_PTR(l, l2);
+	l->status = FIB_LINK_STATUS_DOWN;
 	r2 = fib_lookup_node(fib, TEST_NODE_ID_2);
 	TEST_ASSERT_NOT_NULL(r2);
-	TEST_ASSERT_EQUAL(FIB_LINK_STATUS_TEARDOWN, r2->status);
+	l2 = fib_lookup_cla_addr(fib, r2->cla_addr);
+	TEST_ASSERT_EQUAL(FIB_LINK_STATUS_DOWN, l2->status);
 	// Remove something that does not exist
-	TEST_ASSERT_FALSE(fib_remove_node(fib, TEST_NODE_ID_3));
-	// Remove an existing and mapped Link -> invalidate entry
-	TEST_ASSERT_TRUE(fib_remove_cla_addr(fib, TEST_CLA_ADDR_4));
-	TEST_ASSERT_NULL(fib_lookup_node(fib, TEST_NODE_ID_1));
-	// Resurrect Link -> revive entry
-	r = fib_insert_link(fib, TEST_CLA_ADDR_4);
-	TEST_ASSERT_NOT_NULL(r);
-	r2 = fib_lookup_node(fib, TEST_NODE_ID_1);
-	TEST_ASSERT_NOT_NULL(r2);
-	TEST_ASSERT_EQUAL_PTR(r, r2);
+	TEST_ASSERT_FALSE(fib_remove_node(fib, TEST_NODE_ID_3, false));
+	// Remove an existing and mapped Link -> fails
+	TEST_ASSERT_FALSE(fib_remove_link(fib, TEST_CLA_ADDR_4));
 	// Remove first element, check that second remains
-	TEST_ASSERT_TRUE(fib_remove_node(fib, TEST_NODE_ID_1));
+	TEST_ASSERT_TRUE(fib_remove_node(fib, TEST_NODE_ID_1, false));
 	r = fib_lookup_node(fib, TEST_NODE_ID_1);
 	TEST_ASSERT_NULL(r);
 	r = fib_lookup_node(fib, TEST_NODE_ID_2);
 	TEST_ASSERT_NOT_NULL(r);
 	TEST_ASSERT_EQUAL_STRING(TEST_CLA_ADDR_2, r->cla_addr);
-	TEST_ASSERT_EQUAL(FIB_LINK_STATUS_TEARDOWN, r->status);
+	l = fib_lookup_cla_addr(fib, r->cla_addr);
+	TEST_ASSERT_NOT_NULL(l);
+	TEST_ASSERT_EQUAL(FIB_LINK_STATUS_DOWN, l->status);
 	// Check that Links are still there
-	r = fib_lookup_cla_addr(fib, TEST_CLA_ADDR_1);
-	TEST_ASSERT_NOT_NULL(r);
+	l = fib_lookup_cla_addr(fib, TEST_CLA_ADDR_1);
+	TEST_ASSERT_NOT_NULL(l);
 	TEST_ASSERT_NOT_NULL(fib_lookup_cla_addr(fib, TEST_CLA_ADDR_4));
 	// Check that association is re-created
-	TEST_ASSERT_NOT_NULL(fib_insert(fib, TEST_NODE_ID_1, TEST_CLA_ADDR_1));
-	r2 = fib_lookup_node(fib, TEST_NODE_ID_1);
-	TEST_ASSERT_EQUAL_PTR(r, r2);
-	// Remove rest, twice
-	TEST_ASSERT_TRUE(fib_remove_node(fib, TEST_NODE_ID_2));
+	r = fib_insert_node(fib, TEST_NODE_ID_1, TEST_CLA_ADDR_1);
+	TEST_ASSERT_NOT_NULL(r);
+	l2 = fib_lookup_cla_addr(fib, r->cla_addr);
+	TEST_ASSERT_EQUAL_PTR(l, l2);
+	// Check removal of all mappings
+	fib_insert_node(fib, TEST_NODE_ID_1, TEST_CLA_ADDR_2);
+	// This should delete also TEST_NODE_ID_2 (maps to CLA addr. 2)
+	TEST_ASSERT_TRUE(fib_remove_node(fib, TEST_NODE_ID_1, true));
+	TEST_ASSERT_NULL(fib_lookup_node(fib, TEST_NODE_ID_1));
 	TEST_ASSERT_NULL(fib_lookup_node(fib, TEST_NODE_ID_2));
-	TEST_ASSERT_FALSE(fib_remove_node(fib, TEST_NODE_ID_2));
+	// Remove a 2nd time -> should fail
+	TEST_ASSERT_FALSE(fib_remove_node(fib, TEST_NODE_ID_2, false));
+	TEST_ASSERT_FALSE(fib_remove_node(fib, TEST_NODE_ID_2, true));
 	TEST_ASSERT_NULL(fib_lookup_node(fib, TEST_NODE_ID_2));
+	TEST_ASSERT_FALSE(fib_remove_node(fib, TEST_NODE_ID_1, false));
+	TEST_ASSERT_FALSE(fib_remove_node(fib, TEST_NODE_ID_1, true));
+	TEST_ASSERT_NULL(fib_lookup_node(fib, TEST_NODE_ID_1));
 }
 
 #define FIB_FOREACH_TEST_COUNT 4
@@ -169,19 +178,25 @@ TEST(fib, fib_insert_lookup_remove_node)
 struct fib_foreach_test_ctx {
 	const char **expected_node_ids;
 	struct fib_entry **expected_entries;
+	struct fib_link **expected_links;
 	bool *evaluated;
-	int i, max;
+	int i, max, tested_count;
 };
 
 bool fib_foreach_test_fun(void *context, const char *node_id,
-			  const struct fib_entry *link)
+			  const struct fib_entry *entry,
+			  const struct fib_link *link)
 {
 	struct fib_foreach_test_ctx *ctx = context;
 
-	for (int i = 0; i < FIB_FOREACH_TEST_COUNT; i++) {
+	for (int i = 0; i < ctx->tested_count; i++) {
 		if (!strcmp(ctx->expected_node_ids[i], node_id)) {
 			TEST_ASSERT_EQUAL_PTR(
 				ctx->expected_entries[i],
+				entry
+			);
+			TEST_ASSERT_EQUAL_PTR(
+				ctx->expected_links[i],
 				link
 			);
 			ctx->evaluated[i] = true;
@@ -204,32 +219,42 @@ TEST(fib, fib_foreach)
 		TEST_NODE_ID_3,
 		TEST_NODE_ID_4,
 	};
-	struct fib_entry *e[FIB_FOREACH_TEST_COUNT], *r;
+	struct fib_entry *e[FIB_FOREACH_TEST_COUNT];
+	struct fib_link *el[FIB_FOREACH_TEST_COUNT];
 	bool was_evaluated[FIB_FOREACH_TEST_COUNT] = {};
 
-	e[0] = fib_insert(fib, nids[0], TEST_CLA_ADDR_1);
+	e[0] = fib_insert_node(fib, nids[0], TEST_CLA_ADDR_1);
 	TEST_ASSERT_NOT_NULL(e[0]);
-	e[1] = fib_insert(fib, nids[1], TEST_CLA_ADDR_1);
+	el[0] = fib_lookup_cla_addr(fib, e[0]->cla_addr);
+	TEST_ASSERT_NOT_NULL(el[0]);
+	e[1] = fib_insert_node(fib, nids[1], TEST_CLA_ADDR_1);
 	TEST_ASSERT_NOT_NULL(e[1]);
-	TEST_ASSERT_EQUAL_PTR(e[0], e[1]);
-	r = fib_insert_link(fib, TEST_CLA_ADDR_2);
-	e[2] = fib_insert(fib, nids[2], TEST_CLA_ADDR_2);
+	el[1] = fib_lookup_cla_addr(fib, e[1]->cla_addr);
+	TEST_ASSERT_NOT_NULL(el[1]);
+	TEST_ASSERT_EQUAL_PTR(el[0], el[1]);
+	el[2] = fib_insert_link(fib, TEST_CLA_ADDR_2);
+	TEST_ASSERT_NOT_NULL(el[2]);
+	e[2] = fib_insert_node(fib, nids[2], TEST_CLA_ADDR_2);
 	TEST_ASSERT_NOT_NULL(e[2]);
-	TEST_ASSERT_EQUAL_PTR(r, e[2]);
-	e[3] = fib_insert(fib, nids[3], TEST_CLA_ADDR_3);
+	TEST_ASSERT_EQUAL_PTR(el[2], fib_lookup_cla_addr(fib, e[2]->cla_addr));
+	e[3] = fib_insert_node(fib, nids[3], TEST_CLA_ADDR_3);
 	TEST_ASSERT_NOT_NULL(e[3]);
+	el[3] = fib_lookup_cla_addr(fib, e[3]->cla_addr);
+	TEST_ASSERT_NOT_NULL(el[3]);
 
 	const struct fib_foreach_test_ctx ctx_proto = {
 		.expected_node_ids = nids,
 		.expected_entries = e,
+		.expected_links = el,
 		.evaluated = was_evaluated,
 		.i = 0,
 		.max = FIB_FOREACH_TEST_COUNT,
+		.tested_count = FIB_FOREACH_TEST_COUNT,
 	};
 	struct fib_foreach_test_ctx ctx = ctx_proto;
 	int true_count;
 
-	fib_foreach(fib, fib_foreach_test_fun, &ctx);
+	fib_foreach(fib, fib_foreach_test_fun, &ctx, NULL);
 	for (int i = 0; i < FIB_FOREACH_TEST_COUNT; i++)
 		TEST_ASSERT_TRUE(ctx.evaluated[i]);
 	TEST_ASSERT_EQUAL_INT(FIB_FOREACH_TEST_COUNT, ctx.i);
@@ -239,7 +264,7 @@ TEST(fib, fib_foreach)
 	for (int i = 0; i < FIB_FOREACH_TEST_COUNT; i++)
 		ctx.evaluated[i] = false;
 
-	fib_foreach(fib, fib_foreach_test_fun, &ctx);
+	fib_foreach(fib, fib_foreach_test_fun, &ctx, NULL);
 	true_count = 0;
 	for (int i = 0; i < FIB_FOREACH_TEST_COUNT; i++)
 		if (ctx.evaluated[i])
@@ -255,13 +280,36 @@ TEST(fib, fib_foreach)
 	for (int i = 0; i < FIB_FOREACH_TEST_COUNT; i++)
 		ctx.evaluated[i] = false;
 
-	fib_foreach(fib, fib_foreach_test_fun, &ctx);
+	fib_foreach(fib, fib_foreach_test_fun, &ctx, NULL);
 	true_count = 0;
 	for (int i = 0; i < FIB_FOREACH_TEST_COUNT; i++)
 		if (ctx.evaluated[i])
 			true_count++;
 	TEST_ASSERT_EQUAL_INT(3, true_count);
 	TEST_ASSERT_EQUAL_INT(3, ctx.i);
+
+	ctx = ctx_proto;
+	for (int i = 0; i < FIB_FOREACH_TEST_COUNT; i++)
+		ctx.evaluated[i] = false;
+
+	fib_foreach(fib, fib_foreach_test_fun, &ctx, TEST_CLA_ADDR_1);
+	for (int i = 0; i < 2; i++)
+		TEST_ASSERT_TRUE(ctx.evaluated[i]);
+	for (int i = 2; i < FIB_FOREACH_TEST_COUNT; i++)
+		TEST_ASSERT_FALSE(ctx.evaluated[i]);
+
+	ctx = ctx_proto;
+	ctx.max = 1;
+	for (int i = 0; i < FIB_FOREACH_TEST_COUNT; i++)
+		ctx.evaluated[i] = false;
+
+	fib_foreach(fib, fib_foreach_test_fun, &ctx, TEST_CLA_ADDR_1);
+	true_count = 0;
+	for (int i = 0; i < FIB_FOREACH_TEST_COUNT; i++)
+		if (ctx.evaluated[i])
+			true_count++;
+	TEST_ASSERT_EQUAL_INT(1, true_count);
+	TEST_ASSERT_EQUAL_INT(1, ctx.i);
 }
 
 TEST_GROUP_RUNNER(fib)

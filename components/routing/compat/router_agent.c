@@ -306,6 +306,7 @@ static void rx_callback(
 static void fib_callback(
 	const struct fib_entry *const entry,
 	const char *node_id,
+	enum fib_link_status link_status,
 	void *param, const void *bp_context)
 {
 	struct router_agent_params *const ra_param = param;
@@ -334,7 +335,7 @@ static void fib_callback(
 
 	struct contact_list *cl = node->contacts;
 
-	if (entry->status == FIB_LINK_STATUS_ACTIVE) {
+	if (link_status == FIB_LINK_STATUS_UP) {
 		// Determine the contact that became active and trigger the
 		// bundle transmissions.
 		while (cl) {
@@ -353,7 +354,7 @@ static void fib_callback(
 			}
 			cl = cl->next;
 		}
-	} else if (entry->status == FIB_LINK_STATUS_TEARDOWN) {
+	} else if (link_status == FIB_LINK_STATUS_DOWN) {
 		// For all contacts with the node that are still present but
 		// expired, execute routing_table_contact_passed.
 		while (cl) {
@@ -376,7 +377,7 @@ static void fib_callback(
 	} else {
 		LOGF_DEBUG(
 			"RouterAgent: Ignoring link update with status %d",
-			entry->status
+			link_status
 		);
 	}
 	hal_semaphore_release(ra_param->cm_param.semaphore);

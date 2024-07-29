@@ -61,11 +61,6 @@ struct bp_context {
 	} *known_bundle_list;
 };
 
-struct fib_update_params {
-	const char *cla_addr;
-	struct bp_context *bp_context;
-};
-
 /* DECLARATIONS */
 
 static inline void handle_signal(
@@ -74,10 +69,8 @@ static inline void handle_signal(
 
 static bool send_fib_to_agent(
 	void *context, const char *node_id,
-	const struct fib_entry *link);
-static bool send_fib_updates_to_agent(
-	void *param, const char *node_id,
-	const struct fib_entry *link);
+	const struct fib_entry *entry,
+	const struct fib_link *link);
 
 static enum ud3tn_result bundle_dispatch(
 	struct bp_context *const ctx, struct bundle *bundle);
@@ -312,8 +305,7 @@ static inline void handle_signal(
 {
 	struct agent_manager_parameters *aaps;
 	agent_no_t agent_feedback;
-	struct fib_entry *fib_entry;
-	struct fib_update_params fup = { .bp_context = ctx };
+	struct fib_link *fib_link;
 	struct bundle *bundle;
 
 	switch (signal.type) {
@@ -402,7 +394,7 @@ static inline void handle_signal(
 			);
 
 		if (aaps->agent.auth_fib)
-			fib_foreach(ctx->fib, send_fib_to_agent, ctx);
+			fib_foreach(ctx->fib, send_fib_to_agent, ctx, NULL);
 		free(aaps);
 		break;
 	case BP_SIGNAL_AGENT_DEREGISTER:
@@ -423,10 +415,14 @@ static inline void handle_signal(
 			"BundleProcessor: Marking link to CLA address \"%s\" as active",
 			signal.peer_cla_addr
 		);
-		fib_entry = fib_insert_link(ctx->fib, signal.peer_cla_addr);
-		fib_entry->status = FIB_LINK_STATUS_ACTIVE;
-		fup.cla_addr = fib_entry->cla_addr;
-		fib_foreach(ctx->fib, send_fib_updates_to_agent, &fup);
+		fib_link = fib_insert_link(ctx->fib, signal.peer_cla_addr);
+		fib_link->status = FIB_LINK_STATUS_UP;
+		fib_foreach(
+			ctx->fib,
+			send_fib_to_agent,
+			ctx,
+			signal.peer_cla_addr
+		);
 		free(signal.peer_cla_addr);
 		break;
 	case BP_SIGNAL_LINK_DOWN:
@@ -434,13 +430,16 @@ static inline void handle_signal(
 			"BundleProcessor: Marking link to CLA address \"%s\" as inactive",
 			signal.peer_cla_addr
 		);
-		fib_entry = fib_insert_link(ctx->fib, signal.peer_cla_addr);
-		fib_entry->status = FIB_LINK_STATUS_TEARDOWN;
-		fup.cla_addr = fib_entry->cla_addr;
-		fib_foreach(ctx->fib, send_fib_updates_to_agent, &fup);
-		// TODO: This drops the flags associated with the entry. We
-		// should associate the flags with the node, not the CLA addr.
-		fib_remove_cla_addr(ctx->fib, signal.peer_cla_addr);
+		fib_link = fib_insert_link(ctx->fib, signal.peer_cla_addr);
+		fib_link->status = FIB_LINK_STATUS_DOWN;
+		fib_foreach(
+			ctx->fib,
+			send_fib_to_agent,
+			ctx,
+			signal.peer_cla_addr
+		);
+		// This MAY drop the Link, but only if the refcnt is zero.
+		fib_remove_link(ctx->fib, signal.peer_cla_addr);
 		free(signal.peer_cla_addr);
 		break;
 	case BP_SIGNAL_BUNDLE_BDM_DISPATCH:
@@ -607,19 +606,33 @@ void bundle_processor_execute_bdm_dispatch(
 
 void bundle_processor_handle_fib_update_request(
 	struct bp_context *const ctx,
-	struct fib_association *fib_request)
+	struct fib_request *fib_request)
 {
-	struct fib_entry *entry = fib_insert(
-		ctx->fib,
-		fib_request->node_id,
-		fib_request->cla_addr
-	);
+	struct fib_entry *entry;
+	struct cla_config *cla_config;
 
-	entry->flags = fib_request->flags;
+	switch (fib_request->type) {
+	default:
+		LOGF_WARN(
+			"BundleProcessor: Invalid FIB request type: %d",
+			fib_request->type
+		);
+		return;
+	case FIB_REQUEST_CREATE_LINK:
+		entry = fib_insert_node(
+			ctx->fib,
+			fib_request->node_id,
+			fib_request->cla_addr
+		);
+		ASSERT(entry != NULL);
+		if (entry == NULL) {
+			LOG_WARN("BundleProcessor: Adding FIB entry failed!");
+			return;
+		}
+		entry->flags = fib_request->flags;
 
-	if (fib_request->status == FIB_LINK_STATUS_ACTIVE) {
 		// Link establishment requested
-		struct cla_config *cla_config = cla_config_get(
+		cla_config = cla_config_get(
 			entry->cla_addr
 		);
 
@@ -640,16 +653,10 @@ void bundle_processor_handle_fib_update_request(
 				fib_request->cla_addr
 			);
 		}
-
-		agent_send_fib_info(
-			ctx->agent_manager,
-			entry,
-			fib_request->node_id,
-			ctx
-		);
-	} else if (fib_request->status == FIB_LINK_STATUS_TEARDOWN) {
+		break;
+	case FIB_REQUEST_DROP_LINK:
 		// Link deestablishment requested
-		struct cla_config *cla_config = cla_config_get(
+		cla_config = cla_config_get(
 			fib_request->cla_addr
 		);
 
@@ -664,6 +671,8 @@ void bundle_processor_handle_fib_update_request(
 				fib_request->node_id,
 				fib_request->cla_addr
 			);
+			// This will call fib_remove_link via
+			// BP_SIGNAL_LINK_DOWN.
 			cla_config->vtable->cla_end_scheduled_contact(
 				cla_config,
 				fib_request->node_id,
@@ -671,49 +680,38 @@ void bundle_processor_handle_fib_update_request(
 			);
 		}
 
-		agent_send_fib_info(
-			ctx->agent_manager,
-			entry,
+		// Drop all nodes associated with the CLA address and delete
+		// the Link in case the CLA has no active connection.
+		fib_remove_node(ctx->fib, fib_request->node_id, true);
+		break;
+	case FIB_REQUEST_DEL_NODE_ASSOC:
+		LOGF_DEBUG(
+			"BundleProcessor: Deleting FIB node mapping: \"%s\" -> \"%s\"",
 			fib_request->node_id,
-			ctx
+			fib_request->cla_addr
 		);
-
-		// Delete already if the CLA has no active connection.
-		if (entry->status != FIB_LINK_STATUS_ACTIVE)
-			fib_remove_cla_addr(
-				ctx->fib,
-				fib_request->cla_addr
-			);
-		fib_remove_node(ctx->fib, fib_request->node_id);
+		fib_remove_node(ctx->fib, fib_request->node_id, false);
+		break;
 	}
 }
 
 static bool send_fib_to_agent(void *context, const char *node_id,
-			      const struct fib_entry *link)
+			      const struct fib_entry *entry,
+			      const struct fib_link *link)
 {
 	struct bp_context *const ctx = context;
 
-	agent_send_fib_info(ctx->agent_manager, link, node_id, ctx);
-	return true;
-}
-
-static bool send_fib_updates_to_agent(
-	void *param, const char *node_id,
-	const struct fib_entry *link)
-{
-	struct fib_update_params *p = param;
-
-	// TODO: Make this more efficient, e.g., by putting a mapping of
-	// CLA address -> EIDs pointing to it into the FIB.
-	if (strcmp(link->cla_addr, p->cla_addr) == 0) {
-		agent_send_fib_info(
-			p->bp_context->agent_manager,
-			link,
-			node_id,
-			p->bp_context
-		);
-	}
-
+	agent_send_fib_info(
+		ctx->agent_manager,
+		entry,
+		node_id,
+		link->status,
+		ctx
+	);
+	// NOTE: Returning false here means that fib_foreach will stop
+	// iterating, which is not what we want in case no agent was registered
+	// for one entry (agent_send_fib_info retuns -1 in this case). Thus,
+	// we always return true here.
 	return true;
 }
 
@@ -793,14 +791,25 @@ static enum ud3tn_result bundle_forward(
 	int rv = -1;
 	enum bundle_dispatch_reason dr = DISPATCH_REASON_NO_FIB_ENTRY;
 
-	if (dst_entry && HAS_FLAG(dst_entry->flags, FIB_LINK_FLAG_DIRECT)) {
+	if (dst_entry && HAS_FLAG(dst_entry->flags, FIB_ENTRY_FLAG_DIRECT)) {
 		LOGF_DEBUG(
-			"BundleProcessor: Attempting direct dispatch for bundle %p via link to %s (status = %d).",
+			"BundleProcessor: Attempting direct dispatch for bundle %p via link to \"%s\".",
 			bundle,
-			dst_entry->cla_addr,
-			dst_entry->status
+			dst_entry->cla_addr
 		);
-		if (dst_entry->status == FIB_LINK_STATUS_ACTIVE) {
+
+		struct fib_link *link = fib_lookup_cla_addr(
+			ctx->fib,
+			dst_entry->cla_addr
+		);
+
+		if (!link)
+			LOGF_WARN(
+				"BundleProcessor: Link to \"%s\" not found in FIB.",
+				dst_entry->cla_addr
+			);
+
+		if (link && link->status == FIB_LINK_STATUS_UP) {
 			if (send_bundle(ctx, bundle, dst_node_id) == UD3TN_OK) {
 				// ok, bundle was sent
 				rv = 0;
@@ -1555,7 +1564,9 @@ static enum ud3tn_result send_bundle(
 		return UD3TN_FAIL;
 	}
 
-	if (entry->status != FIB_LINK_STATUS_ACTIVE) {
+	struct fib_link *link = fib_lookup_cla_addr(ctx->fib, entry->cla_addr);
+
+	if (!link || link->status != FIB_LINK_STATUS_UP) {
 		LOGF_DEBUG(
 			"BundleProcessor: Link toward \"%s\" is inactive",
 			next_hop
