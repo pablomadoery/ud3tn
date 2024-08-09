@@ -2,10 +2,14 @@
 
 { pkgs, ... }:
 
+let
+  version = "0.14.0-rc1";
+in
+
 rec {
   ud3tn = pkgs.stdenv.mkDerivation {
     pname = "ud3tn";
-    version = "0.14.0-rc1";
+    inherit version;
 
     src = pkgs.lib.sourceByRegex ../. [
       "Makefile"
@@ -31,7 +35,8 @@ rec {
   };
 
   pyd3tn = with pkgs.python3Packages; buildPythonPackage {
-    name = "pyd3tn";
+    pname = "pyd3tn";
+    inherit version;
     src = ../pyd3tn;
     format = "pyproject";
     nativeBuildInputs = [ setuptools ];
@@ -39,7 +44,8 @@ rec {
   };
 
   python-ud3tn-utils = with pkgs.python3Packages; buildPythonPackage {
-    name = "ud3tn-utils";
+    pname = "python-ud3tn-utils";
+    inherit version;
     src = ../python-ud3tn-utils;
     format = "pyproject";
     nativeBuildInputs = [ setuptools ];
