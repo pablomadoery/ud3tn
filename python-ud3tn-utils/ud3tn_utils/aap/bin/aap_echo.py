@@ -30,11 +30,10 @@ def run_echo(aap_client):
         try:
             msg = aap_client.receive()
         except KeyboardInterrupt:
-            logger.info("Quitting")
-            return
-
+            logger.info("Terminated by keyboard interrupt.")
+            sys.exit(130)  # exit status for SIGINT
         if not msg:
-            logger.warning("Lost connection, quitting")
+            logger.warning("µD3TN has closed the connection.")
             sys.exit(1)
 
         if msg.msg_type == AAPMessageType.RECVBUNDLE:

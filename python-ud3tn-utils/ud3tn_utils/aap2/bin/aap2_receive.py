@@ -12,6 +12,7 @@ from pyd3tn.bundle7 import Bundle
 from ud3tn_utils.aap2 import (
     AAP2UnixClient,
     AAP2TCPClient,
+    AAP2ServerDisconnected,
     BundleADUFlags,
     ResponseStatus,
 )
@@ -31,9 +32,14 @@ def run_aap_recv(aap2_client, max_count, output, verify_pl, newline):
     counter = 0
 
     while True:
-        msg = aap2_client.receive_msg()
-        if not msg:
-            return
+        try:
+            msg = aap2_client.receive_msg()
+        except AAP2ServerDisconnected:
+            logger.warning("µD3TN has closed the connection.")
+            sys.exit(1)
+        except KeyboardInterrupt:
+            logger.info("Terminated by keyboard interrupt.")
+            sys.exit(130)  # exit status for SIGINT
 
         msg_type = msg.WhichOneof("msg")
         if msg_type == "keepalive":

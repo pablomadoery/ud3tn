@@ -547,6 +547,8 @@ static void deregister_sink(struct aap2_agent_comm_config *config)
 
 	// NOTE: This may return AGENT_NO_INVALID is the agent was auto-removed,
 	// e.g. if the liveliness check failed.
+	// NOTE 2: It also ensures that all references to the EID are removed
+	// from AM before returning from the function, so we can safely free().
 	bundle_processor_perform_agent_action(
 		config->parent->bundle_agent_interface->bundle_signaling_queue,
 		BP_SIGNAL_AGENT_DEREGISTER,
@@ -1558,10 +1560,15 @@ static void aap2_agent_comm_task(void *const param)
 			);
 
 			if (!success) {
-				LOGF_INFO(
-					"AAP2Agent: Protobuf decode error: %s (-> assuming connection was closed)",
-					PB_GET_ERROR(&config->pb_istream)
-				);
+				if (config->pb_istream.bytes_left == 0)
+					LOG_INFO("AAP2Agent: Connection closed by client.");
+				else
+					LOGF_WARN(
+						"AAP2Agent: Protobuf decode error: %s",
+						PB_GET_ERROR(
+							&config->pb_istream
+						)
+					);
 				break;
 			}
 

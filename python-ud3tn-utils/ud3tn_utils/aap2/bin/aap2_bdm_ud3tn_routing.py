@@ -9,6 +9,7 @@ import asyncio
 import dataclasses
 import logging
 import re
+import sys
 import time
 
 from typing import Dict, List, Optional, Set, Tuple
@@ -21,6 +22,7 @@ from ud3tn_utils.aap2 import (
     AAP2AsyncClient,
     AAP2AsyncUnixClient,
     AAP2AsyncTCPClient,
+    AAP2ServerDisconnected,
     AAPMessage,
     AAPResponse,
     AuthType,
@@ -1032,11 +1034,16 @@ async def run_compat_bdm(
     logger.info("Waiting for dispatch requests...")
 
     while True:
-        msg = await aap2_sub_client.receive_msg()
+        try:
+            msg = await aap2_sub_client.receive_msg()
+        except AAP2ServerDisconnected:
+            logger.warning("µD3TN has closed the connection.")
+            sys.exit(1)
+        except asyncio.exceptions.CancelledError:
+            logger.info("Terminated by keyboard interrupt.")
+            sys.exit(130)  # exit status for SIGINT
         response_status = ResponseStatus.RESPONSE_STATUS_SUCCESS
         dispatch_result = None
-        if not msg:
-            return
         if msg.WhichOneof("msg") == "dispatch_event":
             dispatch_result = await _process_dispatch_event(
                 msg.dispatch_event,

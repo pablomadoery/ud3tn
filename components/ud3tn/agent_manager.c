@@ -371,8 +371,8 @@ agent_no_t agent_deregister(struct agent_manager *am, agent_no_t agent_no)
 	result += !agent_drop_from_list(&am->bdm_rpc_entry_node, agent_no);
 
 	if (result == 0) {
-		LOGF_WARN(
-			"AgentManager: Agent with no. %llu is not registered!",
+		LOGF_DEBUG(
+			"AgentManager: Agent with no. %llu was not registered -- nothing removed on requested de-registration.",
 			agent_no
 		);
 		return AGENT_NO_INVALID;

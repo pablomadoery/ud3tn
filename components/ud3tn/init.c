@@ -136,7 +136,10 @@ void start_tasks(const struct ud3tn_cmdline_options *const opt)
 		opt->aap_service,
 		opt->bundle_version,
 		opt->lifetime_s * 1000,
-		opt->allow_remote_configuration
+		// For compatibility reasons, we allow administrative actions
+		// (such as contact config.) if either the "allow remote
+		// configuration" flag is set or no BDM secret is set.
+		opt->allow_remote_configuration || opt->aap2_bdm_secret == NULL
 	);
 
 	if (!aa_cfg) {
