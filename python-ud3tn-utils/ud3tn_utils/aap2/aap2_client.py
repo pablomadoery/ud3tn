@@ -99,6 +99,23 @@ class AAP2Client(abc.ABC):
         """Return True if the connected node uses the `ipn` EID scheme."""
         return self.node_eid[0:3] == "ipn"
 
+    def response_status_name(self, status):
+        """Get the name for the specified AAP2 ResponseStatus code.
+
+        Args:
+            status: The integer ResponseStatus code returned by µD3TN.
+
+        Return:
+            A string representation of status, or "<unknown>" for values not
+            part of the ResponseStatus enum.
+        """
+        return {
+            v: n for n, v in aap2_pb2.ResponseStatus.items()
+        }.get(
+            status,
+            "<unknown>",
+        )
+
     def _generate_agent_id(self):
         if not self.node_eid:
             return None
