@@ -680,9 +680,28 @@ void bundle_processor_handle_fib_update_request(
 			);
 		}
 
+		bool drop_assoc = true;
+		// If a "generic" CLA address has been used, i.e., if there
+		// is no concrete CLA next hop being addressed (such as if
+		// an incoming connection must be used or it is a single-
+		// connection CLA, we do not want to drop all node associations
+		// as they might be unrelated.
+		const char *cla_conn_addr_offset = strchr(
+			fib_request->cla_addr,
+			':'
+		);
+
+		if (!cla_conn_addr_offset || cla_conn_addr_offset[1] == '\0') {
+			LOGF_DEBUG(
+				"BundleProcessor: Missing CLA target address (single-connection CLA or only incoming connections), not dropping associated node mappings for CLA address: \"%s\"",
+				fib_request->cla_addr
+			);
+			drop_assoc = false;
+		}
+
 		// Drop all nodes associated with the CLA address and delete
 		// the Link in case the CLA has no active connection.
-		fib_remove_node(ctx->fib, fib_request->node_id, true);
+		fib_remove_node(ctx->fib, fib_request->node_id, drop_assoc);
 		break;
 	case FIB_REQUEST_DEL_NODE_ASSOC:
 		LOGF_DEBUG(
