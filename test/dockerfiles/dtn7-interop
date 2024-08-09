@@ -19,10 +19,12 @@ RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
 ENV PATH="${CARGO_HOME}/bin:${PATH}"
 
 # Clone DTN7 repository from GitHub
+ARG GIT_REF="master"
 RUN git clone https://github.com/dtn7/dtn7-rs.git
 
 # Install DTN7 system-wide
 WORKDIR dtn7-rs
+RUN git checkout $GIT_REF
 RUN cargo install --path ./core/dtn7
 
 # Switch back to UD3TN directory

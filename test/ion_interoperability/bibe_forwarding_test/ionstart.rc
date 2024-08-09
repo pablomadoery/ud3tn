@@ -40,7 +40,9 @@ a induct bibe * ''
 a induct tcp 0.0.0.0:4556 tcpcli
 
 # Creating bibe outduct
-a outduct bibe dtn://upper2.dtn 'bibeclo dtn://lower2.dtn'
+# NOTE: ione uses the old syntax as of 2024-07-24:
+# a outduct bibe dtn://upper2.dtn 'bibeclo dtn://lower2.dtn'
+a outduct bibe dtn://lower2.dtn bibeclo
 
 # Creating TCP outduct for forwarding encapsulating bundle to µD3TN instace #2
 a outduct tcp 127.0.0.1:4554 tcpcli 

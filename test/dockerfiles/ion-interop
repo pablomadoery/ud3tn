@@ -8,14 +8,18 @@ RUN apt-get update && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
-ARG ION_FILE=ion-open-source-4.1.2.tar.gz
+ARG ARCHIVE_URL
+ENV ARCHIVE=ion.tar.gz
 
 RUN mkdir /ion_build && cd /ion_build && \
-    wget -O "$ION_FILE" "https://sourceforge.net/projects/ion-dtn/files/$ION_FILE/download?use_mirror=netcologne&ts=$(date +%s)" && \
-    tar -xvf "$ION_FILE" && \
-    rm "$ION_FILE"
+    wget -O "$ARCHIVE" "$ARCHIVE_URL" && \
+    tar -xvf "$ARCHIVE" && \
+    rm "$ARCHIVE"
 
-RUN cd /ion_build/ion-open-source* && \
+RUN ls -lah /ion_build
+
+RUN cd /ion_build/*ion-open-source* && \
+    autoreconf -fi && \
     CPPFLAGS=-Wno-maybe-uninitialized ./configure && \
     make -j4 && \
     make install && \
