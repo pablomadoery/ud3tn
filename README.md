@@ -10,7 +10,7 @@ A general introduction of µD3TN is available on its project web site at https:/
 µD3TN currently implements:
 
 - Bundle Protocol version 6 ([RFC 5050](https://datatracker.ietf.org/doc/html/rfc5050)),
-- Bundle Protocol version 7 ([draft version 31](https://datatracker.ietf.org/doc/html/draft-ietf-dtn-bpbis-31)),
+- Bundle Protocol version 7 ([RFC 9171](https://datatracker.ietf.org/doc/html/rfc9171)),
 - Several Bundle Protocol convergence layers, such as:
   - MTCP ([draft version 0](https://datatracker.ietf.org/doc/html/draft-ietf-dtn-mtcpcl-00)),
   - TCPCLv3 ([RFC 7242](https://datatracker.ietf.org/doc/html/rfc7242)),
