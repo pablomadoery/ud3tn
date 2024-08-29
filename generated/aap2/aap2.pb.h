@@ -61,15 +61,19 @@ typedef enum _aap2_DispatchReason {
 
 /* The intended or currently-recorded status of a Link in the FIB. */
 typedef enum _aap2_LinkStatus {
-    /* Do not change the status. Invalid in a response/information. */
-    aap2_LinkStatus_LINK_STATUS_UNSPECIFIED = 0,
-    /* The link has been requested (e.g., via AAP) but the CLA has not yet
+    /* Request: Invalid.
+ Reply: The link has been requested (e.g., via AAP) but the CLA has not yet
  confirmed a connection (first status for scheduled links). */
-    aap2_LinkStatus_LINK_STATUS_REQUESTED = 1,
-    /* The link is present and available for forwarding bundles. */
-    aap2_LinkStatus_LINK_STATUS_ACTIVE = 3,
-    /* Deletion of the link is requested. */
-    aap2_LinkStatus_LINK_STATUS_TEARDOWN = 4
+    aap2_LinkStatus_LINK_STATUS_UNSPECIFIED = 0,
+    /* The link is present and available for forwarding bundles. Can also be used
+ to add a node ID mapping. */
+    aap2_LinkStatus_LINK_STATUS_UP = 3,
+    /* Request: Deletion of the link and all node mappings is requested.
+ Reply: The link has been marked as down. */
+    aap2_LinkStatus_LINK_STATUS_DOWN = 4,
+    /* Request: Deletion of the node-to-cla-address mapping is requested.
+ Reply: Invalid. */
+    aap2_LinkStatus_LINK_STATUS_DROP_CLA_MAPPING = 5
 } aap2_LinkStatus;
 
 /* Additional properties that can be assigned to a Link. */
@@ -350,8 +354,8 @@ extern "C" {
 #define _aap2_DispatchReason_ARRAYSIZE ((aap2_DispatchReason)(aap2_DispatchReason_DISPATCH_REASON_TX_SUCCEEDED+1))
 
 #define _aap2_LinkStatus_MIN aap2_LinkStatus_LINK_STATUS_UNSPECIFIED
-#define _aap2_LinkStatus_MAX aap2_LinkStatus_LINK_STATUS_TEARDOWN
-#define _aap2_LinkStatus_ARRAYSIZE ((aap2_LinkStatus)(aap2_LinkStatus_LINK_STATUS_TEARDOWN+1))
+#define _aap2_LinkStatus_MAX aap2_LinkStatus_LINK_STATUS_DROP_CLA_MAPPING
+#define _aap2_LinkStatus_ARRAYSIZE ((aap2_LinkStatus)(aap2_LinkStatus_LINK_STATUS_DROP_CLA_MAPPING+1))
 
 #define _aap2_LinkFlags_MIN aap2_LinkFlags_LINK_FLAG_NONE
 #define _aap2_LinkFlags_MAX aap2_LinkFlags_LINK_FLAG_DIRECT

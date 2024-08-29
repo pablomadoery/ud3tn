@@ -195,15 +195,15 @@ static void check_for_contacts(
 			added_contacts[i].eid
 		);
 
-		struct fib_association *req = malloc(
-			sizeof(struct fib_association)
+		struct fib_request *req = malloc(
+			sizeof(struct fib_request)
 		);
 
 		if (!req)
 			break;
 
-		req->status = FIB_LINK_STATUS_ACTIVE;
-		req->flags = FIB_LINK_FLAG_NONE;
+		req->type = FIB_REQUEST_CREATE_LINK;
+		req->flags = FIB_ENTRY_FLAG_NONE;
 		req->node_id = strdup(added_contacts[i].eid);
 		req->cla_addr = strdup(added_contacts[i].cla_addr);
 
@@ -223,15 +223,15 @@ static void check_for_contacts(
 			removed_contacts[i].eid
 		);
 
-		struct fib_association *req = malloc(
-			sizeof(struct fib_association)
+		struct fib_request *req = malloc(
+			sizeof(struct fib_request)
 		);
 
 		if (!req)
 			break;
 
-		req->status = FIB_LINK_STATUS_TEARDOWN;
-		req->flags = FIB_LINK_FLAG_NONE;
+		req->type = FIB_REQUEST_DROP_LINK;
+		req->flags = FIB_ENTRY_FLAG_NONE;
 		req->node_id = removed_contacts[i].eid;
 		req->cla_addr = removed_contacts[i].cla_addr;
 

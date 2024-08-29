@@ -126,8 +126,8 @@ static enum ud3tn_result sqlite_launch(struct cla_config *const config)
 		(struct sqlite_config *)config
 	);
 
-	struct fib_association *req = malloc(
-		sizeof(struct fib_association)
+	struct fib_request *req = malloc(
+		sizeof(struct fib_request)
 	);
 
 	QueueIdentifier_t agent_queue = NULL;
@@ -139,8 +139,8 @@ static enum ud3tn_result sqlite_launch(struct cla_config *const config)
 	if (!req)
 		return UD3TN_FAIL;
 
-	req->status = FIB_LINK_STATUS_ACTIVE;
-	req->flags = FIB_LINK_FLAG_NONE;
+	req->type = FIB_REQUEST_CREATE_LINK;
+	req->flags = FIB_ENTRY_FLAG_DIRECT;
 	req->node_id = NULL; // set to NULL if fails
 	req->cla_addr = strdup(CLA_ADDR);
 	if (!req->cla_addr)

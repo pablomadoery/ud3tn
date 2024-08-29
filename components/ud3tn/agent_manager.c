@@ -413,7 +413,9 @@ agent_no_t agent_forward(struct agent_manager *am, const char *sink_identifier,
 
 int agent_send_fib_info(struct agent_manager *am,
 			const struct fib_entry *fib_entry,
-			const char *node_id, const void *bp_context)
+			const char *node_id,
+			enum fib_link_status link_status,
+			const void *bp_context)
 {
 	struct agent_list *al = am->fib_sub_entry_node;
 
@@ -430,6 +432,7 @@ int agent_send_fib_info(struct agent_manager *am,
 			al->agent_data.fib_callback(
 				fib_entry,
 				node_id,
+				link_status,
 				al->agent_data.param,
 				bp_context
 			);

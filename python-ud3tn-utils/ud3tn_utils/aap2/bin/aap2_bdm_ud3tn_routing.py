@@ -666,7 +666,7 @@ async def _schedule_contact(
         # initiate link via CLA
         assert (
             (await aap2_rpc_client.send_rpc(AAPMessage(link=Link(
-                status=LinkStatus.LINK_STATUS_ACTIVE,
+                status=LinkStatus.LINK_STATUS_UP,
                 peer_node_id=contact.next_hop_node_id,
                 peer_cla_addr=contact.next_hop_cla_addr,
             )))).response_status ==
@@ -716,7 +716,7 @@ async def _schedule_contact(
         # in any case, attempt to tear down the CLA link
         assert (
             (await aap2_rpc_client.send_rpc(AAPMessage(link=Link(
-                status=LinkStatus.LINK_STATUS_TEARDOWN,
+                status=LinkStatus.LINK_STATUS_DOWN,
                 peer_node_id=contact.next_hop_node_id,
                 peer_cla_addr=contact.next_hop_cla_addr,
             )))).response_status ==
@@ -1004,7 +1004,7 @@ def _process_config(
 
 def _update_link_info(flsm: FIBLinkStatusManager, link: Link):
     next_hop = link.peer_cla_addr
-    is_now_active = (link.status == LinkStatus.LINK_STATUS_ACTIVE)
+    is_now_active = (link.status == LinkStatus.LINK_STATUS_UP)
     flsm.update_link_info(next_hop, is_now_active)
     logger.debug(
         "Updating link status for link with '%s' via '%s' to %d",

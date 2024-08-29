@@ -4,6 +4,7 @@
 
 import argparse
 import logging
+import sys
 
 from ud3tn_utils.aap2 import (
     AAP2TCPClient,
@@ -48,11 +49,6 @@ def main():
         action="store_true",
         help="if set, the entry will be deleted",
     )
-    parser.add_argument(
-        "-n", "--no-link",
-        action="store_true",
-        help="if set, do not initiate a link update (only update the FIB)",
-    )
     args = parser.parse_args()
     global logger
     logger = initialize_logger(args.verbosity)
@@ -69,12 +65,10 @@ def main():
             auth_type=AuthType.AUTH_TYPE_FIB_CONTROL,
         )
         logger.info("Assigned agent secret: '%s'", secret)
-        if args.no_link:
-            target_link_status = LinkStatus.LINK_STATUS_UNSPECIFIED
-        elif args.delete:
-            target_link_status = LinkStatus.LINK_STATUS_TEARDOWN
+        if args.delete:
+            target_link_status = LinkStatus.LINK_STATUS_DOWN
         else:
-            target_link_status = LinkStatus.LINK_STATUS_ACTIVE
+            target_link_status = LinkStatus.LINK_STATUS_UP
         logger.info(
             "Sending link update for '%s' via '%s': %s",
             args.NODE_ID,
@@ -90,10 +84,14 @@ def main():
             peer_node_id=args.NODE_ID,
             peer_cla_addr=args.CLA_ADDR,
         )))
-        assert (
-            aap2_client.receive_response().response_status ==
-            ResponseStatus.RESPONSE_STATUS_SUCCESS
-        )
+        status = aap2_client.receive_response().response_status
+        if status != ResponseStatus.RESPONSE_STATUS_SUCCESS:
+            logger.warning(
+                "µD3TN responded with unexpected status: %s (%d)",
+                aap2_client.response_status_name(status),
+                status,
+            )
+            sys.exit(1)
 
 
 if __name__ == "__main__":

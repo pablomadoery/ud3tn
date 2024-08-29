@@ -46,11 +46,22 @@ struct agent_manager_parameters {
 	struct agent agent;
 };
 
-struct fib_association {
+enum fib_request_type {
+	FIB_REQUEST_INVALID,
+	// Create a new link and/or add an association node -> CLA address.
+	FIB_REQUEST_CREATE_LINK,
+	// Remove the FIB link and all node associations.
+	FIB_REQUEST_DROP_LINK,
+	// Only delete the node association. Note that there is no request to
+	// add a node association -- this is done by CREATE_LINK
+	FIB_REQUEST_DEL_NODE_ASSOC,
+};
+
+struct fib_request {
 	char *node_id;
 	char *cla_addr;
-	enum fib_link_status status;
-	enum fib_link_flags flags;
+	enum fib_request_type type;
+	enum fib_entry_flags flags;
 };
 
 struct bundle_processor_signal {
@@ -61,7 +72,7 @@ struct bundle_processor_signal {
 	char *peer_cla_addr;
 	struct agent_manager_parameters *agent_manager_params;
 	struct dispatch_result *dispatch_result;
-	struct fib_association *fib_request;
+	struct fib_request *fib_request;
 };
 
 struct bundle_processor_task_parameters {
@@ -137,14 +148,14 @@ void bundle_processor_execute_bdm_dispatch(
  * Execute a FIB update request. Note that this must only be executed from the
  * BP thread.
  *
- * @param bp_context The bundle processor state; needs to be passed-through.
+ * @param ctx The bundle processor state; needs to be passed-through.
  * @param fib_request The FIB update request to be processed.
  *
  * @note Only to be used by agents from the BP task (not thread safe).
  */
 void bundle_processor_handle_fib_update_request(
-	struct bp_context *ctx,
-	struct fib_association *fib_request);
+	struct bp_context *const ctx,
+	struct fib_request *fib_request);
 
 /**
  * Dispatch a bundle. Note that this must only be executed from the BP thread.
