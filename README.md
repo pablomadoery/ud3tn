@@ -1,7 +1,11 @@
 ## About
 
 µD3TN (pronounced "Micro-Dee-Tee-En") is a free, lean, and space-tested DTN protocol implementation running on POSIX (plus Linux ;-)).
-Though µD3TN is easily portable to further platforms, we currently support only POSIX-compliant systems (former versions also included support for STM32/FreeRTOS platforms).
+Though µD3TN is easily portable to further platforms, we currently only support POSIX-compliant systems (former versions also included support for STM32/FreeRTOS platforms).
+
+For quickly getting up to speed, check out our [**Quick Start Guide**](doc/posix_quick_start_guide.md)!
+
+### What does µD3TN provide?
 
 ![](doc/overview.svg)
 
@@ -152,6 +156,20 @@ Beside the µD3TN daemon binary, two types of library can be built using `make p
 
 - `build/posix/libud3tn.so`: a dynamic library (shared object) containing all but the daemon functions.
 - `build/posix/libud3tn.a`: a _thin_ static library providing the same functionality. This only _references_ the `component.a` files in the `build` directory and is intended to statically link µD3TN into other projects. The preferred way to do this is to include µD3TN as part of your project's source tree (e.g. using `git subtree` or `git submodule`).
+
+#### Build the Protobuf headers
+
+For changes to the Protobuf definitions for AAP 2.0 and the storage agent, you may want to re-generate the corresponding C headers and Python modules. This can be done via:
+
+```
+# For AAP 2.0
+make aap2-proto-headers
+# For the storage agent
+make storage-agent-proto-headers
+```
+
+The preferred way to run these commands is from within a Nix shell, e.g., launched using the aforementioned command `nix develop '.?submodules=1'`.
+Note that the used `protoc` and `python-protobuf` versions need to be compatible, which is hard to ensure if both are managed by different package managers (`protoc` is typically installed using the system's package manager, while `python-protobuf` is installed in the virtual environment using `pip`). Nix takes care of this for us.
 
 ### Test
 
