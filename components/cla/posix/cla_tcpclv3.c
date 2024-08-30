@@ -581,7 +581,7 @@ static struct cla_tx_queue tcpclv3_get_tx_queue(
 	return (struct cla_tx_queue){ NULL, NULL };
 }
 
-static enum ud3tn_result tcpclv3_start_scheduled_contact(
+static enum cla_link_update_result tcpclv3_start_scheduled_contact(
 	struct cla_config *config, const char *eid, const char *cla_addr)
 {
 	struct tcpclv3_config *const tcpclv3_config =
@@ -610,32 +610,23 @@ static enum ud3tn_result tcpclv3_start_scheduled_contact(
 				LOG_WARN("TCPCLv3: Invalid address");
 				hal_semaphore_release(param->param_semphr);
 				hal_semaphore_release(tcpclv3_config->param_htab_sem);
-				return UD3TN_FAIL;
+				return CLA_LINK_UPDATE_FAILED;
 			}
 
-			const struct bundle_agent_interface *bai =
-				config->bundle_agent_interface;
 			const bool link_active = (
 				param->state == TCPCLV3_ESTABLISHED
 			);
 
 			hal_semaphore_release(param->param_semphr);
-			// Even if it is no _new_ connection, we notify the BP task
-			// (as long as the connection is already UP)
-			if (link_active) {
-				bundle_processor_inform(
-					bai->bundle_signaling_queue,
-					(struct bundle_processor_signal) {
-						.type = BP_SIGNAL_NEW_LINK_ESTABLISHED,
-						.peer_cla_addr = strdup(
-							cla_addr
-						),
-					}
-				);
-			}
-
 			hal_semaphore_release(tcpclv3_config->param_htab_sem);
-			return UD3TN_OK;
+
+			if (link_active)
+				// Allow the BP to report it properly to agents.
+				return CLA_LINK_UPDATE_UNCHANGED;
+
+			// It was initiated previously (not by this
+			// call), but this does not matter here.
+			return CLA_LINK_UPDATE_INITIATED;
 		}
 		hal_semaphore_release(param->param_semphr);
 		// Task is cleaning up already, just insert a new entry then.
@@ -648,15 +639,16 @@ static enum ud3tn_result tcpclv3_start_scheduled_contact(
 	launch_connection_management_task(tcpclv3_config, -1, eid, cla_addr);
 	hal_semaphore_release(tcpclv3_config->param_htab_sem);
 
-	return UD3TN_OK;
+	return CLA_LINK_UPDATE_INITIATED;
 }
 
-static enum ud3tn_result tcpclv3_end_scheduled_contact(
+static enum cla_link_update_result tcpclv3_end_scheduled_contact(
 	struct cla_config *config, const char *eid, const char *cla_addr)
 {
 	(void)cla_addr;
 	struct tcpclv3_config *const tcpclv3_config =
 		(struct tcpclv3_config *)config;
+	enum cla_link_update_result rv = CLA_LINK_UPDATE_UNCHANGED;
 
 	hal_semaphore_take_blocking(tcpclv3_config->param_htab_sem);
 	struct tcpclv3_contact_parameters *const param = get_contact_parameters(
@@ -674,11 +666,12 @@ static enum ud3tn_result tcpclv3_end_scheduled_contact(
 			param->opportunistic = true;
 		}
 		hal_semaphore_release(param->param_semphr);
+		rv = CLA_LINK_UPDATE_IGNORED;
 	}
 
 	hal_semaphore_release(tcpclv3_config->param_htab_sem);
 
-	return UD3TN_OK;
+	return rv;
 }
 
 /*

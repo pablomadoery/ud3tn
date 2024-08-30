@@ -363,7 +363,7 @@ static struct cla_tx_queue sqlite_get_tx_queue(
 	};
 }
 
-static enum ud3tn_result sqlite_start_scheduled_contact(
+static enum cla_link_update_result sqlite_start_scheduled_contact(
 	struct cla_config *config,
 	const char *eid,
 	const char *cla_addr)
@@ -373,10 +373,10 @@ static enum ud3tn_result sqlite_start_scheduled_contact(
 	(void)cla_addr;
 	(void)config;
 
-	return UD3TN_OK;
+	return CLA_LINK_UPDATE_PERFORMED;
 }
 
-static enum ud3tn_result sqlite_end_scheduled_contact(
+static enum cla_link_update_result sqlite_end_scheduled_contact(
 	struct cla_config *config,
 	const char *eid,
 	const char *cla_addr)
@@ -386,7 +386,7 @@ static enum ud3tn_result sqlite_end_scheduled_contact(
 	(void)cla_addr;
 	(void)config;
 
-	return UD3TN_OK;
+	return CLA_LINK_UPDATE_PERFORMED;
 }
 
 static enum cla_begin_packet_result sqlite_begin_packet(

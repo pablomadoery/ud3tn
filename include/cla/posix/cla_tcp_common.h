@@ -137,10 +137,10 @@ int cla_tcp_rate_limit_connection_attempts(
 struct cla_tx_queue cla_tcp_single_get_tx_queue(
 	struct cla_config *config, const char *eid, const char *cla_addr);
 
-enum ud3tn_result cla_tcp_single_start_scheduled_contact(
+enum cla_link_update_result cla_tcp_single_start_scheduled_contact(
 	struct cla_config *config, const char *eid, const char *cla_addr);
 
-enum ud3tn_result cla_tcp_single_end_scheduled_contact(
+enum cla_link_update_result cla_tcp_single_end_scheduled_contact(
 	struct cla_config *config, const char *eid, const char *cla_addr);
 
 void cla_tcp_disconnect_handler(struct cla_link *link);

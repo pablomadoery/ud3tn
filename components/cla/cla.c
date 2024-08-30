@@ -231,6 +231,7 @@ enum ud3tn_result cla_link_init(struct cla_link *link,
 		// Notify the BP task of the newly established connection...
 		const struct bundle_agent_interface *bundle_agent_interface =
 			config->bundle_agent_interface;
+
 		bundle_processor_inform(
 			bundle_agent_interface->bundle_signaling_queue,
 			(struct bundle_processor_signal) {

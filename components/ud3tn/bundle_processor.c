@@ -67,6 +67,10 @@ static inline void handle_signal(
 	struct bp_context *const ctx,
 	const struct bundle_processor_signal signal);
 
+static void inform_link_status_change(
+	struct bp_context *const ctx,
+	const char *cla_addr,
+	enum fib_link_status);
 static bool send_fib_to_agent(
 	void *context, const char *node_id,
 	const struct fib_entry *entry,
@@ -305,7 +309,6 @@ static inline void handle_signal(
 {
 	struct agent_manager_parameters *aaps;
 	agent_no_t agent_feedback;
-	struct fib_link *fib_link;
 	struct bundle *bundle;
 
 	switch (signal.type) {
@@ -415,13 +418,10 @@ static inline void handle_signal(
 			"BundleProcessor: Marking link to CLA address \"%s\" as active",
 			signal.peer_cla_addr
 		);
-		fib_link = fib_insert_link(ctx->fib, signal.peer_cla_addr);
-		fib_link->status = FIB_LINK_STATUS_UP;
-		fib_foreach(
-			ctx->fib,
-			send_fib_to_agent,
+		inform_link_status_change(
 			ctx,
-			signal.peer_cla_addr
+			signal.peer_cla_addr,
+			FIB_LINK_STATUS_UP
 		);
 		free(signal.peer_cla_addr);
 		break;
@@ -430,16 +430,11 @@ static inline void handle_signal(
 			"BundleProcessor: Marking link to CLA address \"%s\" as inactive",
 			signal.peer_cla_addr
 		);
-		fib_link = fib_insert_link(ctx->fib, signal.peer_cla_addr);
-		fib_link->status = FIB_LINK_STATUS_DOWN;
-		fib_foreach(
-			ctx->fib,
-			send_fib_to_agent,
+		inform_link_status_change(
 			ctx,
-			signal.peer_cla_addr
+			signal.peer_cla_addr,
+			FIB_LINK_STATUS_DOWN
 		);
-		// This MAY drop the Link, but only if the refcnt is zero.
-		fib_remove_link(ctx->fib, signal.peer_cla_addr);
 		free(signal.peer_cla_addr);
 		break;
 	case BP_SIGNAL_BUNDLE_BDM_DISPATCH:
@@ -470,6 +465,28 @@ static inline void handle_signal(
 		);
 		break;
 	}
+}
+
+static void inform_link_status_change(
+	struct bp_context *const ctx,
+	const char *cla_addr,
+	enum fib_link_status status)
+{
+	struct fib_link *const fib_link = fib_insert_link(
+		ctx->fib,
+		cla_addr
+	);
+
+	fib_link->status = status;
+	fib_foreach(
+		ctx->fib,
+		send_fib_to_agent,
+		ctx,
+		cla_addr
+	);
+	if (status == FIB_LINK_STATUS_DOWN)
+		// This MAY drop the Link, but only if the refcnt is zero.
+		fib_remove_link(ctx->fib, cla_addr);
 }
 
 void bundle_processor_execute_bdm_dispatch(
@@ -610,6 +627,7 @@ void bundle_processor_handle_fib_update_request(
 {
 	struct fib_entry *entry;
 	struct cla_config *cla_config;
+	enum cla_link_update_result lur;
 
 	switch (fib_request->type) {
 	default:
@@ -647,11 +665,19 @@ void bundle_processor_handle_fib_update_request(
 				fib_request->node_id,
 				fib_request->cla_addr
 			);
-			cla_config->vtable->cla_start_scheduled_contact(
+			lur = cla_config->vtable->cla_start_scheduled_contact(
 				cla_config,
 				fib_request->node_id,
 				fib_request->cla_addr
 			);
+			// Treat as successful establishment to trigger agents.
+			if (lur == CLA_LINK_UPDATE_UNCHANGED ||
+			    lur == CLA_LINK_UPDATE_PERFORMED)
+				inform_link_status_change(
+					ctx,
+					fib_request->cla_addr,
+					FIB_LINK_STATUS_UP
+				);
 		}
 		break;
 	case FIB_REQUEST_DROP_LINK:
