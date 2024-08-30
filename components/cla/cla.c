@@ -275,6 +275,18 @@ void cla_link_wait(struct cla_link *link)
 
 void cla_link_cleanup(struct cla_link *link)
 {
+	// Notify dispatcher that the connection was lost
+	const struct bundle_agent_interface *bundle_agent_interface =
+		link->config->bundle_agent_interface;
+
+	bundle_processor_inform(
+		bundle_agent_interface->bundle_signaling_queue,
+		(struct bundle_processor_signal) {
+			.type = BP_SIGNAL_LINK_DOWN,
+			.peer_cla_addr = cla_get_cla_addr_from_link(link),
+		}
+	);
+
 	// Clean up semaphores
 	hal_semaphore_delete(link->rx_task_sem);
 	hal_semaphore_delete(link->tx_task_sem);
@@ -313,16 +325,6 @@ void cla_generic_disconnect_handler(struct cla_link *link)
 {
 	// RX task will delete itself
 	hal_semaphore_try_take(link->rx_task_notification, 0);
-	// Notify dispatcher that the connection was lost
-	const struct bundle_agent_interface *bundle_agent_interface =
-		link->config->bundle_agent_interface;
-	bundle_processor_inform(
-		bundle_agent_interface->bundle_signaling_queue,
-		(struct bundle_processor_signal) {
-			.type = BP_SIGNAL_LINK_DOWN,
-			.peer_cla_addr = cla_get_cla_addr_from_link(link),
-		}
-	);
 	// TX task will delete its queue and itself
 	cla_contact_tx_task_request_exit(link->tx_queue_handle);
 	// The termination of the tasks means cla_link_wait_cleanup returns
