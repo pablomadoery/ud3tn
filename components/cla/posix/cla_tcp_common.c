@@ -443,7 +443,7 @@ struct cla_tx_queue cla_tcp_single_get_tx_queue(
 	};
 }
 
-enum ud3tn_result cla_tcp_single_start_scheduled_contact(
+enum cla_link_update_result cla_tcp_single_start_scheduled_contact(
 	struct cla_config *config, const char *eid, const char *cla_addr)
 {
 	struct cla_tcp_single_config *tcp_config =
@@ -454,21 +454,17 @@ enum ud3tn_result cla_tcp_single_start_scheduled_contact(
 		hal_semaphore_release(tcp_config->contact_activity_sem);
 	tcp_config->num_active_contacts++;
 
-	bundle_processor_inform(
-		config->bundle_agent_interface->bundle_signaling_queue,
-		(struct bundle_processor_signal) {
-			.type = BP_SIGNAL_NEW_LINK_ESTABLISHED,
-			.peer_cla_addr = strdup(cla_addr),
-		}
-	);
-
 	// UNUSED
 	(void)eid;
+	(void)cla_addr;
 
-	return UD3TN_OK;
+	if (tcp_config->link)
+		return CLA_LINK_UPDATE_PERFORMED;
+	else
+		return CLA_LINK_UPDATE_INITIATED;
 }
 
-enum ud3tn_result cla_tcp_single_end_scheduled_contact(
+enum cla_link_update_result cla_tcp_single_end_scheduled_contact(
 	struct cla_config *config, const char *eid, const char *cla_addr)
 {
 	struct cla_tcp_single_config *tcp_config =
@@ -483,7 +479,10 @@ enum ud3tn_result cla_tcp_single_end_scheduled_contact(
 	(void)eid;
 	(void)cla_addr;
 
-	return UD3TN_OK;
+	if (!tcp_config->link)
+		return CLA_LINK_UPDATE_PERFORMED;
+	else
+		return CLA_LINK_UPDATE_INITIATED;
 }
 
 enum ud3tn_result parse_tcp_active(const char *str, bool *tcp_active)

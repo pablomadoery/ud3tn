@@ -142,7 +142,10 @@ static void mtcp_link_management_task(void *p)
 	hal_semaphore_release(param->param_semphr);
 
 	hal_semaphore_take_blocking(param->config->param_htab_sem);
-	htab_remove(&param->config->param_htab, param->cla_sock_addr);
+	// Only delete it if it is still our param instance and it was not over-
+	// written e.g. by mtcp_start_scheduled_contact.
+	if (htab_get(&param->config->param_htab, param->cla_sock_addr) == param)
+		htab_remove(&param->config->param_htab, param->cla_sock_addr);
 	hal_semaphore_release(param->config->param_htab_sem);
 
 	hal_semaphore_take_blocking(param->param_semphr);
@@ -438,7 +441,7 @@ static struct cla_tx_queue mtcp_get_tx_queue(
 	return (struct cla_tx_queue){ NULL, NULL };
 }
 
-static enum ud3tn_result mtcp_start_scheduled_contact(
+static enum cla_link_update_result mtcp_start_scheduled_contact(
 	struct cla_config *config, const char *eid, const char *cla_addr)
 {
 	(void)eid;
@@ -459,45 +462,41 @@ static enum ud3tn_result mtcp_start_scheduled_contact(
 			);
 			param->in_contact = true;
 
-			const struct bundle_agent_interface *bai =
-				config->bundle_agent_interface;
 			const bool link_active = param->socket > 0;
 
 			hal_semaphore_release(param->param_semphr);
-			// Check that link is connected
-			if (link_active) {
-				bundle_processor_inform(
-					bai->bundle_signaling_queue,
-					(struct bundle_processor_signal) {
-						.type = BP_SIGNAL_NEW_LINK_ESTABLISHED,
-						.peer_cla_addr = strdup(
-							cla_addr
-						),
-					}
-				);
-			}
 			hal_semaphore_release(mtcp_config->param_htab_sem);
-			return UD3TN_OK;
+
+			if (link_active)
+				// Allow the BP to report it properly to agents.
+				return CLA_LINK_UPDATE_UNCHANGED;
+
+			// It was initiated previously (not by this
+			// call), but this does not matter here.
+			return CLA_LINK_UPDATE_INITIATED;
 		}
 		hal_semaphore_release(param->param_semphr);
 		// Task is cleaning up already, just insert a new entry then.
 		// NOTE this calls htab_remove earlier than the connection
-		// management task but the 2nd call invoked by the latter
-		// is no issue - it will not find the entry and return.
+		// management task but the latter will discover that the entry
+		// is either missing (ignoring that) or has been replaced by
+		// another pointer (via launch_connection_management_task) and
+		// not delete it.
 		htab_remove(&mtcp_config->param_htab, cla_addr);
 	}
 
 	launch_connection_management_task(mtcp_config, -1, cla_addr);
 	hal_semaphore_release(mtcp_config->param_htab_sem);
 
-	return UD3TN_OK;
+	return CLA_LINK_UPDATE_INITIATED;
 }
 
-static enum ud3tn_result mtcp_end_scheduled_contact(
+static enum cla_link_update_result mtcp_end_scheduled_contact(
 	struct cla_config *config, const char *eid, const char *cla_addr)
 {
 	(void)eid;
 	struct mtcp_config *const mtcp_config = (struct mtcp_config *)config;
+	enum cla_link_update_result rv = CLA_LINK_UPDATE_UNCHANGED;
 
 	hal_semaphore_take_blocking(mtcp_config->param_htab_sem);
 	struct mtcp_contact_parameters *const param = get_contact_parameters(
@@ -521,6 +520,7 @@ static enum ud3tn_result mtcp_end_scheduled_contact(
 				link->config->vtable->cla_disconnect_handler(
 					link
 				);
+				rv = CLA_LINK_UPDATE_INITIATED;
 			} else {
 				LOGF_INFO(
 					"MTCP: Marking open connection with \"%s\" as opportunistic",
@@ -528,13 +528,14 @@ static enum ud3tn_result mtcp_end_scheduled_contact(
 				);
 			}
 		} else {
+			// NOTE: Has to be done here to protect the condition.
 			hal_semaphore_release(param->param_semphr);
 		}
 	}
 
 	hal_semaphore_release(mtcp_config->param_htab_sem);
 
-	return UD3TN_OK;
+	return rv;
 }
 
 enum cla_begin_packet_result mtcp_begin_packet(struct cla_link *link,

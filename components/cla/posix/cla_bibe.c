@@ -461,7 +461,7 @@ static struct cla_tx_queue bibe_get_tx_queue(
 	return (struct cla_tx_queue){ NULL, NULL };
 }
 
-static enum ud3tn_result bibe_start_scheduled_contact(
+static enum cla_link_update_result bibe_start_scheduled_contact(
 	struct cla_config *config, const char *eid, const char *cla_addr)
 {
 	struct bibe_config *const bibe_config = (struct bibe_config *)config;
@@ -481,26 +481,18 @@ static enum ud3tn_result bibe_start_scheduled_contact(
 			);
 			param->in_contact = true;
 
-			const struct bundle_agent_interface *bai =
-				config->bundle_agent_interface;
 			const bool link_active = param->socket > 0;
 
 			hal_semaphore_release(param->param_semphr);
-			// Check that link is connected
-			if (link_active) {
-				bundle_processor_inform(
-					bai->bundle_signaling_queue,
-					(struct bundle_processor_signal) {
-						.type = BP_SIGNAL_NEW_LINK_ESTABLISHED,
-						.peer_cla_addr = strdup(
-							cla_addr
-						),
-					}
-				);
-			}
-
 			hal_semaphore_release(bibe_config->param_htab_sem);
-			return UD3TN_OK;
+
+			if (link_active)
+				// Allow the BP to report it properly to agents.
+				return CLA_LINK_UPDATE_UNCHANGED;
+
+			// It was initiated previously (not by this
+			// call), but this does not matter here.
+			return CLA_LINK_UPDATE_INITIATED;
 		}
 		hal_semaphore_release(param->param_semphr);
 		// Task is cleaning up already, just insert a new entry then.
@@ -513,15 +505,16 @@ static enum ud3tn_result bibe_start_scheduled_contact(
 	launch_connection_management_task(bibe_config, cla_addr, eid);
 	hal_semaphore_release(bibe_config->param_htab_sem);
 
-	return UD3TN_OK;
+	return CLA_LINK_UPDATE_INITIATED;
 }
 
-static enum ud3tn_result bibe_end_scheduled_contact(
+static enum cla_link_update_result bibe_end_scheduled_contact(
 	struct cla_config *config, const char *eid, const char *cla_addr)
 {
 	(void)eid;
 
 	struct bibe_config *const bibe_config = (struct bibe_config *)config;
+	enum cla_link_update_result rv = CLA_LINK_UPDATE_UNCHANGED;
 
 	hal_semaphore_take_blocking(bibe_config->param_htab_sem);
 	struct bibe_contact_parameters *const param = get_contact_parameters(
@@ -541,13 +534,14 @@ static enum ud3tn_result bibe_end_scheduled_contact(
 			// Application Agent to deregister the "bibe" sink.
 			shutdown(param->socket, SHUT_RDWR);
 			close(param->socket);
+			rv = CLA_LINK_UPDATE_INITIATED;
 		}
 		hal_semaphore_release(param->param_semphr);
 	}
 
 	hal_semaphore_release(bibe_config->param_htab_sem);
 
-	return UD3TN_OK;
+	return rv;
 }
 
 enum cla_begin_packet_result bibe_begin_packet(struct cla_link *link,

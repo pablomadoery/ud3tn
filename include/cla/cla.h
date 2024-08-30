@@ -31,6 +31,21 @@ enum cla_begin_packet_result {
 	CLA_BEGIN_PACKET_FAIL = -1,
 };
 
+// Result of start and end contact functions
+enum cla_link_update_result {
+	// The update attempt failed.
+	CLA_LINK_UPDATE_FAILED = -1,
+	// Start contact: the link is already active.
+	// End contact: the link was already down.
+	CLA_LINK_UPDATE_UNCHANGED = 0,
+	// The update was triggered and will be performed asynchronously.
+	CLA_LINK_UPDATE_INITIATED = 1,
+	// The update was successfully performed synchronously.
+	CLA_LINK_UPDATE_PERFORMED = 2,
+	// End contact: the link will continue as opportunistic.
+	CLA_LINK_UPDATE_IGNORED = 3,
+};
+
 struct cla_config {
 	const struct cla_vtable *vtable;
 
@@ -122,8 +137,6 @@ struct cla_vtable {
 	/* Stops the TX/RX tasks and, e.g., the socket listener */
 	enum ud3tn_result (*cla_terminate)(struct cla_config *);
 
-	/* Frees up memory and resources used by the CLA. - TODO */
-	// enum ud3tn_result (*cla_destroy)(struct cla_config *);
 	/* Obtains the max. serialized size of outgoing bundles for this CLA. */
 	size_t (*cla_mbs_get)(struct cla_config *);
 
@@ -131,13 +144,17 @@ struct cla_vtable {
 	struct cla_tx_queue (*cla_get_tx_queue)(struct cla_config *,
 						const char *, const char *);
 	/* Initiates a scheduled contact for a given EID and CLA address */
-	enum ud3tn_result (*cla_start_scheduled_contact)(struct cla_config *,
-							 const char *,
-							 const char *);
+	enum cla_link_update_result (*cla_start_scheduled_contact)(
+		struct cla_config *,
+		const char *,
+		const char *
+	);
 	/* Ends a scheduled contact for a given EID and CLA address */
-	enum ud3tn_result (*cla_end_scheduled_contact)(struct cla_config *,
-						       const char *,
-						       const char *);
+	enum cla_link_update_result (*cla_end_scheduled_contact)(
+		struct cla_config *,
+		const char *,
+		const char *
+	);
 
 	// TX Task API
 
