@@ -288,7 +288,7 @@ static void rx_callback(
 	hal_semaphore_release(ra_param->cm_param.semaphore);
 
 	if (success) {
-		LOGF_INFO(
+		LOGF_DEBUG(
 			"Router: Command (T = %c) processed.",
 			cmd->type
 		);
