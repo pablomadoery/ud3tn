@@ -337,7 +337,7 @@ void cla_tcp_single_listen_task(struct cla_tcp_single_config *config,
 
 		handle_established_connection(config, NULL, sock, struct_size);
 
-		LOGF_INFO(
+		LOGF_DEBUG(
 			"TCP: CLA \"%s\" is looking for a new connection now!",
 			config->base.base.vtable->cla_name_get()
 		);

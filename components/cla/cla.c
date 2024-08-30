@@ -104,7 +104,7 @@ static enum ud3tn_result initialize_single(
 
 	cla_register(data);
 	data->vtable->cla_launch(data);
-	LOGF_INFO("CLA: Activated CLA \"%s\".", data->vtable->cla_name_get());
+	LOGF_DEBUG("CLA: Activated CLA \"%s\".", data->vtable->cla_name_get());
 
 	return UD3TN_OK;
 }
