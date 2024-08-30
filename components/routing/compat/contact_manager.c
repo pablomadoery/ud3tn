@@ -61,7 +61,8 @@ static bool contact_active(
 
 static int8_t remove_expired_contacts(
 	struct contact_manager_context *const ctx,
-	const uint64_t current_timestamp_ms, struct contact_info list[])
+	const uint64_t current_timestamp_ms,
+	struct contact_info_list **removed_contacts)
 {
 	/* Check for ending contacts */
 	/* We do this first as it frees space in the list */
@@ -73,17 +74,21 @@ static int8_t remove_expired_contacts(
 		const struct contact_info ci = cur->contact_info;
 
 		if (ci.to_ms <= current_timestamp_ms) {
-			list[removed++] = ci;
+			// Keep pointer to next element
+			struct contact_info_list *const next = cur->next;
+
+			// Add entry to removed_contacts
+			cur->next = *removed_contacts;
+			*removed_contacts = cur;
+
 			ctx->current_contact_count--;
-
+			// Remove entry from ctx->current_contacts
 			if (!prev) // remove head
-				ctx->current_contacts = cur->next;
+				ctx->current_contacts = next;
 			else // remove middle or tail
-				prev->next = cur->next;
+				prev->next = next;
 
-			struct contact_info_list *tmp = cur;
-			cur = cur->next;
-			free(tmp);
+			cur = next;
 		} else {
 			if (prev)
 				prev->next = cur;
@@ -96,7 +101,8 @@ static int8_t remove_expired_contacts(
 
 static uint8_t check_upcoming(
 	struct contact_manager_context *const ctx,
-	struct contact *c, struct contact_info list[], const uint8_t index)
+	struct contact *c,
+	struct contact_info_list **added_contacts)
 {
 	// Contact is already active, do nothing
 	if (contact_active(ctx, c))
@@ -126,21 +132,31 @@ static uint8_t check_upcoming(
 	}
 	ci.to_ms = c->to_ms;
 
-	// Add to list of added contacts
-	list[index] = ci;
-
-	// Add to the list of all contacts
-	struct contact_info_list *const entry = malloc(sizeof(struct contact_info_list));
-	if (!entry) {
+	// Add to the list of added contacts
+	struct contact_info_list *const added_entry = malloc(sizeof(struct contact_info_list));
+	if (!added_entry) {
 		LOG_WARN("ContactManager: Failed to allocate contact_info_list entry");
 		free(ci.eid);
 		free(ci.cla_addr);
 		return 0;
 	}
-	entry->contact_info = ci;
-	entry->next = ctx->current_contacts;
+	added_entry->contact_info = ci;
+	added_entry->next = *added_contacts;
+	*added_contacts = added_entry;
 
-	ctx->current_contacts = entry;
+	// Add to the list of all contacts
+	struct contact_info_list *const current_entry = malloc(sizeof(struct contact_info_list));
+	if (!current_entry) {
+		LOG_WARN("ContactManager: Failed to allocate contact_info_list entry");
+		free(ci.eid);
+		free(ci.cla_addr);
+		free(added_entry);
+		return 0;
+	}
+	current_entry->contact_info = ci;
+	current_entry->next = ctx->current_contacts;
+
+	ctx->current_contacts = current_entry;
 	ctx->current_contact_count++;
 
 	return 1;
@@ -148,8 +164,9 @@ static uint8_t check_upcoming(
 
 static int8_t process_upcoming_list(
 	struct contact_manager_context *const ctx,
-	struct contact_list *contact_list, const uint64_t current_timestamp_ms,
-	struct contact_info list[])
+	struct contact_list *contact_list,
+	const uint64_t current_timestamp_ms,
+	struct contact_info_list **added_contacts)
 {
 	int8_t added = 0;
 	struct contact_list *cur_entry;
@@ -162,8 +179,7 @@ static int8_t process_upcoming_list(
 				added += check_upcoming(
 					ctx,
 					cur_entry->data,
-					list,
-					added
+					added_contacts
 				);
 				if (cur_entry->data->to_ms <
 				    ctx->next_contact_time_ms)
@@ -190,8 +206,8 @@ static void check_for_contacts(
 	struct contact_list **contact_list,
 	Semaphore_t semphr, QueueIdentifier_t bp_queue)
 {
-	struct contact_info added_contacts[MAX_CONCURRENT_CONTACTS];
-	struct contact_info removed_contacts[MAX_CONCURRENT_CONTACTS];
+	struct contact_info_list *added_contacts = NULL;
+	struct contact_info_list *removed_contacts = NULL;
 	const uint64_t current_timestamp_ms = hal_time_get_timestamp_ms();
 
 	ASSERT(semphr != NULL);
@@ -199,25 +215,29 @@ static void check_for_contacts(
 
 	hal_semaphore_take_blocking(semphr);
 
-	const int8_t removed_count = remove_expired_contacts(
+	remove_expired_contacts(
 		ctx,
 		current_timestamp_ms,
-		removed_contacts
+		&removed_contacts
 	);
-	const int8_t added_count = process_upcoming_list(
+	process_upcoming_list(
 		ctx,
 		*contact_list, // dereference only when we have the semaphore!
 		current_timestamp_ms,
-		added_contacts
+		&added_contacts
 	);
 
 	hal_semaphore_release(semphr);
 	ASSERT(ctx->next_contact_time_ms > current_timestamp_ms);
 
-	for (int8_t i = 0; i < added_count; i++) {
+	// Process added contacts
+	struct contact_info_list *cur_added = added_contacts;
+	while (cur_added) {
+		const struct contact_info ci = cur_added->contact_info;
+
 		LOGF_INFO(
 			"ContactManager: Scheduled contact with \"%s\" started.",
-			added_contacts[i].eid
+			ci.eid
 		);
 
 		struct fib_request *req = malloc(
@@ -229,8 +249,8 @@ static void check_for_contacts(
 
 		req->type = FIB_REQUEST_CREATE_LINK;
 		req->flags = FIB_ENTRY_FLAG_NONE;
-		req->node_id = strdup(added_contacts[i].eid);
-		req->cla_addr = strdup(added_contacts[i].cla_addr);
+		req->node_id = strdup(ci.eid);
+		req->cla_addr = strdup(ci.cla_addr);
 
 		bundle_processor_inform(
 			bp_queue,
@@ -240,12 +260,20 @@ static void check_for_contacts(
 			}
 		);
 
+		struct contact_info_list *tmp = cur_added;
+		cur_added = cur_added->next;
+		free(tmp);
+
 		// cppcheck-suppress memleak
 	}
-	for (int8_t i = 0; i < removed_count; i++) {
+	// Process removed contacts
+	struct contact_info_list *cur_removed = removed_contacts;
+	while (cur_removed) {
+		struct contact_info ci = cur_removed->contact_info;
+
 		LOGF_INFO(
 			"ContactManager: Scheduled contact with \"%s\" ended.",
-			removed_contacts[i].eid
+			ci.eid
 		);
 
 		struct fib_request *req = malloc(
@@ -257,8 +285,8 @@ static void check_for_contacts(
 
 		req->type = FIB_REQUEST_DROP_LINK;
 		req->flags = FIB_ENTRY_FLAG_NONE;
-		req->node_id = removed_contacts[i].eid;
-		req->cla_addr = removed_contacts[i].cla_addr;
+		req->node_id = ci.eid;
+		req->cla_addr = ci.cla_addr;
 
 		bundle_processor_inform(
 			bp_queue,
@@ -268,8 +296,12 @@ static void check_for_contacts(
 			}
 		);
 
-		removed_contacts[i].eid = NULL;
-		removed_contacts[i].cla_addr = NULL;
+		ci.eid = NULL;
+		ci.cla_addr = NULL;
+
+		struct contact_info_list *const tmp = cur_removed;
+		cur_removed = cur_removed->next;
+		free(tmp);
 	}
 }
 
