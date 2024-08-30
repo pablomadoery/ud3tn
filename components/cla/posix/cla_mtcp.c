@@ -142,7 +142,10 @@ static void mtcp_link_management_task(void *p)
 	hal_semaphore_release(param->param_semphr);
 
 	hal_semaphore_take_blocking(param->config->param_htab_sem);
-	htab_remove(&param->config->param_htab, param->cla_sock_addr);
+	// Only delete it if it is still our param instance and it was not over-
+	// written e.g. by mtcp_start_scheduled_contact.
+	if (htab_get(&param->config->param_htab, param->cla_sock_addr) == param)
+		htab_remove(&param->config->param_htab, param->cla_sock_addr);
 	hal_semaphore_release(param->config->param_htab_sem);
 
 	hal_semaphore_take_blocking(param->param_semphr);
@@ -475,8 +478,10 @@ static enum cla_link_update_result mtcp_start_scheduled_contact(
 		hal_semaphore_release(param->param_semphr);
 		// Task is cleaning up already, just insert a new entry then.
 		// NOTE this calls htab_remove earlier than the connection
-		// management task but the 2nd call invoked by the latter
-		// is no issue - it will not find the entry and return.
+		// management task but the latter will discover that the entry
+		// is either missing (ignoring that) or has been replaced by
+		// another pointer (via launch_connection_management_task) and
+		// not delete it.
 		htab_remove(&mtcp_config->param_htab, cla_addr);
 	}
 
