@@ -122,8 +122,6 @@ struct cla_vtable {
 	/* Stops the TX/RX tasks and, e.g., the socket listener */
 	enum ud3tn_result (*cla_terminate)(struct cla_config *);
 
-	/* Frees up memory and resources used by the CLA. - TODO */
-	// enum ud3tn_result (*cla_destroy)(struct cla_config *);
 	/* Obtains the max. serialized size of outgoing bundles for this CLA. */
 	size_t (*cla_mbs_get)(struct cla_config *);
 
