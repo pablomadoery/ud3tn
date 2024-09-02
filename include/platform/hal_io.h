@@ -48,7 +48,7 @@ do { \
 #define LOG_DEBUG(message) LOGF_DEBUG("%s", message)
 #else /* DEBUG */
 #define LOGF_DEBUG(...) ((void)0)
-#define LOG_DEBUG(message) ((void)0)
+#define LOG_DEBUG(message) ((void)(message))
 #endif /* DEBUG */
 
 #define LOG_ERRNO_GENERIC(level, component_, msg_, errno_) \
