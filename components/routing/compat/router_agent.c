@@ -401,6 +401,9 @@ static bool bdm_callback(
 	(void)bp_context;
 
 	ASSERT(bundle != NULL);
+	if (!bundle)
+		return false;
+
 	const uint64_t timestamp_ms = hal_time_get_timestamp_ms();
 
 	if (bundle_get_expiration_time_ms(bundle) < timestamp_ms) {

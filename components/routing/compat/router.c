@@ -563,7 +563,7 @@ enum ud3tn_result router_remove_bundle_from_contact(
 	/* Find bundle */
 	while (*cur_entry != NULL) {
 		ASSERT((*cur_entry)->data != NULL);
-		if ((*cur_entry)->data == bundle &&
+		if ((*cur_entry)->data && (*cur_entry)->data == bundle &&
 			(*cur_entry)->frag_offset == frag_offset &&
 			(*cur_entry)->frag_length == frag_length
 		) {
