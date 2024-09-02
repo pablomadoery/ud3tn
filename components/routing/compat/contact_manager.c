@@ -144,21 +144,6 @@ static uint8_t check_upcoming(
 	added_entry->next = *added_contacts;
 	*added_contacts = added_entry;
 
-	// Add to the list of all contacts
-	struct contact_info_list *const current_entry = malloc(sizeof(struct contact_info_list));
-	if (!current_entry) {
-		LOG_WARN("ContactManager: Failed to allocate contact_info_list entry");
-		free(ci.eid);
-		free(ci.cla_addr);
-		free(added_entry);
-		return 0;
-	}
-	current_entry->contact_info = ci;
-	current_entry->next = ctx->current_contacts;
-
-	ctx->current_contacts = current_entry;
-	ctx->current_contact_count++;
-
 	return 1;
 }
 
@@ -260,12 +245,17 @@ static void check_for_contacts(
 			}
 		);
 
-		struct contact_info_list *tmp = cur_added;
-		cur_added = cur_added->next;
-		free(tmp);
+		// Add to the list of all contacts
+		struct contact_info_list *const next = cur_added->next;
+		cur_added->next = ctx->current_contacts;
+		ctx->current_contacts = cur_added;
+		ctx->current_contact_count++;
+
+		cur_added = next;
 
 		// cppcheck-suppress memleak
 	}
+
 	// Process removed contacts
 	struct contact_info_list *cur_removed = removed_contacts;
 	while (cur_removed) {
