@@ -232,21 +232,20 @@ static void check_for_contacts(
 			sizeof(struct fib_request)
 		);
 
-		if (!req)
-			break;
+		if (req) {
+			req->type = FIB_REQUEST_CREATE_LINK;
+			req->flags = FIB_ENTRY_FLAG_NONE;
+			req->node_id = strdup(ci.eid);
+			req->cla_addr = strdup(ci.cla_addr);
 
-		req->type = FIB_REQUEST_CREATE_LINK;
-		req->flags = FIB_ENTRY_FLAG_NONE;
-		req->node_id = strdup(ci.eid);
-		req->cla_addr = strdup(ci.cla_addr);
-
-		bundle_processor_inform(
-			bp_queue,
-			(struct bundle_processor_signal){
-				.type = BP_SIGNAL_FIB_UPDATE_REQUEST,
-				.fib_request = req,
-			}
-		);
+			bundle_processor_inform(
+				bp_queue,
+				(struct bundle_processor_signal){
+					.type = BP_SIGNAL_FIB_UPDATE_REQUEST,
+					.fib_request = req,
+				}
+			);
+		}
 
 		// Add to the list of all contacts
 		struct contact_info_list *const next = cur_added->next;
@@ -257,6 +256,8 @@ static void check_for_contacts(
 
 		cur_added = next;
 
+		// A memory leak is wrongly indicated for `node_id` and
+		// `cla_addr`, which are passed in `req` through the queue.
 		// cppcheck-suppress memleak
 	}
 
@@ -275,21 +276,23 @@ static void check_for_contacts(
 			sizeof(struct fib_request)
 		);
 
-		if (!req)
-			break;
+		if (req) {
+			req->type = FIB_REQUEST_DROP_LINK;
+			req->flags = FIB_ENTRY_FLAG_NONE;
+			req->node_id = ci.eid;
+			req->cla_addr = ci.cla_addr;
 
-		req->type = FIB_REQUEST_DROP_LINK;
-		req->flags = FIB_ENTRY_FLAG_NONE;
-		req->node_id = ci.eid;
-		req->cla_addr = ci.cla_addr;
-
-		bundle_processor_inform(
-			bp_queue,
-			(struct bundle_processor_signal){
-				.type = BP_SIGNAL_FIB_UPDATE_REQUEST,
-				.fib_request = req,
-			}
-		);
+			bundle_processor_inform(
+				bp_queue,
+				(struct bundle_processor_signal){
+					.type = BP_SIGNAL_FIB_UPDATE_REQUEST,
+					.fib_request = req,
+				}
+			);
+		} else {
+			free(ci.eid);
+			free(ci.cla_addr);
+		}
 
 		ci.eid = NULL;
 		ci.cla_addr = NULL;
