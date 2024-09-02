@@ -372,6 +372,7 @@ void cla_terminate_all(void)
 {
 	for (size_t i = 0; i < ARRAY_SIZE(AVAILABLE_CLAS); i++) {
 		struct cla_config *config = global_instances[i];
+
 		if (config)
 			if (config->vtable->cla_terminate(config) == UD3TN_FAIL)
 				LOGF_ERROR(

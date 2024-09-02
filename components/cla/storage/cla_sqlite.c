@@ -88,6 +88,7 @@ static enum ud3tn_result sqlite_bundle_blob_close(
 	struct sqlite_bundle_blob *bundle_blob)
 {
 	int32_t res = sqlite3_blob_close(bundle_blob->blob);
+
 	if (res != SQLITE_OK)
 		LOGF_ERROR("SQLiteCLA: Failed to close BLOB: %s", sqlite3_errmsg(db));
 
@@ -304,6 +305,7 @@ static enum ud3tn_result sqlite_terminate(struct cla_config *config)
 
 	// Signal the termination of sqlite_read()
 	struct cla_sqlite_command cmd = { .type = SQLITE_COMMAND_FINALIZE };
+
 	hal_queue_push_to_back(sqlite_config->link->agent_queue, &cmd);
 
 	// Close database connection
@@ -808,6 +810,7 @@ static enum agent_queue_receive_result agent_queue_receive(
 		LOG_DEBUG("SQLiteCLA: Received SQLITE_COMMAND_STORAGE_CALL");
 
 		StorageOperation op = cmd->storage_call.operation;
+
 		if (op != StorageOperation_STORAGE_OPERATION_PUSH_BUNDLES) {
 			LOG_ERROR("SQLiteCLA: Only PUSH BUNDLE operations are handled.");
 			return AGENT_QUEUE_RECEIVE_FAIL;
@@ -874,6 +877,7 @@ static enum ud3tn_result sqlite_read(
 
 		// Open the next Bundle BLOB of the ongoing SELECT statement
 		sqlite3_int64 row_id = sqlite3_column_int64(sqlite_link->select_stmt, 0);
+
 		if (sqlite_bundle_blob_open(
 			db, row_id, 0, read_bundle_blob
 		) != UD3TN_OK) {

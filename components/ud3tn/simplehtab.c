@@ -143,6 +143,7 @@ static struct htab_entrylist *add_new_element(
 	new_elem->next = NULL;
 
 	struct htab_entrylist **cur_elem = &(tab->elements[shash]);
+
 	while (*cur_elem != NULL)
 		cur_elem = &((*cur_elem)->next);
 

@@ -119,6 +119,7 @@ static uint8_t check_upcoming(
 
 	/* Add contact */
 	struct contact_info ci;
+
 	ci.eid = strdup(c->node->eid);
 	if (!ci.eid) {
 		LOG_WARN("ContactManager: Failed to copy EID");
@@ -134,6 +135,7 @@ static uint8_t check_upcoming(
 
 	// Add to the list of added contacts
 	struct contact_info_list *const added_entry = malloc(sizeof(struct contact_info_list));
+
 	if (!added_entry) {
 		LOG_WARN("ContactManager: Failed to allocate contact_info_list entry");
 		free(ci.eid);
@@ -217,6 +219,7 @@ static void check_for_contacts(
 
 	// Process added contacts
 	struct contact_info_list *cur_added = added_contacts;
+
 	while (cur_added) {
 		const struct contact_info ci = cur_added->contact_info;
 
@@ -247,6 +250,7 @@ static void check_for_contacts(
 
 		// Add to the list of all contacts
 		struct contact_info_list *const next = cur_added->next;
+
 		cur_added->next = ctx->current_contacts;
 		ctx->current_contacts = cur_added;
 		ctx->current_contact_count++;
@@ -258,6 +262,7 @@ static void check_for_contacts(
 
 	// Process removed contacts
 	struct contact_info_list *cur_removed = removed_contacts;
+
 	while (cur_removed) {
 		struct contact_info ci = cur_removed->contact_info;
 
@@ -290,6 +295,7 @@ static void check_for_contacts(
 		ci.cla_addr = NULL;
 
 		struct contact_info_list *const tmp = cur_removed;
+
 		cur_removed = cur_removed->next;
 		free(tmp);
 	}
