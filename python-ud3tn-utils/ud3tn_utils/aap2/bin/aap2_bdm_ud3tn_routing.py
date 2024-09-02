@@ -392,21 +392,24 @@ def _calc_bundle_schedule(
             contact_mbs_bytes = min(contact_crcap_bytes, mbs_bytes)
         else:
             contact_mbs_bytes = contact_crcap_bytes
-        bundle_fragment_min_size_bytes = (
-            bundle_first_fragment_min_size_bytes
-            if not fragment_results
-            else bundle_last_fragment_min_size_bytes
-        )
-        bundle_max_bytes: int = (
-            bundle_fragment_min_size_bytes + frag_remaining_payload
-        )
-        # At least the headers + one byte of the payload must be transferred,
-        # except if the bundle must not be fragmented.
-        bundle_min_size = (
-            bundle_fragment_min_size_bytes + 1
-            if bundle_last_fragment_min_size_bytes != 0
-            else bundle_first_fragment_min_size_bytes
-        )
+        if bundle_last_fragment_min_size_bytes == 0:
+            # "Must not fragment" bit is set
+            bundle_max_bytes: int = bundle_first_fragment_min_size_bytes
+            bundle_header_size: int = 0
+            bundle_min_size: int = bundle_first_fragment_min_size_bytes
+        else:
+            bundle_fragment_min_size_bytes = (
+                bundle_first_fragment_min_size_bytes
+                if not fragment_results
+                else bundle_last_fragment_min_size_bytes
+            )
+            bundle_max_bytes = (
+                bundle_fragment_min_size_bytes + frag_remaining_payload
+            )
+            bundle_header_size = bundle_fragment_min_size_bytes
+            # At least the headers + one byte of the payload must be
+            # transferred, except if the bundle must not be fragmented.
+            bundle_min_size = bundle_fragment_min_size_bytes + 1
         logger.debug(
             "Considering contact: %s (cap = %d, bms = %d, mbs = %d, now = %d)",
             contact,
@@ -419,7 +422,7 @@ def _calc_bundle_schedule(
             continue
         fragment_size: int = min(bundle_max_bytes, contact_mbs_bytes)
         fragment_payload_size = (
-            fragment_size - bundle_fragment_min_size_bytes
+            fragment_size - bundle_header_size
         )
         logger.debug(
             "Assigning fragment of size = %d (pl_sz = %d)",
