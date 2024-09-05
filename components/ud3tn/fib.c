@@ -219,11 +219,11 @@ bool fib_remove_node(struct fib *const fib, const char *const node_id,
 
 	if (drop_all_associated) {
 		struct fib_link_reflist *e = link->reflist;
-		struct fib_link_reflist *tmp;
 
 		while (e) {
 			htab_remove(&fib->node_htab, e->node_id);
-			tmp = e;
+			struct fib_link_reflist *const tmp = e;
+
 			e = e->next;
 			free(tmp);
 		}

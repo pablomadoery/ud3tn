@@ -324,14 +324,13 @@ void cla_tcp_single_connect_task(struct cla_tcp_single_config *config,
 void cla_tcp_single_listen_task(struct cla_tcp_single_config *config,
 				const size_t struct_size)
 {
-	int sock;
-
 	for (;;) {
-		sock = cla_tcp_accept_from_socket(
+		const int sock = cla_tcp_accept_from_socket(
 			&config->base,
 			config->base.socket,
 			NULL
 		);
+
 		if (sock == -1)
 			break; // cla_tcp_accept_from_socket failing is fatal
 

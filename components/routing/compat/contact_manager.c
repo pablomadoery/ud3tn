@@ -309,8 +309,6 @@ static void contact_manager_task(void *cm_parameters)
 	struct contact_manager_task_parameters *parameters =
 		(struct contact_manager_task_parameters *)cm_parameters;
 	int signal;
-	uint64_t cur_time_ms, next_time_ms;
-	int64_t delay_ms;
 	struct contact_manager_context ctx = {
 		.current_contact_count = 0,
 		.next_contact_time_ms = UINT64_MAX,
@@ -327,10 +325,13 @@ static void contact_manager_task(void *cm_parameters)
 			parameters->semaphore,
 			parameters->bp_queue
 		);
-		cur_time_ms = hal_time_get_timestamp_ms();
-		delay_ms = -1; // infinite blocking on queue
+
+		const uint64_t cur_time_ms = hal_time_get_timestamp_ms();
+		int64_t delay_ms = -1; // infinite blocking on queue
+
 		if (ctx.next_contact_time_ms < UINT64_MAX) {
-			next_time_ms = ctx.next_contact_time_ms;
+			const uint64_t next_time_ms = ctx.next_contact_time_ms;
+
 			if (next_time_ms <= cur_time_ms)
 				continue;
 

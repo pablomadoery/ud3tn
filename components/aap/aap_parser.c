@@ -238,15 +238,15 @@ size_t aap_parser_read(
 	struct aap_parser *const parser,
 	const uint8_t *const buffer, const size_t length)
 {
-	size_t delta = 0;
 	size_t consumed = 0;
 
 	while (parser->status == PARSER_STATUS_GOOD && consumed < length) {
-		delta = parser->parse(
+		const size_t delta = parser->parse(
 			parser,
 			buffer + consumed,
 			length - consumed
 		);
+
 		if (!delta)
 			break;
 		consumed += delta;

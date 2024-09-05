@@ -627,7 +627,6 @@ void bundle_processor_handle_fib_update_request(
 {
 	struct fib_entry *entry;
 	struct cla_config *cla_config;
-	enum cla_link_update_result lur;
 
 	switch (fib_request->type) {
 	default:
@@ -665,11 +664,14 @@ void bundle_processor_handle_fib_update_request(
 				fib_request->node_id,
 				fib_request->cla_addr
 			);
-			lur = cla_config->vtable->cla_start_scheduled_contact(
-				cla_config,
-				fib_request->node_id,
-				fib_request->cla_addr
+			const enum cla_link_update_result lur = (
+				cla_config->vtable->cla_start_scheduled_contact(
+					cla_config,
+					fib_request->node_id,
+					fib_request->cla_addr
+				)
 			);
+
 			// Treat as successful establishment to trigger agents.
 			if (lur == CLA_LINK_UPDATE_UNCHANGED ||
 			    lur == CLA_LINK_UPDATE_PERFORMED)

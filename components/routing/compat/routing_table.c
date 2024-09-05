@@ -217,16 +217,17 @@ bool routing_table_delete_node_by_eid(
 bool routing_table_delete_node(
 	struct node *new_node, struct rescheduling_handle rescheduler)
 {
-	struct node_list **entry_ptr, *old_node_entry;
-	struct node *cur_node;
-	struct contact_list *modified = NULL, *deleted = NULL, *next;
+	struct node_list **entry_ptr;
+	struct contact_list *modified = NULL, *deleted = NULL;
 
 	entry_ptr = get_node_entry_ptr_by_eid(new_node->eid);
 	if (entry_ptr != NULL) {
-		cur_node = (*entry_ptr)->node;
+		struct node *const cur_node = (*entry_ptr)->node;
+
 		if (new_node->endpoints == NULL && new_node->contacts == NULL) {
 			/* Delete whole node */
-			old_node_entry = *entry_ptr;
+			struct node_list *old_node_entry = *entry_ptr;
+
 			*entry_ptr = old_node_entry->next;
 			remove_node_from_tables(old_node_entry->node, true,
 						rescheduler);
@@ -248,7 +249,9 @@ bool routing_table_delete_node(
 			while (modified != NULL) {
 				reschedule_bundles(
 					modified->data, rescheduler);
-				next = modified->next;
+
+				struct contact_list *const next = modified->next;
+
 				free(modified);
 				modified = next;
 			}

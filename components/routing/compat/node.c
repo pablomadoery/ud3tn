@@ -61,13 +61,13 @@ struct contact *contact_create(struct node *node)
 static void free_contact_internal(
 	struct contact *contact, int free_eid_list)
 {
-	struct endpoint_list *cur_eid;
 	struct routed_bundle_list *next, *cur_bundle;
 
 	if (contact == NULL)
 		return;
 	if (free_eid_list) {
-		cur_eid = contact->contact_endpoints;
+		struct endpoint_list *cur_eid = contact->contact_endpoints;
+
 		while (cur_eid != NULL)
 			cur_eid = endpoint_list_free(cur_eid);
 	}
@@ -308,7 +308,6 @@ struct contact_list *contact_list_union(
 	struct contact_list **cur_slot = &a;
 	struct contact_list *cur_can = b;
 	struct contact_list *next_can;
-	uint64_t cur_from, cur_to;
 	bool modified;
 
 	ASSERT(contact_list_sorted(a, 1));
@@ -318,8 +317,9 @@ struct contact_list *contact_list_union(
 	else if (b == NULL)
 		return a;
 	while (*cur_slot != NULL) {
-		cur_from = (*cur_slot)->data->from_ms;
-		cur_to = (*cur_slot)->data->to_ms;
+		const uint64_t cur_from = (*cur_slot)->data->from_ms;
+		const uint64_t cur_to = (*cur_slot)->data->to_ms;
+
 		ASSERT((*cur_slot)->data->node != NULL);
 		/* Traverse b linearly and insert contacts "smaller" than the
 		 * current one in a before it.
@@ -448,10 +448,11 @@ struct contact_list *contact_list_difference(
 
 struct endpoint_list *endpoint_list_strip_and_sort(struct endpoint_list *el)
 {
-	struct endpoint_list *cur = el, **i;
+	struct endpoint_list *cur = el;
 
 	while (cur != NULL) {
-		i = &cur->next;
+		struct endpoint_list **i = &cur->next;
+
 		while (*i != NULL) {
 			if (strcmp((*i)->eid, cur->eid) == 0)
 				*i = endpoint_list_free(*i);
@@ -467,7 +468,7 @@ struct endpoint_list *endpoint_list_strip_and_sort(struct endpoint_list *el)
 
 int node_prepare_and_verify(struct node *node, uint64_t min_end_time_s)
 {
-	struct contact_list *cl, *i;
+	struct contact_list *cl;
 
 	ASSERT(node != NULL);
 	if (!node || node->eid == NULL)
@@ -483,7 +484,9 @@ int node_prepare_and_verify(struct node *node, uint64_t min_end_time_s)
 			return 0;
 		cl->data->contact_endpoints = endpoint_list_strip_and_sort(
 			cl->data->contact_endpoints);
-		i = cl->next;
+
+		const struct contact_list *i = cl->next;
+
 		while (i != NULL) {
 			if (contacts_overlap(cl->data, i->data))
 				return 0;

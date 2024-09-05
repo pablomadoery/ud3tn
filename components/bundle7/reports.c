@@ -102,7 +102,6 @@ static void serialize_status_info(
 	CborEncoder *encoder,
 	enum bundle_status_report_status_flags flag)
 {
-	uint64_t time;
 	CborEncoder recursed;
 
 	// Set assertion "true"
@@ -111,6 +110,8 @@ static void serialize_status_info(
 		if (HAS_FLAG(bundle->proc_flags, BUNDLE_FLAG_REPORT_STATUS_TIME)) {
 			cbor_encoder_create_array(encoder, &recursed, 2);
 			cbor_encode_boolean(&recursed, true);
+
+			uint64_t time;
 
 			// Find corresponding time
 			switch (flag) {

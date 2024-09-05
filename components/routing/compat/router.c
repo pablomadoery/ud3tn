@@ -162,18 +162,17 @@ uint8_t router_calculate_fragment_route(
 	struct contact **excluded_contacts, uint8_t excluded_contacts_count)
 {
 	const uint64_t time_ms = hal_time_get_timestamp_ms();
-	uint64_t cap;
-	uint8_t d, i;
-	struct contact *c;
 
 	(void)priority;
 
 	res->contact = NULL;
 	while (contacts != NULL) {
-		c = contacts->data;
+		struct contact *c = contacts->data;
+		uint8_t d = 0;
+
 		contacts = contacts->next;
-		d = 0;
-		for (i = 0; i < excluded_contacts_count; i++)
+
+		for (uint8_t i = 0; i < excluded_contacts_count; i++)
 			if (c == excluded_contacts[i])
 				d = 1;
 		if (d)
@@ -182,7 +181,7 @@ uint8_t router_calculate_fragment_route(
 			continue; // Ignore -- NOTE: List is ordered by c->to
 		if (c->to_ms <= time_ms)
 			continue;
-		cap = ROUTER_CONTACT_CAPACITY(c, 0);
+		uint64_t cap = ROUTER_CONTACT_CAPACITY(c, 0);
 		// "infinite" capacity contact
 		if (cap == INT32_MAX)
 			cap = UINT64_MAX;
@@ -226,13 +225,10 @@ static inline void router_get_first_route_frag(
 	uint64_t expiration_time_ms,
 	uint64_t max_frag_sz, uint64_t first_frag_sz, uint64_t last_frag_sz)
 {
-	uint64_t mid_frag_sz, next_frag_sz, remaining_pay, processed_sz;
-	int64_t min_pay, max_pay;
-	int64_t success, index;
-
 	/* Determine fragment minimum sizes */
-	mid_frag_sz = bundle_get_mid_fragment_min_size(bundle);
-	next_frag_sz = first_frag_sz;
+	const uint64_t mid_frag_sz = bundle_get_mid_fragment_min_size(bundle);
+	uint64_t next_frag_sz = first_frag_sz;
+
 	if (next_frag_sz > max_frag_sz || last_frag_sz > max_frag_sz) {
 		LOGF_DEBUG(
 			"Router: Cannot fragment because max. frag. size of %llu bytes is smaller than bundle headers (first = %llu, mid = %llu, last = %llu)",
@@ -244,10 +240,15 @@ static inline void router_get_first_route_frag(
 		return; /* failed */
 	}
 
-	remaining_pay = bundle->payload_block->length;
+	uint64_t remaining_pay = bundle->payload_block->length;
+
 	while (remaining_pay != 0 && res->fragments < ROUTER_MAX_FRAGMENTS) {
-		min_pay = MIN(remaining_pay, RC.fragment_min_payload);
-		max_pay = max_frag_sz - next_frag_sz;
+		const int64_t min_pay = MIN(
+			remaining_pay,
+			RC.fragment_min_payload
+		);
+		int64_t max_pay = max_frag_sz - next_frag_sz;
+
 		if (max_pay < min_pay) {
 			LOGF_DEBUG(
 				"Router: Cannot fragment because minimum amount of payload (%llu bytes) will not fit in fragment with maximum payload size of %llu bytes",
@@ -274,9 +275,10 @@ static inline void router_get_first_route_frag(
 	}
 
 	/* Determine routes */
-	success = 0;
-	processed_sz = 0;
-	for (index = 0; index < res->fragments; index++) {
+	int64_t success = 0;
+	uint64_t processed_sz = 0;
+
+	for (int64_t index = 0; index < res->fragments; index++) {
 		bundle_size = res->fragment_results[index].payload_size;
 		if (index == 0)
 			bundle_size += first_frag_sz;

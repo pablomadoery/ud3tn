@@ -484,14 +484,14 @@ static struct tcpclv3_contact_parameters *get_contact_parameters(
 static void tcpclv3_listener_task(void *p)
 {
 	struct tcpclv3_config *const tcpclv3_config = p;
-	int sock;
 
 	for (;;) {
-		sock = cla_tcp_accept_from_socket(
+		const int sock = cla_tcp_accept_from_socket(
 			&tcpclv3_config->base,
 			tcpclv3_config->base.socket,
 			NULL
 		);
+
 		if (sock == -1)
 			break;
 

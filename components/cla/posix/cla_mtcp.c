@@ -259,14 +259,14 @@ static void mtcp_listener_task(void *param)
 {
 	struct mtcp_config *const mtcp_config = param;
 	char *cla_addr;
-	int sock;
 
 	for (;;) {
-		sock = cla_tcp_accept_from_socket(
+		const int sock = cla_tcp_accept_from_socket(
 			&mtcp_config->base,
 			mtcp_config->base.socket,
 			&cla_addr
 		);
+
 		if (sock == -1)
 			break;
 

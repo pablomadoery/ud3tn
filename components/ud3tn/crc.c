@@ -159,12 +159,11 @@ uint16_t crc16_ccitt_false(const uint8_t *data, size_t len)
 	// Initial value as defined in CRC-16 CCITT FALSE
 	uint16_t crc = 0xffff;
 	const uint8_t *p = data;
-	uint8_t index;
 
 	while (len) {
 		// Update the MSB of the current CRC value. This MSB is the
 		// index for the lookup table.
-		index = ((crc >> 8) ^ (*p++)) & 0x00ff;
+		const uint8_t index = ((crc >> 8) ^ (*p++)) & 0x00ff;
 
 		// Shift out the index
 		crc = (crc << 8) & 0xff00;

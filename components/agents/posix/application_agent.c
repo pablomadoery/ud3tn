@@ -162,15 +162,15 @@ static void application_agent_listener_task(void *const param)
 static size_t parse_aap(struct aap_parser *parser,
 			const uint8_t *const input, const size_t length)
 {
-	size_t delta = 0;
 	size_t consumed = 0;
 
 	while (parser->status == PARSER_STATUS_GOOD && consumed < length) {
-		delta = parser->parse(
+		size_t delta = parser->parse(
 			parser,
 			input + consumed,
 			length - consumed
 		);
+
 		if (!delta)
 			break;
 		consumed += delta;
