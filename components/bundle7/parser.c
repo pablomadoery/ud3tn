@@ -48,7 +48,7 @@ static CborError bundle_end(struct bundle7_parser *, CborValue *);
 static CborError primary_block_start(struct bundle7_parser *, CborValue *);
 static CborError protocol_version(struct bundle7_parser *, CborValue *);
 static CborError primary_proc_flags(struct bundle7_parser *, CborValue *);
-static CborError crc_type(struct bundle7_parser *, CborValue *);
+static CborError crc_type_field(struct bundle7_parser *, CborValue *);
 static CborError destination_eid(struct bundle7_parser *, CborValue *);
 static CborError source_eid(struct bundle7_parser *, CborValue *);
 static CborError report_to_eid(struct bundle7_parser *, CborValue *);
@@ -164,12 +164,12 @@ CborError primary_proc_flags(struct bundle7_parser *state, CborValue *it)
 	cbor_value_get_uint64(it, &flags);
 
 	state->bundle->proc_flags = (uint32_t)flags & BP_V7_FLAGS;
-	state->next = crc_type;
+	state->next = crc_type_field;
 	return cbor_value_advance_fixed(it);
 }
 
 
-CborError crc_type(struct bundle7_parser *state, CborValue *it)
+CborError crc_type_field(struct bundle7_parser *state, CborValue *it)
 {
 	uint64_t type;
 

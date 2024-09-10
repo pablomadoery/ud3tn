@@ -285,17 +285,17 @@ struct record_parser {
 
 
 // Administrative Record + Generic
-static error_t administrative_record(struct record_parser *, CborValue *);
+static error_t parse_administrative_record(struct record_parser *, CborValue *);
 static error_t parse_last_fields(struct record_parser *, CborValue *);
 
 // Bundle Status Report
-static error_t status_report(struct record_parser *, CborValue *);
-static error_t status_info(struct record_parser *, CborValue *);
+static error_t parse_status_report(struct record_parser *, CborValue *);
+static error_t parse_status_info(struct record_parser *, CborValue *);
 
 // Bundle-in-Bundle Encapsulation Protocol Data Unit
-static error_t bpdu(struct record_parser *, CborValue *);
+static error_t parse_bpdu(struct record_parser *, CborValue *);
 
-error_t administrative_record(struct record_parser *state, CborValue *it)
+error_t parse_administrative_record(struct record_parser *state, CborValue *it)
 {
 	CborValue nested;
 	error_t err;
@@ -324,7 +324,7 @@ error_t administrative_record(struct record_parser *state, CborValue *it)
 
 	switch (state->record->type) {
 	case BUNDLE_AR_STATUS_REPORT:
-		err = status_report(state, &nested);
+		err = parse_status_report(state, &nested);
 		break;
 	case BUNDLE_AR_BPDU:
 #if defined(BIBE_CL_DRAFT_1_COMPATIBILITY) && BIBE_CL_DRAFT_1_COMPATIBILITY == 1
@@ -332,7 +332,7 @@ error_t administrative_record(struct record_parser *state, CborValue *it)
 #endif // BIBE_CL_DRAFT_1_COMPATIBILITY
 		// Validating the BPDU without actually
 		// parsing anything.
-		err = bpdu(state, &nested);
+		err = parse_bpdu(state, &nested);
 		break;
 	default:
 		return ERROR_UNKNOWN_RECORD_TYPE;
@@ -436,7 +436,7 @@ error_t parse_last_fields(struct record_parser *state, CborValue *it)
 // Bundle Status Report
 // --------------------
 
-error_t status_report(struct record_parser *state, CborValue *it)
+error_t parse_status_report(struct record_parser *state, CborValue *it)
 {
 	CborValue report;
 	error_t err;
@@ -471,7 +471,7 @@ error_t status_report(struct record_parser *state, CborValue *it)
 	// Status Information
 	// ------------------
 	//
-	err = status_info(state, &report);
+	err = parse_status_info(state, &report);
 	if (err)
 		return err;
 
@@ -501,7 +501,7 @@ error_t status_report(struct record_parser *state, CborValue *it)
 }
 
 
-error_t status_info(struct record_parser *state, CborValue *it)
+error_t parse_status_info(struct record_parser *state, CborValue *it)
 {
 	CborValue asserts, assertion;
 	size_t length;
@@ -610,7 +610,7 @@ error_t status_info(struct record_parser *state, CborValue *it)
 /* BIBE Protocol Data Unit */
 /* ----------------------- */
 
-error_t bpdu(struct record_parser *state, CborValue *it)
+error_t parse_bpdu(struct record_parser *state, CborValue *it)
 {
 	CborValue report;
 	size_t length;
@@ -726,7 +726,7 @@ struct bundle_administrative_record *bundle7_parse_administrative_record(
 		return NULL;
 	}
 
-	if (administrative_record(&state, &it)) {
+	if (parse_administrative_record(&state, &it)) {
 		free_record_fields(record);
 		free(record);
 		return NULL;
