@@ -375,7 +375,7 @@ static bool remove_contact_from_node_in_htab(char *eid, struct contact *c)
 		return false;
 	if (remove_contact_from_list(&(entry->contacts), c)) {
 		entry->ref_count--;
-		if (entry->ref_count <= 0) {
+		if (entry->ref_count == 0) {
 			htab_remove(&eid_table, eid);
 			free(entry);
 		}
