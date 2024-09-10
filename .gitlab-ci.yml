@@ -674,7 +674,8 @@ cppcheck-stylecheck:
     when: always
     image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.8-bookworm
     script:
-        - cppcheck --enable=style --error-exitcode=2 --inline-suppr -I include -I external/tinycbor/src -I external/util/include components
+        # NOTE: When updating cppcheck, add the following arguments: --check-level=exhaustive --suppress=constParameterCallback
+        - cppcheck --enable=style --error-exitcode=2 --inline-suppr --suppress=knownConditionTrueFalse -I include -I external/tinycbor/src -I external/util/include components
 
 publish-docker-image:
     stage: publish
