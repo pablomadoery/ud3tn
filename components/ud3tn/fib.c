@@ -102,7 +102,7 @@ struct fib_link *fib_insert_link(struct fib *const fib,
 		entry->status = FIB_LINK_STATUS_UNSPECIFIED;
 		entry->reflist = NULL;
 
-		struct htab_entrylist *rv = htab_add(
+		const struct htab_entrylist *rv = htab_add(
 			&fib->cla_addr_htab,
 			cla_addr,
 			entry
@@ -179,7 +179,7 @@ struct fib_entry *fib_insert_node(struct fib *const fib,
 		return NULL;
 	}
 
-	struct htab_entrylist *htab_entry = htab_update(
+	const struct htab_entrylist *htab_entry = htab_update(
 		&fib->node_htab, node_id, new_entry, (void **)&prev_value);
 
 	if (!htab_entry) {

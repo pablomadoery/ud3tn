@@ -59,7 +59,7 @@ struct node_list {
 	_c->remaining_capacity_p0)); \
 })
 
-struct node *node_create(char *eid);
+struct node *node_create(const char *eid);
 struct contact *contact_create(struct node *node);
 
 void free_contact(struct contact *contact);
@@ -93,6 +93,6 @@ int add_contact_to_ordered_list(
 	struct contact_list **list, struct contact *contact,
 	const int order_by_from);
 int remove_contact_from_list(
-	struct contact_list **list, struct contact *contact);
+	struct contact_list **list, const struct contact *contact);
 
 #endif // RTCOMPAT_NODE_H_INCLUDED

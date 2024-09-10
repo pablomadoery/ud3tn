@@ -45,7 +45,7 @@ bool routing_table_replace_node(
 bool routing_table_delete_node(
 	struct node *new_node, struct rescheduling_handle rescheduler);
 bool routing_table_delete_node_by_eid(
-	char *eid, struct rescheduling_handle rescheduler);
+	const char *eid, struct rescheduling_handle rescheduler);
 
 struct contact_list **routing_table_get_raw_contact_list_ptr(void);
 struct node_list *routing_table_get_node_list(void);

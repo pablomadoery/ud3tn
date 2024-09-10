@@ -17,7 +17,7 @@
 #define BUFFER_SIZE 128
 
 
-static inline size_t primary_block_get_item_count(struct bundle *bundle)
+static inline size_t primary_block_get_item_count(const struct bundle *bundle)
 {
 	size_t length = 8;
 
@@ -109,7 +109,7 @@ static inline void init_crc(struct crc_stream *crc,
 
 
 static inline void feed_crc(struct crc_stream *crc,
-	enum bundle_crc_type type, uint8_t *buffer, size_t length)
+	enum bundle_crc_type type, const uint8_t *buffer, size_t length)
 {
 	if (type != BUNDLE_CRC_TYPE_NONE)
 		crc_feed_bytes(crc, buffer, length);

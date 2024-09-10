@@ -167,9 +167,10 @@ void spp_tc_parser_init(const struct spp_tc_context_t *ctx,
 	}
 }
 
-static void spp_tc_unsegmented_finalize(struct spp_tc_parser_t *parser)
+static void spp_tc_unsegmented_finalize(const struct spp_tc_parser_t *parser)
 {
 	// TODO: convert fractional_buf to actual fixed-point count value
+	(void)parser;
 }
 
 static int spp_tc_unsegmented_advance(struct spp_tc_parser_t *parser)

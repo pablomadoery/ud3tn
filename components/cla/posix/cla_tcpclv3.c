@@ -429,7 +429,7 @@ static void launch_connection_management_task(
 		goto fail_sem;
 	}
 
-	struct htab_entrylist *htab_entry = NULL;
+	const struct htab_entrylist *htab_entry = NULL;
 
 	if (contact_params->eid) {
 		htab_entry = htab_add(
@@ -760,8 +760,9 @@ static enum cla_begin_packet_result tcpclv3_begin_packet(struct cla_link *link,
 				 char *cla_addr)
 {
 	(void)bundle;
+	(void)cla_addr;
 
-	struct tcpclv3_contact_parameters *const param =
+	const struct tcpclv3_contact_parameters *const param =
 		(struct tcpclv3_contact_parameters *)link;
 
 	ASSERT(param->state == TCPCLV3_ESTABLISHED);
@@ -803,7 +804,7 @@ static enum ud3tn_result tcpclv3_end_packet(struct cla_link *link)
 static enum ud3tn_result tcpclv3_send_packet_data(
 	struct cla_link *link, const void *data, const size_t length)
 {
-	struct tcpclv3_contact_parameters *const param =
+	const struct tcpclv3_contact_parameters *const param =
 		(struct tcpclv3_contact_parameters *)link;
 
 	ASSERT(param->state == TCPCLV3_ESTABLISHED);

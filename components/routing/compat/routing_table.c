@@ -195,7 +195,7 @@ bool routing_table_replace_node(
 }
 
 bool routing_table_delete_node_by_eid(
-	char *eid, struct rescheduling_handle rescheduler)
+	const char *eid, struct rescheduling_handle rescheduler)
 {
 	struct node_list **entry_ptr, *old_node_entry;
 
@@ -269,8 +269,9 @@ bool routing_table_delete_node(
 	return false;
 }
 
-static bool add_contact_to_node_in_htab(char *eid, struct contact *c);
-static bool remove_contact_from_node_in_htab(char *eid, struct contact *c);
+static bool add_contact_to_node_in_htab(const char *eid, struct contact *c);
+static bool remove_contact_from_node_in_htab(
+	const char *eid, const struct contact *c);
 
 static void add_node_to_tables(struct node *node)
 {
@@ -336,7 +337,7 @@ static void remove_node_from_tables(struct node *node, bool drop_contacts,
 	}
 }
 
-static bool add_contact_to_node_in_htab(char *eid, struct contact *c)
+static bool add_contact_to_node_in_htab(const char *eid, struct contact *c)
 {
 	struct node_table_entry *entry;
 
@@ -361,7 +362,8 @@ static bool add_contact_to_node_in_htab(char *eid, struct contact *c)
 	return false;
 }
 
-static bool remove_contact_from_node_in_htab(char *eid, struct contact *c)
+static bool remove_contact_from_node_in_htab(
+	const char *eid, const struct contact *c)
 {
 	struct node_table_entry *entry;
 

@@ -500,7 +500,7 @@ int compat_router_agent_setup(
 	ra_param->aap2_admin_secret = aap2_admin_secret;
 	ra_param->allow_remote_configuration = allow_remote_configuration;
 
-	struct parser *const config_parser_base = config_parser_init(&parser);
+	const struct parser *const config_parser_base = config_parser_init(&parser);
 
 	if (!config_parser_base) {
 		LOG_ERROR("RouterAgent: Could not initialize config parser!");

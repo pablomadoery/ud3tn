@@ -440,7 +440,7 @@ enum ud3tn_result bundle_recalculate_header_length(struct bundle *bundle);
 struct bundle *bundle_dup(const struct bundle *bundle);
 
 enum bundle_routing_priority bundle_get_routing_priority(
-	struct bundle *bundle);
+	const struct bundle *bundle);
 
 size_t bundle_get_serialized_size(struct bundle *bundle);
 size_t bundle_get_first_fragment_min_size(struct bundle *bundle);
@@ -454,8 +454,8 @@ struct bundle_block *bundle_block_create(enum bundle_block_type t);
 struct bundle_block_list *bundle_block_entry_create(struct bundle_block *b);
 void bundle_block_free(struct bundle_block *b);
 struct bundle_block_list *bundle_block_entry_free(struct bundle_block_list *e);
-struct bundle_block *bundle_block_dup(struct bundle_block *b);
-struct bundle_block_list *bundle_block_entry_dup(struct bundle_block_list *e);
+struct bundle_block *bundle_block_dup(const struct bundle_block *b);
+struct bundle_block_list *bundle_block_entry_dup(const struct bundle_block_list *e);
 struct bundle_block_list *bundle_block_list_dup(struct bundle_block_list *e);
 struct bundle_block *bundle_block_find_first_by_type(
 	struct bundle_block_list *blocks, enum bundle_block_type type);

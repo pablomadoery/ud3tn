@@ -12,7 +12,7 @@
 #include <string.h>
 #include <stdbool.h>
 
-static int contacts_overlap(struct contact *a, struct contact *b)
+static int contacts_overlap(const struct contact *a, const struct contact *b)
 {
 	return (
 		a->from_ms < b->to_ms &&
@@ -20,7 +20,7 @@ static int contacts_overlap(struct contact *a, struct contact *b)
 	);
 }
 
-struct node *node_create(char *eid)
+struct node *node_create(const char *eid)
 {
 	struct node *ret = malloc(sizeof(struct node));
 
@@ -156,7 +156,7 @@ static enum ud3tn_result endpoint_list_add(
 }
 
 static enum ud3tn_result endpoint_list_remove(
-	struct endpoint_list **list, char *eid)
+	struct endpoint_list **list, const char *eid)
 {
 	struct endpoint_list **cur_entry, *tmp;
 
@@ -179,7 +179,7 @@ static enum ud3tn_result endpoint_list_remove(
 
 int endpoint_list_sorted(struct endpoint_list *list)
 {
-	char *last = NULL;
+	const char *last = NULL;
 
 	while (list != NULL) {
 		if (list->eid < last)
@@ -599,7 +599,7 @@ int add_contact_to_ordered_list(
 }
 
 int remove_contact_from_list(
-	struct contact_list **list, struct contact *contact)
+	struct contact_list **list, const struct contact *contact)
 {
 	struct contact_list **cur_entry, *tmp;
 

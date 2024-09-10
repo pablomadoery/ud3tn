@@ -31,7 +31,7 @@ void router_update_config(struct router_config conf)
 	RC = conf;
 }
 
-struct contact_list *router_lookup_destination(char *const dest)
+struct contact_list *router_lookup_destination(const char *const dest)
 {
 	char *dest_node_eid = get_node_id(dest);
 	const struct node_table_entry *e = NULL;

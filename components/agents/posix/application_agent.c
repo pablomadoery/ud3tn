@@ -198,7 +198,7 @@ static void agent_msg_recv(struct bundle_adu data, void *param,
 {
 	(void)bp_context;
 
-	struct application_agent_comm_config *const config = (
+	const struct application_agent_comm_config *const config = (
 		(struct application_agent_comm_config *)param
 	);
 

@@ -125,8 +125,8 @@ void agent_manager_free(struct agent_manager *am)
 	free(am);
 }
 
-static inline bool agent_has_sink_permission(struct agent *registered_owner,
-					     struct agent agent)
+static inline bool agent_has_sink_permission(
+	const struct agent *registered_owner, struct agent agent)
 {
 	if (registered_owner->secret == NULL || agent.secret == NULL)
 		return false;
@@ -137,7 +137,7 @@ static inline bool agent_has_sink_permission(struct agent *registered_owner,
 	);
 }
 
-static inline bool agent_has_adm_permission(struct agent_manager *am,
+static inline bool agent_has_adm_permission(const struct agent_manager *am,
 					    struct agent agent,
 					    bool allow_empty)
 {
@@ -602,7 +602,7 @@ static int agent_list_remove_entry_by_no(struct agent_list **al_ptr,
 static int agent_drop_from_list(struct agent_list **const al,
 				agent_no_t agent_no)
 {
-	struct agent *ag_ptr = agent_search_by_no(
+	const struct agent *ag_ptr = agent_search_by_no(
 		al,
 		agent_no
 	);

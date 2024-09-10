@@ -240,13 +240,12 @@ static void launch_connection_management_task(
 
 	aap_parser_init(&contact_params->link.aap_parser);
 
-	struct htab_entrylist *htab_entry = NULL;
-
-	htab_entry = htab_add(
+	const struct htab_entrylist *htab_entry = htab_add(
 		&bibe_config->param_htab,
 		contact_params->cla_sock_addr,
 		contact_params
 	);
+
 	if (!htab_entry) {
 		LOG_ERROR("BIBE: Error creating htab entry!");
 		goto fail_sem;
@@ -289,6 +288,7 @@ static enum ud3tn_result bibe_launch(struct cla_config *const config)
 	 * It could however be used to establish a "standard connection"
 	 * if there's a predefined partner node.
 	 */
+	(void)config;
 	return UD3TN_OK;
 }
 
@@ -551,7 +551,7 @@ enum cla_begin_packet_result bibe_begin_packet(struct cla_link *link,
 {
 	(void)bundle;
 
-	struct cla_tcp_link *const tcp_link = (struct cla_tcp_link *)link;
+	const struct cla_tcp_link *const tcp_link = (struct cla_tcp_link *)link;
 
 	// Init strtok and get cla address
 	const char *dest_eid = strchr(cla_addr, '#');
@@ -587,7 +587,7 @@ enum ud3tn_result bibe_end_packet(struct cla_link *link)
 enum ud3tn_result bibe_send_packet_data(
 	struct cla_link *link, const void *data, const size_t length)
 {
-	struct cla_tcp_link *const tcp_link = (struct cla_tcp_link *)link;
+	const struct cla_tcp_link *const tcp_link = (struct cla_tcp_link *)link;
 
 	if (tcp_send_all(tcp_link->connection_socket, data, length) == -1) {
 		LOG_ERROR("BIBE: Error during sending. Data discarded.");

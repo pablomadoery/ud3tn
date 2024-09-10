@@ -100,7 +100,7 @@ static int8_t remove_expired_contacts(
 }
 
 static uint8_t check_upcoming(
-	struct contact_manager_context *const ctx,
+	const struct contact_manager_context *const ctx,
 	struct contact *c,
 	struct contact_info_list **added_contacts)
 {

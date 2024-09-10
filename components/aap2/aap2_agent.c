@@ -706,7 +706,7 @@ static aap2_ResponseStatus process_configure_msg(
 }
 
 static struct bundle_adu_flags get_adu_flags(
-	aap2_BundleADUFlags *flags_field, size_t flags_count)
+	const aap2_BundleADUFlags *flags_field, size_t flags_count)
 {
 	struct bundle_adu_flags rv = {};
 

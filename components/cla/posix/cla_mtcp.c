@@ -215,13 +215,12 @@ static void launch_connection_management_task(
 
 	mtcp_parser_reset(&contact_params->link.mtcp_parser);
 
-	struct htab_entrylist *htab_entry = NULL;
-
-	htab_entry = htab_add(
+	const struct htab_entrylist *htab_entry = htab_add(
 		&mtcp_config->param_htab,
 		contact_params->cla_sock_addr,
 		contact_params
 	);
+
 	if (!htab_entry) {
 		LOG_ERROR("MTCP: Error creating htab entry!");
 		goto fail_sem;
@@ -544,8 +543,9 @@ enum cla_begin_packet_result mtcp_begin_packet(struct cla_link *link,
 		       char *cla_addr)
 {
 	(void)bundle;
+	(void)cla_addr;
 
-	struct cla_tcp_link *const tcp_link = (struct cla_tcp_link *)link;
+	const struct cla_tcp_link *const tcp_link = (struct cla_tcp_link *)link;
 
 	const size_t BUFFER_SIZE = 9; // max. for uint64_t
 	uint8_t buffer[BUFFER_SIZE];
@@ -572,7 +572,7 @@ enum ud3tn_result mtcp_end_packet(struct cla_link *link)
 enum ud3tn_result mtcp_send_packet_data(
 	struct cla_link *link, const void *data, const size_t length)
 {
-	struct cla_tcp_link *const tcp_link = (struct cla_tcp_link *)link;
+	const struct cla_tcp_link *const tcp_link = (struct cla_tcp_link *)link;
 
 	if (tcp_send_all(tcp_link->connection_socket, data, length) == -1) {
 		LOG_WARN("MTCP: Error during sending. Data discarded.");
