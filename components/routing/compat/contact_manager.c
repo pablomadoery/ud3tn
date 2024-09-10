@@ -90,8 +90,7 @@ static int8_t remove_expired_contacts(
 
 			cur = next;
 		} else {
-			if (prev)
-				prev->next = cur;
+			prev = cur;
 			cur = cur->next;
 		}
 	}
