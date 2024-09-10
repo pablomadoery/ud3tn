@@ -30,11 +30,6 @@ struct router_agent_params {
 
 // BUNDLE HANDLING
 
-struct bundle_processing_result {
-	int32_t status_or_fragments;
-	struct bundle *fragments[ROUTER_MAX_FRAGMENTS];
-};
-
 #define BUNDLE_RESULT_NO_ROUTE 0
 #define BUNDLE_RESULT_NO_TIMELY_CONTACTS -1
 #define BUNDLE_RESULT_NO_MEMORY -2
