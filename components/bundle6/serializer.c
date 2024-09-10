@@ -27,11 +27,6 @@
 	write_bytes(success_var, sdnv_write_u64(*_buffer, value), *_buffer); \
 } while (0)
 
-struct eid_reference {
-	uint16_t scheme_offset;
-	uint16_t ssp_offset;
-};
-
 enum ud3tn_result bundle6_serialize(
 	struct bundle *bundle,
 	enum ud3tn_result (*write)(void *cla_obj, const void *, const size_t),
