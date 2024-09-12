@@ -126,18 +126,3 @@ class ConfigMessage(object):
 
     def __bytes__(self):
         return str(self).encode('ascii')
-
-
-class ManagementCommand(enum.IntEnum):
-    """uD3TN Management Command Constants"""
-    SET_TIME = 0
-
-
-def serialize_set_time_cmd(unix_timestamp):
-    dtn_timestamp = int(unix2dtn(unix_timestamp))
-    binary = [
-        # Header
-        struct.pack('B', int(ManagementCommand.SET_TIME)),
-        struct.pack('!Q', dtn_timestamp),
-    ]
-    return b"".join(binary)

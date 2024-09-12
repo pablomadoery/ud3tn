@@ -37,7 +37,6 @@ AAP2_BDM_SECRET = os.environ.get("TEST_AAP2_BDM_SECRET", None)
 
 UD3TN_EID = "dtn://ud3tn.dtn/"
 UD3TN_CONFIG_EP = UD3TN_EID + "config"
-UD3TN_MANAGEMENT_EP = UD3TN_EID + "management"
 
 TEST_SCRIPT_EID = "dtn://manager.dtn/"
 
