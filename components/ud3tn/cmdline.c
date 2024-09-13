@@ -107,7 +107,7 @@ const struct ud3tn_cmdline_options *parse_cmdline(int argc, char *argv[])
 		case 'e':
 			if (!optarg || validate_local_eid(optarg) != UD3TN_OK ||
 					strcmp("dtn:none", optarg) == 0) {
-				LOG_ERROR("Invalid EID provided!");
+				LOG_ERROR("Invalid node ID provided!");
 				return NULL;
 			}
 			result->eid = preprocess_local_eid(optarg);
@@ -227,7 +227,7 @@ finish:
 		result->aap2_socket = strdup("./" DEFAULT_AAP2_SOCKET_FILENAME);
 
 	if (!result->eid)
-		result->eid = strdup(DEFAULT_EID);
+		result->eid = strdup(DEFAULT_NODE_ID);
 	if (!result->cla_options)
 		result->cla_options = strdup(DEFAULT_CLA_OPTIONS);
 
@@ -264,11 +264,12 @@ static void shorten_long_cli_options(const int argc, char *argv[])
 		{"--bdm-secret-var", "-x"},
 		{"--bp-version", "-b"},
 		{"--cla", "-c"},
-		{"--eid", "-e"},
+		{"--eid", "-e"}, // deprecated, but retained for compatibility
 		{"--external-dispatch", "-d"},
 		{"--help", "-h"},
 		{"--lifetime", "-l"},
 		{"--max-bundle-size", "-m"},
+		{"--node-id", "-e"},
 		{"--status-reports", "-r"},
 		{"--allow-remote-config", "-R"},
 		{"--usage", "-u"},
@@ -292,7 +293,7 @@ static void print_usage_text(void)
 	const char *usage_text = "Usage: ud3tn\n"
 		"    [-a HOST, --aap-host HOST] [-p PORT, --aap-port PORT]\n"
 		"    [-b 6|7, --bp-version 6|7] [-c CLA_OPTIONS, --cla CLA_OPTIONS]\n"
-		"    [-d, --external-dispatch] [-e EID, --eid EID]\n"
+		"    [-d, --external-dispatch] [-e NODE_ID, --node-id NODE_ID]\n"
 		"    [-h, --help] [-l SECONDS, --lifetime SECONDS]\n"
 		"    [-m BYTES, --max-bundle-size BYTES] [-r, --status-reports]\n"
 		"    [-R, --allow-remote-config] [-L " LOG_LEVELS ", --log-level " LOG_LEVELS "]\n"
@@ -312,7 +313,7 @@ static void print_help_text(void)
 		"  -c, --cla CLA_OPTIONS       configure the CLA subsystem according to the\n"
 		"                                syntax documented in the man page\n"
 		"  -d, --external-dispatch     do not load the internal minimal router, allow for using an AAP 2.0 BDM\n"
-		"  -e, --eid EID               local endpoint identifier\n"
+		"  -e, --node-id NODE ID       local node identifier (referring to the administrative endpoint)\n"
 		"  -h, --help                  print this text and exit\n"
 		"  -l, --lifetime SECONDS      lifetime of bundles created via AAP\n"
 		"  -L, --log-level             higher or lower log level " LOG_LEVELS " specifies more or less detailed output\n"
@@ -328,7 +329,7 @@ static void print_help_text(void)
 		"Default invocation: ud3tn \\\n"
 		"  -b " STR(DEFAULT_BUNDLE_VERSION) " \\\n"
 		"  -c " STR(DEFAULT_CLA_OPTIONS) " \\\n"
-		"  -e " DEFAULT_EID " \\\n"
+		"  -e " DEFAULT_NODE_ID " \\\n"
 		"  -l " STR(DEFAULT_BUNDLE_LIFETIME_S) " \\\n"
 		"  -L " STR(DEFAULT_LOG_LEVEL) " \\\n"
 		"  -m 0 \\\n"

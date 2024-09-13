@@ -56,13 +56,13 @@ In this scenario we want to connect 3 uD3TN nodes with each other.
 ## Step 1 -Starting the uD3TN instances
 
 Open a new shell in the uD3TN base directory and launch instance A as follows:\
-`build/posix/ud3tn --eid ipn:1.0 --bp-version 7 --aap-port 4242 --cla "mtcp:*,4224"`
+`build/posix/ud3tn --node-id ipn:1.0 --bp-version 7 --aap-port 4242 --cla "mtcp:*,4224"`
 
 Open another shell and launch the second instance B as follows:\
-`build/posix/ud3tn --eid ipn:2.0 --bp-version 7 --aap-port 4243 --cla "mtcp:*,4225"`
+`build/posix/ud3tn --node-id ipn:2.0 --bp-version 7 --aap-port 4243 --cla "mtcp:*,4225"`
 
 Now open yet another shell and launch the third instance C as follows:\
-`build/posix/ud3tn --eid ipn:3.0 --bp-version 7 --aap-port 4244 --cla "mtcp:*,4226"` 
+`build/posix/ud3tn --node-id ipn:3.0 --bp-version 7 --aap-port 4244 --cla "mtcp:*,4226"`
 
 Now, all three µD3TN instances are up and running so we can continue with the next step!
 

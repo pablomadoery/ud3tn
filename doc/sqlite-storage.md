@@ -26,7 +26,7 @@ This is the easiest option to use the persistent storage. Just launch µD3TN wit
 3. Run a second μD3TN instance as receiver
 
     ```sh
-    ./build/posix/ud3tn --eid dtn://ud3tn2.dtn/ --aap2-socket ud3tn2.aap2.socket --cla "mtcp:*,4225"
+    ./build/posix/ud3tn --node-id dtn://ud3tn2.dtn/ --aap2-socket ud3tn2.aap2.socket --cla "mtcp:*,4225"
     ```
 
 4. Connect a receiver to the second μD3TN instance
@@ -80,7 +80,7 @@ This is the easiest option to use the persistent storage. Just launch µD3TN wit
 3. Run a second μD3TN instance as receiver
 
     ```sh
-    ./build/posix/ud3tn --eid dtn://ud3tn2.dtn/ --aap2-socket ud3tn2.aap2.socket --cla "mtcp:*,4225"
+    ./build/posix/ud3tn --node-id dtn://ud3tn2.dtn/ --aap2-socket ud3tn2.aap2.socket --cla "mtcp:*,4225"
     ```
 
 4. Connect a receiver to the second μD3TN instance
@@ -147,7 +147,7 @@ In real scenarios, the storage is accessed via a BDM. The BDM decides when bundl
 2. Run a second μD3TN instance as receiver
 
     ```sh
-    ./build/posix/ud3tn --eid dtn://ud3tn2.dtn/ --aap2-socket ud3tn2.aap2.socket --cla "mtcp:*,4225"
+    ./build/posix/ud3tn --node-id dtn://ud3tn2.dtn/ --aap2-socket ud3tn2.aap2.socket --cla "mtcp:*,4225"
     ```
 
 3. Connect a receiver to the second μD3TN instance

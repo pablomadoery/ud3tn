@@ -88,8 +88,8 @@ let
         tcpspp = mkClaOptions { defaultPort = 4223; enable = false; addActiveOption = true; };
       };
 
-      eid = lib.mkOption {
-        description = "Local endpoint identifier.";
+      nodeId = lib.mkOption {
+        description = "Local node identifier.";
         default = "dtn://ud3tn.dtn/";
         example = [ "dtn://ud3tn.dtn/" "ipn:1.0" ];
         type = lib.types.str;
@@ -178,7 +178,7 @@ let
               "--bdm-secret-var UD3TN_BDM_SECRET"
               "--bp-version ${toString cfg.aap.bpVersion}"
               "--cla ${mkClaStr cfg.cla}"
-              "--eid ${cfg.eid}"
+              "--node-id ${cfg.nodeId}"
               "--lifetime ${toString cfg.lifetime}"
               "--log-level ${toString cfg.logLevel}"
               "--max-bundle-size ${toString cfg.maxBundleSize}"
@@ -240,7 +240,7 @@ in
               active = true;
             };
           };
-          eid = "dtn://ud3tn-b.dtn/";
+          nodeId = "dtn://ud3tn-b.dtn/";
           externalDispatch = true;
           lifetime = 43200;
           logLevel = 3;
