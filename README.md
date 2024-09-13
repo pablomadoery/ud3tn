@@ -41,9 +41,11 @@ Mandatory arguments to long options are mandatory for short options, too.
   -b, --bp-version 6|7        bundle protocol version of bundles created via AAP
   -c, --cla CLA_OPTIONS       configure the CLA subsystem according to the
                                 syntax documented in the man page
-  -e, --eid EID               local endpoint identifier
+  -d, --external-dispatch     do not load the internal minimal router, allow for using an AAP 2.0 BDM
+  -e, --node-id NODE_ID       local node identifier (referring to the administrative endpoint)
   -h, --help                  print this text and exit
   -l, --lifetime SECONDS      lifetime of bundles created via AAP
+  -L, --log-level             higher or lower log level [1, 2, 3, 4] specifies more or less detailed output
   -m, --max-bundle-size BYTES bundle fragmentation threshold
   -p, --aap-port PORT         port number of the application agent service
   -r, --status-reports        enable status reporting
@@ -54,13 +56,14 @@ Mandatory arguments to long options are mandatory for short options, too.
   -x, --bdm-secret-var VAR    restrict AAP 2.0 BDM functions to clients providing the secret in the
                                 given environment variable
 
-Default POSIX invocation: ud3tn \
+Default invocation: ud3tn \
   -b 7 \
-  -c "tcpclv3:*,4556;tcpspp:*,4223,false,1;smtcp:*,4222,false;mtcp:*,4224" \
+  -c "sqlite:file::memory:?cache=shared;tcpclv3:*,4556;smtcp:*,4222,false;mtcp:*,4224" \
   -e dtn://ud3tn.dtn/ \
   -l 86400 \
+  -L 3 \
   -m 0 \
-  -s $PWD/ud3tn.socket \
+  -s $PWD/ud3tn.socket
   -S $PWD/ud3tn.aap2.socket
 ```
 
