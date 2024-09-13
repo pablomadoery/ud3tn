@@ -109,9 +109,9 @@ class ConfigMessage(object):
     These messages are used to configure contacts in uD3TN.
 
     Args:
-        eid (str): The endpoint identifier of a contact
-        cla_address (str): The Convergency Layer Adapter (CLA) address for the
-            contact's EID
+        eid (Optional[str]): The endpoint identifier of a contact
+        cla_address (Optional[str]): The Convergency Layer Adapter (CLA)
+            address for the contact's EID
         reachable_eids (Set[str], optional): List of reachable EIDs via this
             contact
         contacts (Set[Contact], optional): List of contacts with the node
@@ -134,11 +134,12 @@ class ConfigMessage(object):
 
     def __str__(self):
         # missing escaping has to be addresses in uD3TN
-        for part in {self.eid, self.cla_address} | self.reachable_eids:
+        for part in ({str(self.eid), str(self.cla_address)} |
+                     self.reachable_eids):
             assert "(" not in part, "unsupported character in string"
             assert ")" not in part, "unsupported character in string"
 
-        assert "," not in self.eid, "unsupported character in string"
+        assert "," not in str(self.eid), "unsupported character in string"
 
         if self.reachable_eids:
             eid_list = "[" + ",".join(
@@ -159,13 +160,23 @@ class ConfigMessage(object):
         else:
             contact_list = ""
 
-        return "{}({}):({}):{}:{};".format(
-            self.type,
-            self.eid,
-            self.cla_address,
-            eid_list,
-            contact_list,
-        )
+        if self.eid is None:
+            return "{};".format(self.type)
+        elif self.cla_address is None:
+            return "{}({})::{}:{};".format(
+                self.type,
+                self.eid,
+                eid_list,
+                contact_list,
+            )
+        else:
+            return "{}({}):({}):{}:{};".format(
+                self.type,
+                self.eid,
+                self.cla_address,
+                eid_list,
+                contact_list,
+            )
 
     def __bytes__(self):
         return str(self).encode('ascii')
@@ -196,7 +207,7 @@ class ConfigMessage(object):
 
 # Config Parser helper functions
 CONFIG_PARSE_REGEX = re.compile(
-    r"^(?P<cmd>[1-3])\((?P<nodeid>[^\)]+)\)(\:(\((?P<claaddr>[^\)]+)\))?"
+    r"^(?P<cmd>[1-4])(\((?P<nodeid>[^\)]+)\))?(\:(\((?P<claaddr>[^\)]+)\))?"
     r"(\:(?P<eidlist>\[(\(([^\)]+)\),?)*\])?"
     r"(\:(?P<contactlist>\[(\{[0-9]+,[0-9]+,[0-9]+(,\[(\([^\)]+\),?)+\])?\}"
     r",?)*\])?)?)?)?;$"
@@ -244,9 +255,13 @@ def _parse_config(config_str: str) -> Tuple[int, str, Set[str], Set[Contact]]:
     match_obj = CONFIG_PARSE_REGEX.match(config_str)
     if match_obj is None:
         raise ValueError("invalid config string")
+    cmd_type = int(match_obj.group("cmd"))
+    node_id = match_obj.group("nodeid")
+    if node_id is None and cmd_type != 4:
+        raise ValueError("an empty node ID is only valid for QUERY commands")
     return (
-        int(match_obj.group("cmd")),
-        match_obj.group("nodeid"),
+        cmd_type,
+        node_id,
         match_obj.group("claaddr"),
         _parse_eid_list(match_obj.group("eidlist")),
         _parse_contact_list(match_obj.group("contactlist")),
@@ -345,6 +360,24 @@ def test_parse_config():
         "dtn://13714/",
         "tcpspp:",
         {"dtn://18471/", "dtn://81491/"},
+        set(),
+    )
+    assert _parse_config(
+        "4(dtn://ud3tn2.dtn/);"
+    ) == (
+        4,
+        "dtn://ud3tn2.dtn/",
+        None,
+        set(),
+        set(),
+    )
+    assert _parse_config(
+        "4;"
+    ) == (
+        4,
+        None,
+        None,
+        set(),
         set(),
     )
 

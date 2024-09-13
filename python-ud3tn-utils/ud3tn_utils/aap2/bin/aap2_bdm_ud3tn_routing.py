@@ -7,6 +7,7 @@
 import argparse
 import asyncio
 import dataclasses
+import json
 import logging
 import sys
 import time
@@ -79,6 +80,15 @@ class ContactDefinition:
     data_rate: int
     # All following fields are not part of the ID
     reachable_eids: Set[str] = dataclasses.field(compare=False)
+
+
+class ContactDefinitionJSONEncoder(json.JSONEncoder):
+    def default(self, obj):
+        if isinstance(obj, set):
+            return list(obj)
+        if isinstance(obj, ContactDefinition):
+            return dataclasses.asdict(obj)
+        return super().default(obj)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -200,14 +210,12 @@ def _adjust_existing_contacts(
     return contacts_to_remove
 
 
-def _decode_cfg_msg(
+def _apply_cfg(
     global_contact_set: Set[ContactDefinition],
-    adu_msg: BundleADU,
-    payload: bytes,
+    operation: int,
+    nh_node_id: str,
+    contact_set: Set[ContactDefinition],
 ) -> Tuple[Set[ContactDefinition], Set[ContactDefinition]]:
-    operation, nh_node_id, contact_set = _parse_config(
-        payload.decode("utf-8")
-    )
     contacts_to_add = set()
     contacts_to_remove = set()
     if operation == OP_ADD:
@@ -255,6 +263,34 @@ def _rebuild_fwd_dict(
                 fwd_dict[normalized_node_id] = set()
             fwd_dict[normalized_node_id].add(contact)
     return fwd_dict
+
+
+async def _send_contacts(
+    aap2_rpc_client: AAP2AsyncClient,
+    dst_eid: str,
+    contact_set: Set[ContactDefinition],
+    eid_filter: Optional[str] = None,
+) -> None:
+    if eid_filter is not None:
+        payload = json.dumps(
+            [c for c in contact_set if eid_filter == c.next_hop_node_id],
+            cls=ContactDefinitionJSONEncoder,
+        )
+    else:
+        payload = json.dumps(
+            contact_set,
+            cls=ContactDefinitionJSONEncoder,
+        )
+    assert (
+        (await aap2_rpc_client.send_adu_rpc(
+            BundleADU(
+                dst_eid=dst_eid,
+                payload_length=len(payload),
+            ),
+            payload.encode("utf-8"),
+        )).response_status ==
+        ResponseStatus.RESPONSE_STATUS_SUCCESS
+    )
 
 
 def _loop_time_to_contact_time(lt: float) -> int:
@@ -882,7 +918,7 @@ async def _process_dispatch_event(
     return None
 
 
-def _process_config(
+async def _process_config(
     aap2_rpc_client: AAP2AsyncClient,
     adu: BundleADU,
     payload: bytes,
@@ -908,10 +944,22 @@ def _process_config(
             "dropping message as we cannot validate it is secure"
         )
         return fwd_dict
-    add_set, rm_set = _decode_cfg_msg(
+    operation, nh_node_id, cfg_contact_set = _parse_config(
+        payload.decode("utf-8"),
+    )
+    if operation == 4:  # QUERY
+        await _send_contacts(
+            aap2_rpc_client,
+            adu.src_eid,
+            contact_set,
+            nh_node_id,
+        )
+        return fwd_dict
+    add_set, rm_set = _apply_cfg(
         contact_set,
-        adu,
-        payload,
+        operation,
+        nh_node_id,
+        cfg_contact_set,
     )
     contact_set.difference_update(rm_set)
     for contact in rm_set:
@@ -1003,7 +1051,7 @@ async def run_compat_bdm(
             )
         elif msg.WhichOneof("msg") == "adu":
             _, payload = await aap2_sub_client.receive_adu(msg.adu)
-            fwd_dict_new = _process_config(
+            fwd_dict_new = await _process_config(
                 aap2_rpc_client,
                 msg.adu,
                 payload,
