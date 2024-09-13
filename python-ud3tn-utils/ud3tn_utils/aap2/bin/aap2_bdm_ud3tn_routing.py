@@ -8,7 +8,6 @@ import argparse
 import asyncio
 import dataclasses
 import logging
-import re
 import sys
 import time
 
@@ -38,6 +37,7 @@ from ud3tn_utils.aap2 import (
     ResponseStatus,
 )
 from ud3tn_utils.config import (
+    ConfigMessage,
     UNIX_TO_DTN_OFFSET,
 )
 from ud3tn_utils.storage_agent import (
@@ -53,20 +53,6 @@ from ud3tn_utils.aap2.bin.helpers import (
     initialize_logger,
     DEFAULT_CONFIG_AGENT_ID_DTN,
     DEFAULT_CONFIG_AGENT_ID_IPN,
-)
-
-CONFIG_PARSE_REGEX = re.compile(
-    r"^(?P<cmd>[1-3])\((?P<nodeid>[^\)]+)\)(\:(\((?P<claaddr>[^\)]+)\))?"
-    r"(\:(?P<eidlist>\[(\(([^\)]+)\),?)*\])?"
-    r"(\:(?P<contactlist>\[(\{[0-9]+,[0-9]+,[0-9]+(,\[(\([^\)]+\),?)+\])?\}"
-    r",?)*\])?)?)?)?;$"
-)
-EID_LIST_PARSE_REGEX = re.compile(
-    r"^[\[,]\((?P<eid>[^\)]+)\)(?P<remainder>,\(.+\))?\]?$"
-)
-CONTACT_LIST_PARSE_REGEX = re.compile(
-    r"^[\[,]\{(?P<start>[0-9]+),(?P<end>[0-9]+),(?P<datarate>[0-9]+)"
-    r"(,(?P<eidlist>\[(\([^\)]+\),?)+\]))?\}(?P<remainder>,\{.+\})?\]?$"
 )
 
 # uD3TN config protocol operations
@@ -170,68 +156,20 @@ class FIBLinkStatusManager:
         await ev.wait()
 
 
-def _parse_eid_list(eid_list: str) -> Set[str]:
-    if eid_list is None:
-        return set()
-    match_obj = EID_LIST_PARSE_REGEX.match(eid_list)
-    if match_obj is None:
-        return set()
-    if match_obj.group(2) is None:
-        return {match_obj.group(1)}
-    return {match_obj.group(1)} | _parse_eid_list(match_obj.group(2))
-
-
-def _parse_contact_list(
-    contact_list: str,
-    next_hop_node_id: str,
-    next_hop_cla_addr: str,
-    reachable_eids_at_node: Set[str]
-) -> Set[ContactDefinition]:
-    if contact_list is None:
-        return set()
-    match_obj = CONTACT_LIST_PARSE_REGEX.match(contact_list)
-    if match_obj is None:
-        return set()
-    contact = ContactDefinition(
-        start=int(match_obj.group("start")),
-        end=int(match_obj.group("end")),
-        next_hop_node_id=next_hop_node_id,
-        next_hop_cla_addr=next_hop_cla_addr,
-        data_rate=int(match_obj.group("datarate")),
-        reachable_eids=(
-            reachable_eids_at_node
-            if match_obj.group("eidlist") is None
-            else (
-                reachable_eids_at_node |
-                _parse_eid_list(match_obj.group("eidlist"))
-            )
-        )
-    )
-    if match_obj.group("remainder") is None:
-        return {contact}
-    return {contact} | _parse_contact_list(
-        match_obj.group("remainder"),
-        next_hop_node_id,
-        next_hop_cla_addr,
-        reachable_eids_at_node,
-    )
-
-
-def _parse_config(config_str: str) -> Tuple[int, str, Set[ContactDefinition]]:
-    match_obj = CONFIG_PARSE_REGEX.match(config_str)
-    if match_obj is None:
-        raise ValueError("invalid config string")
+def _parse_config(config_str: str):
+    cmsg = ConfigMessage.parse(config_str)
     return (
-        int(match_obj.group("cmd")),
-        match_obj.group("nodeid"),
-        _parse_contact_list(
-            match_obj.group("contactlist"),
-            match_obj.group("nodeid"),
-            match_obj.group("claaddr"),
-            (
-                {match_obj.group("nodeid")} |
-                _parse_eid_list(match_obj.group("eidlist"))
-            ),
+        int(cmsg.type),
+        cmsg.eid,
+        set(
+            ContactDefinition(
+                c.start,
+                c.end,
+                cmsg.eid,
+                cmsg.cla_address,
+                c.bitrate,
+                {cmsg.eid} | cmsg.reachable_eids | c.reachable_eids
+            ) for c in cmsg.contacts
         ),
     )
 
@@ -1251,10 +1189,10 @@ def test_parse_config():
                 data_rate=1200,
                 next_hop_node_id="dtn://ud3tn2.dtn/",
                 next_hop_cla_addr=None,
-                reachable_eids=[
+                reachable_eids={
                     "dtn://18471/",
                     "dtn://81491/",
-                ],
+                },
             ),
         },
     )

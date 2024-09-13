@@ -592,6 +592,7 @@ python-unittests:
         - pip install -e "pyd3tn"
         - pip install -e "python-ud3tn-utils"
         - pytest pyd3tn/pyd3tn/*
+        - pytest python-ud3tn-utils/ud3tn_utils/*
         - pytest python-ud3tn-utils/ud3tn_utils/aap2/bin/*
 
 license-check:
