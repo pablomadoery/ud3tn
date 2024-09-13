@@ -652,8 +652,11 @@ async def _schedule_contact(
             ResponseStatus.RESPONSE_STATUS_SUCCESS
         )
         # Wait for link to become active if it is not already...
-        await flsm.wait_until_active(contact.next_hop_cla_addr)
         try:
+            await asyncio.wait_for(
+                flsm.wait_until_active(contact.next_hop_cla_addr),
+                timeout=(end_time_loop - time.time()),
+            )
             await asyncio.wait_for(
                 _bundle_transmission(
                     aap2_rpc_client,
