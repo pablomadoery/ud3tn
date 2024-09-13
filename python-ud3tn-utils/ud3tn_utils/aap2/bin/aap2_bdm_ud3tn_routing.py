@@ -974,8 +974,12 @@ async def _process_config(
         task.cancel()
         # Will delete itself!
         # del sched_db[contact]
-    contact_set.update(add_set)
+    skipped = set()
     for contact in add_set:
+        if contact in sched_db:
+            skipped.add(contact)
+            logger.debug("Skipping ongoing contact: %s", contact)
+            continue
         logger.debug("Adding contact: %s", contact)
         contact_queue: asyncio.Queue[BundleIDType] = asyncio.Queue()
         task = asyncio.create_task(_schedule_contact(
@@ -991,8 +995,9 @@ async def _process_config(
             scheduled_bundles,
             sched_db,
         ))
-        assert contact not in sched_db
         sched_db[contact] = (contact_queue, {}, task)
+    add_set -= skipped
+    contact_set.update(add_set)
     return _rebuild_fwd_dict(contact_set)
 
 
