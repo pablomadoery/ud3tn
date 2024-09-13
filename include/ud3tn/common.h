@@ -36,12 +36,6 @@ static const int IS_DEBUG_BUILD;
 #define ARRAY_LENGTH(x) (sizeof(x) / sizeof((x)[0]))
 #define ARRAY_SIZE ARRAY_LENGTH
 
-#if defined(__GNUC__) && (__GNUC__ >= 7) && !defined(__clang__)
-#define fallthrough_ok __attribute__ ((fallthrough))
-#else
-#define fallthrough_ok
-#endif
-
 /* ASSERT */
 
 #if defined(DEBUG)
