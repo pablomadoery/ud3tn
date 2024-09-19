@@ -14,12 +14,16 @@ protocols for POSIX operating systems (well, and for Linux).
 .SH OPTIONS
 .TP
 -a, --aap-host HOST
-HOST specifies the IP address or hostname to which the application agent
-service should be bound
+HOST specifies the IP address or hostname to which the application agent TCP
+socket should listen. This argument is only considered if no UNIX domain socket
+is configured. Note that you have to make sure that the port is not exposed
+externally as AAP does not provide security (e.g. it has no TLS support)!
 .TP
 -A, --aap2-host HOST
-HOST specifies the IP address or hostname to which the AAP 2.0
-service should be bound
+HOST specifies the IP address or hostname to which the AAP 2.0 TCP
+socket should listen. This argument is only considered if no UNIX domain socket
+is configured. Note that you have to make sure that the port is not exposed
+externally as AAP does not provide security (e.g. it has no TLS support)!
 .TP
 -b, --bp-version 6|7
 provides the Bundle Protocol version (6 or 7) to be used when creating
@@ -57,12 +61,16 @@ all maximum bundle sizes reported by the activated CLAs. A value of zero means
 \[dq]unlimited\[dq] (2^64 bytes).
 .TP
 -p, --aap-port PORT
-PORT specifies the port number to which the application agent service
-should be bound
+PORT specifies the TCP port number to which the application agent service
+should be bound. This argument is only considered if no UNIX domain socket is
+configured. Note that you have to make sure that the port is not exposed
+externally as AAP does not provide security (e.g. it has no TLS support)!
 .TP
 -P, --aap2-port PORT
-PORT specifies the port number to which the AAP 2.0 service
-should be bound
+PORT specifies the TCP port number to which the AAP 2.0 service
+should be bound. This argument is only considered if no UNIX domain socket is
+configured. Note that you have to make sure that the port is not exposed
+externally as AAP does not provide security (e.g. it has no TLS support)!
 .TP
 -r, --status-reports
 enable status reporting

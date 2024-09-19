@@ -147,6 +147,9 @@ void start_tasks(const struct ud3tn_cmdline_options *const opt)
 		abort();
 	}
 
+	if (opt->aap_node && opt->aap_service)
+		LOG_INFO("INIT: AAP TCP socket configured: Make sure that it is not exposed externally!");
+
 	uint64_t max_bundle_size_bytes = cla_get_max_bundle_size_bytes();
 
 	if (opt->mbs != 0 && (max_bundle_size_bytes == 0 ||
@@ -171,6 +174,9 @@ void start_tasks(const struct ud3tn_cmdline_options *const opt)
 		LOG_ERROR("INIT: AAP2 agent could not be initialized!");
 		abort();
 	}
+
+	if (opt->aap2_node && opt->aap2_service)
+		LOG_INFO("INIT: AAP 2.0 TCP socket configured: Make sure that it is not exposed externally!");
 
 	if (!opt->external_dispatch) {
 		const int cra_rv = compat_router_agent_setup(

@@ -37,26 +37,26 @@ For simple setups with just a single node, µD3TN is ready to use with its defau
 ```
 Mandatory arguments to long options are mandatory for short options, too.
 
-  -a, --aap-host HOST         IP / hostname of the application agent service
-  -A, --aap2-host HOST        IP / hostname of the AAP 2.0 service
+  -a, --aap-host HOST         IP / hostname of the application agent service (may be insecure!)
+  -A, --aap2-host HOST        IP / hostname of the AAP 2.0 service (may be insecure!)
   -b, --bp-version 6|7        bundle protocol version of bundles created via AAP
   -c, --cla CLA_OPTIONS       configure the CLA subsystem according to the
-                                syntax documented in the man page
+                              syntax documented in the man page
   -d, --external-dispatch     do not load the internal minimal router, allow for using an AAP 2.0 BDM
   -e, --node-id NODE_ID       local node identifier (referring to the administrative endpoint)
   -h, --help                  print this text and exit
   -l, --lifetime SECONDS      lifetime of bundles created via AAP
   -L, --log-level             higher or lower log level [1, 2, 3, 4] specifies more or less detailed output
   -m, --max-bundle-size BYTES bundle fragmentation threshold
-  -p, --aap-port PORT         port number of the application agent service
-  -P, --aap2-port PORT        port number of the AAP 2.0 service
+  -p, --aap-port PORT         port number of the application agent service (may be insecure!)
+  -P, --aap2-port PORT        port number of the AAP 2.0 service (may be insecure!)
   -r, --status-reports        enable status reporting
-  -R, --allow-remote-config   allow configuration via bundles received from CLAs
+  -R, --allow-remote-config   allow configuration via bundles received from CLAs (insecure!)
   -s, --aap-socket PATH       path to the UNIX domain socket of the application agent service
   -S, --aap2-socket PATH      path to the UNIX domain socket of the experimental AAP 2.0 service
   -u, --usage                 print usage summary and exit
   -x, --bdm-secret-var VAR    restrict AAP 2.0 BDM functions to clients providing the secret in the
-                                given environment variable
+                              given environment variable
 
 Default invocation: ud3tn \
   -b 7 \
