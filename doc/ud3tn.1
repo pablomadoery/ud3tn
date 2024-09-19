@@ -28,8 +28,13 @@ syntax documented below
 -d, --external-dispatch
 do not load the internal minimal router, allow for using an AAP 2.0 BDM
 .TP
--e, --eid EID
-the EID (node ID) which is used by the started ud3tn instance itself
+-e, --node-id EID
+the node ID which is used by the started ud3tn instance for its administrative endpoint.
+This is used for deriving the endpoint identifiers of integrated agents as well as for
+applications connected through AAP and AAP 2.0. The EID scheme is detected automatically,
+whereas the dtn and ipn schemes are supported. In case of dtn-scheme EIDs, a node ID of
+the form \[dq]dtn://nodename.dtn/\[dq] is expected, in case of ipn-scheme EIDs, a node
+ID of the form \[dq]ipn:nodenumber.0\[dq] is expected.
 .TP
 -h, --help
 display help and exit

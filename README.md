@@ -1,7 +1,11 @@
 ## About
 
 µD3TN (pronounced "Micro-Dee-Tee-En") is a free, lean, and space-tested DTN protocol implementation running on POSIX (plus Linux ;-)).
-Though µD3TN is easily portable to further platforms, we currently support only POSIX-compliant systems (former versions also included support for STM32/FreeRTOS platforms).
+Though µD3TN is easily portable to further platforms, we currently only support POSIX-compliant systems (former versions also included support for STM32/FreeRTOS platforms).
+
+For quickly getting up to speed, check out our [**Quick Start Guide**](doc/posix_quick_start_guide.md)!
+
+### What does µD3TN provide?
 
 ![](doc/overview.svg)
 
@@ -37,9 +41,11 @@ Mandatory arguments to long options are mandatory for short options, too.
   -b, --bp-version 6|7        bundle protocol version of bundles created via AAP
   -c, --cla CLA_OPTIONS       configure the CLA subsystem according to the
                                 syntax documented in the man page
-  -e, --eid EID               local endpoint identifier
+  -d, --external-dispatch     do not load the internal minimal router, allow for using an AAP 2.0 BDM
+  -e, --node-id NODE_ID       local node identifier (referring to the administrative endpoint)
   -h, --help                  print this text and exit
   -l, --lifetime SECONDS      lifetime of bundles created via AAP
+  -L, --log-level             higher or lower log level [1, 2, 3, 4] specifies more or less detailed output
   -m, --max-bundle-size BYTES bundle fragmentation threshold
   -p, --aap-port PORT         port number of the application agent service
   -r, --status-reports        enable status reporting
@@ -50,13 +56,14 @@ Mandatory arguments to long options are mandatory for short options, too.
   -x, --bdm-secret-var VAR    restrict AAP 2.0 BDM functions to clients providing the secret in the
                                 given environment variable
 
-Default POSIX invocation: ud3tn \
+Default invocation: ud3tn \
   -b 7 \
-  -c "tcpclv3:*,4556;tcpspp:*,4223,false,1;smtcp:*,4222,false;mtcp:*,4224" \
+  -c "sqlite:file::memory:?cache=shared;tcpclv3:*,4556;smtcp:*,4222,false;mtcp:*,4224" \
   -e dtn://ud3tn.dtn/ \
   -l 86400 \
+  -L 3 \
   -m 0 \
-  -s $PWD/ud3tn.socket \
+  -s $PWD/ud3tn.socket
   -S $PWD/ud3tn.aap2.socket
 ```
 
@@ -152,6 +159,20 @@ Beside the µD3TN daemon binary, two types of library can be built using `make p
 
 - `build/posix/libud3tn.so`: a dynamic library (shared object) containing all but the daemon functions.
 - `build/posix/libud3tn.a`: a _thin_ static library providing the same functionality. This only _references_ the `component.a` files in the `build` directory and is intended to statically link µD3TN into other projects. The preferred way to do this is to include µD3TN as part of your project's source tree (e.g. using `git subtree` or `git submodule`).
+
+#### Build the Protobuf headers
+
+For changes to the Protobuf definitions for AAP 2.0 and the storage agent, you may want to re-generate the corresponding C headers and Python modules. This can be done via:
+
+```
+# For AAP 2.0
+make aap2-proto-headers
+# For the storage agent
+make storage-agent-proto-headers
+```
+
+The preferred way to run these commands is from within a Nix shell, e.g., launched using the aforementioned command `nix develop '.?submodules=1'`.
+Note that the used `protoc` and `python-protobuf` versions need to be compatible, which is hard to ensure if both are managed by different package managers (`protoc` is typically installed using the system's package manager, while `python-protobuf` is installed in the virtual environment using `pip`). Nix takes care of this for us.
 
 ### Test
 

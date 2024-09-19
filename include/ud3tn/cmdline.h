@@ -5,10 +5,10 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-// Default local EID.
-#ifndef DEFAULT_EID
-#define DEFAULT_EID "dtn://ud3tn.dtn/"
-#endif // DEFAULT_EID
+// Default local node ID.
+#ifndef DEFAULT_NODE_ID
+#define DEFAULT_NODE_ID "dtn://ud3tn.dtn/"
+#endif // DEFAULT_NODE_ID
 
 // Default options string provided to the CLA subsystem.
 #ifndef DEFAULT_CLA_OPTIONS

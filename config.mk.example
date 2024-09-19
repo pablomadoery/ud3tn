@@ -240,13 +240,13 @@
 # The default value for the `--cla` argument.
 #CPPFLAGS += -DDEFAULT_CLA_OPTIONS="\"sqlite:file::memory:?cache=shared;tcpclv3:*,4556;smtcp:*,4222,false;mtcp:*,4224\""
 
-# The default value for the `--eid` argument.
-#CPPFLAGS += -DDEFAULT_EID=\"dtn://ud3tn.dtn/\"
-
 # The default value for the `--log-level` argument.
 # For release builds, if this is not set, the default value is 2 (WARNING).
 # Note that log level 4 (DEBUG) is only available in debug builds.
 #CPPFLAGS += -DDEFAULT_LOG_LEVEL=3
+
+# The default value for the `--node-id` argument.
+#CPPFLAGS += -DDEFAULT_NODE_ID=\"dtn://ud3tn.dtn/\"
 
 # The number of slots in the node hashtable of µD3TN's Forwarding Information
 # Base (FIB).

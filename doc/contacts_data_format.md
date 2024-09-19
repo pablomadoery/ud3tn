@@ -12,7 +12,7 @@ To allow remote configuration, run ud3tn with `--allow-remote-config`.
 The used data format is as follows:
 
 ```
-<COMMAND><NODE_ID_STRING><,RELIABILITY><:CLA_ADDRESS_STRING><:REACHABLE_EID_LIST><:CONTACT_LIST>;
+<COMMAND><NODE_ID_STRING><:CLA_ADDRESS_STRING><:REACHABLE_EID_LIST><:CONTACT_LIST>;
 ```
 
 There are three basic values for `COMMAND` that can be used to configure µD3TN via this interface:
@@ -21,8 +21,6 @@ There are three basic values for `COMMAND` that can be used to configure µD3TN 
   * `3` representing **DELETE**: Delete the given endpoints or contacts from the given node, or delete the node altogether if no endpoints or contacts are provided.
 
 `NODE_ID_STRING` is always mandatory. All strings shall be enclosed in parentheses, e.g., `(dtn://ud3tn2.dtn/)` is a valid node ID string.
-
-The `RELIABILITY` value is optional and shall be an integer number between 100 and 1000 and represent the expected likelihood that a future contact with the given node will be observed, divided by 1000.0.
 
 `CLA_ADDRESS_STRING` is mandatory when creating a node and uses the same string representation as the node ID and consists of the convergence layer adapter and the node address, e.g., `(tcpclv3:127.0.0.1:1234)`.
 
