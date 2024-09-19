@@ -216,10 +216,10 @@
 # The length of the outgoing-bundle queue toward the TX task.
 #CPPFLAGS += -DCONTACT_TX_TASK_QUEUE_LENGTH=100
 
-# The default value for the `--aap-socket` argument.
+# The default value for the `--aap-host` argument.
 #CPPFLAGS += -DDEFAULT_AAP_NODE=\"0.0.0.0\"
 
-# The default value for the `--aap-socket` argument.
+# The default value for the `--aap-port` argument.
 #CPPFLAGS += -DDEFAULT_AAP_SERVICE=\"4242\"
 
 # The default value for the `--aap-socket` argument.

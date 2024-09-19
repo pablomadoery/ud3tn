@@ -226,7 +226,7 @@ finish:
 	// use Unix domain socket by default
 	if (!result->aap_socket && !result->aap_node && !result->aap_service) {
 		result->aap_socket = strdup("./" DEFAULT_AAP_SOCKET_FILENAME);
-	// prefere Unix domain socket over TCP
+	// prefer Unix domain socket over TCP
 	} else if (result->aap_socket && (result->aap_node || result->aap_service)) {
 		result->aap_node = NULL;
 		result->aap_service = NULL;
