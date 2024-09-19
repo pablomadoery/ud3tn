@@ -105,7 +105,7 @@ enum ud3tn_result cla_config_init(
 
 enum ud3tn_result cla_link_init(struct cla_link *link,
 				struct cla_config *config,
-				char *const cla_addr,
+				const char *const cla_addr,
 				bool is_rx, bool is_tx);
 
 // Wait for the link tasks to terminate and, then, delete all associated data.

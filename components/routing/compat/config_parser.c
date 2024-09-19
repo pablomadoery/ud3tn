@@ -80,7 +80,7 @@ static bool read_eid(
 	}
 }
 
-static void end_read_eid(struct config_parser *parser, char **eid_ptr)
+static void end_read_eid(const struct config_parser *parser, char **eid_ptr)
 {
 	(*eid_ptr)[parser->current_index] = '\0';
 
@@ -104,7 +104,8 @@ static void begin_read_cla_addr(struct config_parser *parser)
 	parser->current_index = 0;
 }
 
-static void end_read_cla_addr(struct config_parser *parser, char **cla_addr_ptr)
+static void end_read_cla_addr(
+	const struct config_parser *parser, char **cla_addr_ptr)
 {
 	(*cla_addr_ptr)[parser->current_index] = '\0';
 }

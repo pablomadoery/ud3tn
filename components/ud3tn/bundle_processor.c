@@ -79,7 +79,7 @@ static bool send_fib_to_agent(
 static enum ud3tn_result bundle_dispatch(
 	struct bp_context *const ctx, struct bundle *bundle);
 static bool bundle_endpoint_is_local(
-	const struct bp_context *const ctx, struct bundle *bundle);
+	const struct bp_context *const ctx, const struct bundle *bundle);
 static enum ud3tn_result bundle_forward(
 	const struct bp_context *const ctx, struct bundle *bundle);
 static void bundle_forwarding_success(
@@ -96,7 +96,7 @@ static void bundle_receive(
 	struct bp_context *const ctx, struct bundle *bundle);
 static enum bundle_handling_result handle_unknown_block_flags(
 	const struct bp_context *const ctx,
-	struct bundle *bundle, enum bundle_block_flags flags);
+	const struct bundle *bundle, enum bundle_block_flags flags);
 static void bundle_deliver_local(
 	struct bp_context *const ctx, struct bundle *bundle);
 static void bundle_attempt_reassembly(
@@ -121,7 +121,7 @@ static void bundle_add_reassembled_as_known(
 
 static void send_status_report(
 	const struct bp_context *const ctx,
-	struct bundle *bundle,
+	const struct bundle *bundle,
 	const enum bundle_status_report_status_flags status,
 	const enum bundle_status_report_reason reason);
 static enum ud3tn_result send_bundle(
@@ -627,7 +627,6 @@ void bundle_processor_handle_fib_update_request(
 {
 	struct fib_entry *entry;
 	struct cla_config *cla_config;
-	enum cla_link_update_result lur;
 
 	switch (fib_request->type) {
 	default:
@@ -665,11 +664,14 @@ void bundle_processor_handle_fib_update_request(
 				fib_request->node_id,
 				fib_request->cla_addr
 			);
-			lur = cla_config->vtable->cla_start_scheduled_contact(
-				cla_config,
-				fib_request->node_id,
-				fib_request->cla_addr
+			const enum cla_link_update_result lur = (
+				cla_config->vtable->cla_start_scheduled_contact(
+					cla_config,
+					fib_request->node_id,
+					fib_request->cla_addr
+				)
 			);
+
 			// Treat as successful establishment to trigger agents.
 			if (lur == CLA_LINK_UPDATE_UNCHANGED ||
 			    lur == CLA_LINK_UPDATE_PERFORMED)
@@ -806,7 +808,7 @@ static bool endpoint_is_local(
 
 /* 5.3-1 */
 static bool bundle_endpoint_is_local(
-	const struct bp_context *const ctx, struct bundle *bundle)
+	const struct bp_context *const ctx, const struct bundle *bundle)
 {
 	return endpoint_is_local(ctx, bundle->destination);
 }
@@ -843,7 +845,7 @@ static enum ud3tn_result bundle_forward(
 			dst_entry->cla_addr
 		);
 
-		struct fib_link *link = fib_lookup_cla_addr(
+		const struct fib_link *link = fib_lookup_cla_addr(
 			ctx->fib,
 			dst_entry->cla_addr
 		);
@@ -1045,7 +1047,7 @@ static void bundle_receive(struct bp_context *const ctx, struct bundle *bundle)
 /* 5.6-3 */
 static enum bundle_handling_result handle_unknown_block_flags(
 	const struct bp_context *const ctx,
-	struct bundle *bundle, enum bundle_block_flags flags)
+	const struct bundle *bundle, enum bundle_block_flags flags)
 {
 	if (HAS_FLAG(flags, BUNDLE_BLOCK_FLAG_REPORT_IF_UNPROC)) {
 		send_status_report(
@@ -1134,7 +1136,7 @@ static void add_to_reassembly_bundle_list(
 	struct reassembly_bundle_list **cur_entry = &item->bundle_list;
 
 	while (*cur_entry != NULL) {
-		struct reassembly_bundle_list *e = *cur_entry;
+		const struct reassembly_bundle_list *e = *cur_entry;
 
 		// Order by frag. offset
 		if (e->bundle->fragment_offset > bundle->fragment_offset)
@@ -1430,7 +1432,7 @@ static void bundle_handle_custody_signal(
 
 static void send_status_report(
 	const struct bp_context *const ctx,
-	struct bundle *bundle,
+	const struct bundle *bundle,
 	const enum bundle_status_report_status_flags status,
 	const enum bundle_status_report_reason reason)
 {
@@ -1609,7 +1611,7 @@ static enum ud3tn_result send_bundle(
 		return UD3TN_FAIL;
 	}
 
-	struct fib_link *link = fib_lookup_cla_addr(ctx->fib, entry->cla_addr);
+	const struct fib_link *link = fib_lookup_cla_addr(ctx->fib, entry->cla_addr);
 
 	if (!link || link->status != FIB_LINK_STATUS_UP) {
 		LOGF_DEBUG(
@@ -1862,7 +1864,7 @@ static void bundle_add_reassembled_as_known(
 	);
 
 	while (*cur_entry != NULL) {
-		struct known_bundle_list *e = *cur_entry;
+		const struct known_bundle_list *e = *cur_entry;
 
 		if (e->deadline_ms > bundle_deadline_ms)
 			break;

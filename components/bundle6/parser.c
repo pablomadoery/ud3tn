@@ -78,17 +78,17 @@ enum ud3tn_result bundle6_parser_deinit(struct bundle6_parser *state)
 	return UD3TN_OK;
 }
 
-static inline bool bundle6_parser_length_known(struct bundle6_parser *state)
+static inline bool bundle6_parser_length_known(const struct bundle6_parser *state)
 {
 	return state->current_stage > PARSER_STAGE_BLOCK_LENGTH;
 }
 
-static inline bool bundle6_parser_data_done(struct bundle6_parser *state)
+static inline bool bundle6_parser_data_done(const struct bundle6_parser *state)
 {
 	return state->cur_bytes_remaining == 0;
 }
 
-static inline bool bundle6_parser_is_last_block(struct bundle6_parser *state)
+static inline bool bundle6_parser_is_last_block(const struct bundle6_parser *state)
 {
 	return state->last_block;
 }
@@ -185,7 +185,7 @@ static char *bundle6_create_eid_cbhe(const struct bundle6_eid_reference ref)
 	return eid;
 }
 
-static bool bundle_is_valid(struct bundle *const bundle)
+static bool bundle_is_valid(const struct bundle *const bundle)
 {
 	return bundle->payload_block != NULL;
 }

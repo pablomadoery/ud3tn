@@ -162,15 +162,15 @@ static void application_agent_listener_task(void *const param)
 static size_t parse_aap(struct aap_parser *parser,
 			const uint8_t *const input, const size_t length)
 {
-	size_t delta = 0;
 	size_t consumed = 0;
 
 	while (parser->status == PARSER_STATUS_GOOD && consumed < length) {
-		delta = parser->parse(
+		size_t delta = parser->parse(
 			parser,
 			input + consumed,
 			length - consumed
 		);
+
 		if (!delta)
 			break;
 		consumed += delta;
@@ -198,7 +198,7 @@ static void agent_msg_recv(struct bundle_adu data, void *param,
 {
 	(void)bp_context;
 
-	struct application_agent_comm_config *const config = (
+	const struct application_agent_comm_config *const config = (
 		(struct application_agent_comm_config *)param
 	);
 
@@ -389,7 +389,7 @@ static int16_t process_aap_message(
 		response.type = AAP_MESSAGE_SENDCONFIRM;
 		response.bundle_id = (
 			1ULL << 63 | // reserved bit MUST be 1
-			0ULL << 62 | // Format: with-timestamp
+			// 0ULL << 62 | // Format: with-timestamp
 			// 46-bit creation timestamp, see #60
 			(time_ms & 0x00003FFFFFFFFFFFULL) << 16 |
 			(seqnum & 0xFFFF) // 16-bit seqnum

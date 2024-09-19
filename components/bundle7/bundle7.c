@@ -131,7 +131,7 @@ void bundle7_recalculate_primary_block_length(struct bundle *bundle)
 }
 
 
-size_t bundle7_block_get_serialized_size(struct bundle_block *block)
+size_t bundle7_block_get_serialized_size(const struct bundle_block *block)
 {
 	uint16_t flags = bundle7_convert_to_protocol_block_flags(block);
 	size_t size = 1 // CBOR array header

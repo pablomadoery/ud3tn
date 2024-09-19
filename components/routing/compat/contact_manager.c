@@ -90,8 +90,7 @@ static int8_t remove_expired_contacts(
 
 			cur = next;
 		} else {
-			if (prev)
-				prev->next = cur;
+			prev = cur;
 			cur = cur->next;
 		}
 	}
@@ -100,7 +99,7 @@ static int8_t remove_expired_contacts(
 }
 
 static uint8_t check_upcoming(
-	struct contact_manager_context *const ctx,
+	const struct contact_manager_context *const ctx,
 	struct contact *c,
 	struct contact_info_list **added_contacts)
 {
@@ -119,6 +118,7 @@ static uint8_t check_upcoming(
 
 	/* Add contact */
 	struct contact_info ci;
+
 	ci.eid = strdup(c->node->eid);
 	if (!ci.eid) {
 		LOG_WARN("ContactManager: Failed to copy EID");
@@ -134,6 +134,7 @@ static uint8_t check_upcoming(
 
 	// Add to the list of added contacts
 	struct contact_info_list *const added_entry = malloc(sizeof(struct contact_info_list));
+
 	if (!added_entry) {
 		LOG_WARN("ContactManager: Failed to allocate contact_info_list entry");
 		free(ci.eid);
@@ -217,6 +218,7 @@ static void check_for_contacts(
 
 	// Process added contacts
 	struct contact_info_list *cur_added = added_contacts;
+
 	while (cur_added) {
 		const struct contact_info ci = cur_added->contact_info;
 
@@ -229,35 +231,38 @@ static void check_for_contacts(
 			sizeof(struct fib_request)
 		);
 
-		if (!req)
-			break;
+		if (req) {
+			req->type = FIB_REQUEST_CREATE_LINK;
+			req->flags = FIB_ENTRY_FLAG_NONE;
+			req->node_id = strdup(ci.eid);
+			req->cla_addr = strdup(ci.cla_addr);
 
-		req->type = FIB_REQUEST_CREATE_LINK;
-		req->flags = FIB_ENTRY_FLAG_NONE;
-		req->node_id = strdup(ci.eid);
-		req->cla_addr = strdup(ci.cla_addr);
-
-		bundle_processor_inform(
-			bp_queue,
-			(struct bundle_processor_signal){
-				.type = BP_SIGNAL_FIB_UPDATE_REQUEST,
-				.fib_request = req,
-			}
-		);
+			bundle_processor_inform(
+				bp_queue,
+				(struct bundle_processor_signal){
+					.type = BP_SIGNAL_FIB_UPDATE_REQUEST,
+					.fib_request = req,
+				}
+			);
+		}
 
 		// Add to the list of all contacts
 		struct contact_info_list *const next = cur_added->next;
+
 		cur_added->next = ctx->current_contacts;
 		ctx->current_contacts = cur_added;
 		ctx->current_contact_count++;
 
 		cur_added = next;
 
+		// A memory leak is wrongly indicated for `node_id` and
+		// `cla_addr`, which are passed in `req` through the queue.
 		// cppcheck-suppress memleak
 	}
 
 	// Process removed contacts
 	struct contact_info_list *cur_removed = removed_contacts;
+
 	while (cur_removed) {
 		struct contact_info ci = cur_removed->contact_info;
 
@@ -270,26 +275,29 @@ static void check_for_contacts(
 			sizeof(struct fib_request)
 		);
 
-		if (!req)
-			break;
+		if (req) {
+			req->type = FIB_REQUEST_DROP_LINK;
+			req->flags = FIB_ENTRY_FLAG_NONE;
+			req->node_id = ci.eid;
+			req->cla_addr = ci.cla_addr;
 
-		req->type = FIB_REQUEST_DROP_LINK;
-		req->flags = FIB_ENTRY_FLAG_NONE;
-		req->node_id = ci.eid;
-		req->cla_addr = ci.cla_addr;
-
-		bundle_processor_inform(
-			bp_queue,
-			(struct bundle_processor_signal){
-				.type = BP_SIGNAL_FIB_UPDATE_REQUEST,
-				.fib_request = req,
-			}
-		);
+			bundle_processor_inform(
+				bp_queue,
+				(struct bundle_processor_signal){
+					.type = BP_SIGNAL_FIB_UPDATE_REQUEST,
+					.fib_request = req,
+				}
+			);
+		} else {
+			free(ci.eid);
+			free(ci.cla_addr);
+		}
 
 		ci.eid = NULL;
 		ci.cla_addr = NULL;
 
 		struct contact_info_list *const tmp = cur_removed;
+
 		cur_removed = cur_removed->next;
 		free(tmp);
 	}
@@ -300,8 +308,6 @@ static void contact_manager_task(void *cm_parameters)
 	struct contact_manager_task_parameters *parameters =
 		(struct contact_manager_task_parameters *)cm_parameters;
 	int signal;
-	uint64_t cur_time_ms, next_time_ms;
-	int64_t delay_ms;
 	struct contact_manager_context ctx = {
 		.current_contact_count = 0,
 		.next_contact_time_ms = UINT64_MAX,
@@ -318,10 +324,13 @@ static void contact_manager_task(void *cm_parameters)
 			parameters->semaphore,
 			parameters->bp_queue
 		);
-		cur_time_ms = hal_time_get_timestamp_ms();
-		delay_ms = -1; // infinite blocking on queue
+
+		const uint64_t cur_time_ms = hal_time_get_timestamp_ms();
+		int64_t delay_ms = -1; // infinite blocking on queue
+
 		if (ctx.next_contact_time_ms < UINT64_MAX) {
-			next_time_ms = ctx.next_contact_time_ms;
+			const uint64_t next_time_ms = ctx.next_contact_time_ms;
+
 			if (next_time_ms <= cur_time_ms)
 				continue;
 

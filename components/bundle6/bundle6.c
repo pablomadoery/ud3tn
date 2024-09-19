@@ -306,13 +306,14 @@ static size_t get_serialized_size(struct bundle *bundle, bool exclude_payload,
 			payload_reached = true;
 
 		size_t eid_ref_size = 0;
-		size_t eid_ref_count = 0;
 
 		// Has to be done for all blocks to count them for the index
 		if (HAS_FLAG(block->flags,
 			     BUNDLE_V6_BLOCK_FLAG_HAS_EID_REF_FIELD)) {
 			const struct endpoint_list *cur_eid_ref =
 				block->eid_refs;
+			size_t eid_ref_count = 0;
+
 			while (cur_eid_ref) {
 				const struct bundle6_eid_info eid_info =
 					ddesc->eid_references[eid_ref_offset];

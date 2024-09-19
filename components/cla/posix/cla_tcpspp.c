@@ -327,7 +327,7 @@ static enum cla_begin_packet_result tcpspp_begin_packet(struct cla_link *link,
 {
 	(void)bundle;
 
-	struct cla_tcp_link *const tcp_link = (struct cla_tcp_link *)link;
+	const struct cla_tcp_link *const tcp_link = (struct cla_tcp_link *)link;
 	struct tcpspp_config *const tcpspp_config_ =
 		(struct tcpspp_config *)link->config;
 
@@ -378,7 +378,7 @@ static enum cla_begin_packet_result tcpspp_begin_packet(struct cla_link *link,
 
 static enum ud3tn_result tcpspp_end_packet(struct cla_link *link)
 {
-	struct cla_tcp_link *tcp_link = (struct cla_tcp_link *)link;
+	const struct cla_tcp_link *tcp_link = (struct cla_tcp_link *)link;
 	struct tcpspp_config *tcpspp_config_ =
 		(struct tcpspp_config *)link->config;
 
@@ -402,7 +402,7 @@ static enum ud3tn_result tcpspp_end_packet(struct cla_link *link)
 static enum ud3tn_result tcpspp_send_packet_data(
 	struct cla_link *link, const void *data, const size_t length)
 {
-	struct cla_tcp_link *const tcp_link = (struct cla_tcp_link *)link;
+	const struct cla_tcp_link *const tcp_link = (struct cla_tcp_link *)link;
 	struct tcpspp_config *tcpspp_config_ =
 		(struct tcpspp_config *)link->config;
 

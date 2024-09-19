@@ -113,7 +113,7 @@ char *preprocess_local_eid(const char *const eid)
 		if (eid_len < 7 || memcmp(eid, "dtn://", 6))
 			return NULL;
 
-		char *const slash_pos = strchr(&eid[6], '/');
+		const char *const slash_pos = strchr(&eid[6], '/');
 
 		if (slash_pos != NULL)
 			return strdup(eid);
@@ -137,7 +137,7 @@ char *preprocess_local_eid(const char *const eid)
 		if (eid_len < 5)
 			return NULL;
 
-		char *const dot_pos = strchr(&eid[4], '.');
+		const char *const dot_pos = strchr(&eid[4], '.');
 
 		if (dot_pos != NULL)
 			return strdup(eid);

@@ -152,7 +152,7 @@ enum ud3tn_result cla_config_init(
 
 enum ud3tn_result cla_link_init(struct cla_link *link,
 				struct cla_config *config,
-				char *const cla_addr,
+				const char *const cla_addr,
 				const bool is_rx, const bool is_tx)
 {
 	link->config = config;
@@ -372,6 +372,7 @@ void cla_terminate_all(void)
 {
 	for (size_t i = 0; i < ARRAY_SIZE(AVAILABLE_CLAS); i++) {
 		struct cla_config *config = global_instances[i];
+
 		if (config)
 			if (config->vtable->cla_terminate(config) == UD3TN_FAIL)
 				LOGF_ERROR(

@@ -30,11 +30,6 @@ struct router_agent_params {
 
 // BUNDLE HANDLING
 
-struct bundle_processing_result {
-	int32_t status_or_fragments;
-	struct bundle *fragments[ROUTER_MAX_FRAGMENTS];
-};
-
 #define BUNDLE_RESULT_NO_ROUTE 0
 #define BUNDLE_RESULT_NO_TIMELY_CONTACTS -1
 #define BUNDLE_RESULT_NO_MEMORY -2
@@ -401,6 +396,9 @@ static bool bdm_callback(
 	(void)bp_context;
 
 	ASSERT(bundle != NULL);
+	if (!bundle)
+		return false;
+
 	const uint64_t timestamp_ms = hal_time_get_timestamp_ms();
 
 	if (bundle_get_expiration_time_ms(bundle) < timestamp_ms) {
@@ -497,7 +495,7 @@ int compat_router_agent_setup(
 	ra_param->aap2_admin_secret = aap2_admin_secret;
 	ra_param->allow_remote_configuration = allow_remote_configuration;
 
-	struct parser *const config_parser_base = config_parser_init(&parser);
+	const struct parser *const config_parser_base = config_parser_init(&parser);
 
 	if (!config_parser_base) {
 		LOG_ERROR("RouterAgent: Could not initialize config parser!");

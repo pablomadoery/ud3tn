@@ -24,6 +24,8 @@ static char **restart_args;
 
 void hal_time_init(void); // not declared in public header
 
+// Should be compatible with the main() function signature.
+// cppcheck-suppress constParameter
 void hal_platform_init(int argc, char *argv[])
 {
 	hal_io_init();

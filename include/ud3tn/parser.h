@@ -3,6 +3,7 @@
 #define PARSER_H_INCLUDED
 
 #include <stddef.h>
+#include <stdint.h>
 
 enum parser_status {
 	PARSER_STATUS_GOOD,
@@ -39,7 +40,7 @@ enum parser_flags {
 struct parser {
 	enum parser_status status;
 	enum parser_flags flags;
-	void *next_buffer;
+	uint8_t *next_buffer;
 
 	/**
 	 * If a parser is operating in "bulk read" mode, this field states

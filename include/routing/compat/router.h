@@ -52,7 +52,7 @@ struct router_result {
 struct router_config router_get_config(void);
 void router_update_config(struct router_config config);
 
-struct contact_list *router_lookup_destination(char *dest);
+struct contact_list *router_lookup_destination(const char *dest);
 uint8_t router_calculate_fragment_route(
 	struct fragment_route *res, uint64_t size,
 	struct contact_list *contacts, uint64_t preprocessed_size,

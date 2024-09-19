@@ -113,19 +113,11 @@ check-style:
 
 .PHONY: clang-check-posix
 clang-check-posix: ccmds-posix
-	bash ./tools/analysis/clang-check.sh clang-check \
-		"posix" \
-		"components/agents/posix" \
-		"components/cla/posix" \
-		"components/platform/posix"
+	bash ./tools/analysis/clang-check.sh clang-check "posix"
 
 .PHONY: clang-tidy-posix
 clang-tidy-posix: ccmds-posix
-	bash ./tools/analysis/clang-check.sh "clang-tidy --use-color" \
-		"posix" \
-		"components/agents/posix" \
-		"components/cla/posix" \
-		"components/platform/posix"
+	bash ./tools/analysis/clang-check.sh "clang-tidy --use-color" "posix"
 
 ###############################################################################
 # Flags

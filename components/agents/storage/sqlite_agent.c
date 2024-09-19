@@ -116,7 +116,8 @@ rollback:
 	return UD3TN_FAIL;
 }
 
-static enum ud3tn_result delete_bundles_by_metadata(sqlite3 *db, BundleMetadataFilter *metadata)
+static enum ud3tn_result delete_bundles_by_metadata(
+	sqlite3 *db, const BundleMetadataFilter *metadata)
 {
 	sqlite3_stmt *stmt;
 	const char *sql = "DELETE FROM bundles WHERE destination GLOB ?";
@@ -202,7 +203,9 @@ static enum ud3tn_result storage_operation_push_bundles(
 	QueueIdentifier_t cla_queue,
 	StorageCall *storage_call)
 {
-	struct cla_sqlite_command sqlite_cmd =  {
+	(void)db;
+
+	const struct cla_sqlite_command sqlite_cmd =  {
 		.type = SQLITE_COMMAND_STORAGE_CALL,
 		.storage_call = *storage_call,
 	};
@@ -216,9 +219,12 @@ static enum ud3tn_result storage_operation_push_bundles(
 }
 
 static enum ud3tn_result storage_operation_list_bundles(
-	sqlite3 *db,
-	StorageCall *cmd)
+	const sqlite3 *db,
+	const StorageCall *cmd)
 {
+	(void)db;
+	(void)cmd;
+
 	LOG_WARN("SQLiteAgent: STORAGE_OPERATION_LIST_BUNDLES unimplemented!");
 	return UD3TN_OK;
 }

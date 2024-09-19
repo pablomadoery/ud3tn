@@ -69,7 +69,7 @@ enum ud3tn_result cla_tcp_single_config_init(
 enum ud3tn_result cla_tcp_link_init(
 	struct cla_tcp_link *link, int connected_socket,
 	struct cla_tcp_config *config,
-	char *const cla_addr,
+	const char *const cla_addr,
 	const bool is_tx)
 {
 	ASSERT(connected_socket >= 0);
@@ -253,7 +253,7 @@ void cla_tcp_single_disconnect_handler(struct cla_link *link)
 }
 
 static void handle_established_connection(
-	struct cla_tcp_single_config *config, char *const cla_addr,
+	struct cla_tcp_single_config *config, const char *const cla_addr,
 	int sock, const size_t struct_size)
 {
 	ASSERT(struct_size >= sizeof(struct cla_tcp_link));
@@ -324,14 +324,13 @@ void cla_tcp_single_connect_task(struct cla_tcp_single_config *config,
 void cla_tcp_single_listen_task(struct cla_tcp_single_config *config,
 				const size_t struct_size)
 {
-	int sock;
-
 	for (;;) {
-		sock = cla_tcp_accept_from_socket(
+		const int sock = cla_tcp_accept_from_socket(
 			&config->base,
 			config->base.socket,
 			NULL
 		);
+
 		if (sock == -1)
 			break; // cla_tcp_accept_from_socket failing is fatal
 

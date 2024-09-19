@@ -175,7 +175,7 @@ struct bundle *bundle_dup(const struct bundle *bundle)
 }
 
 enum bundle_routing_priority bundle_get_routing_priority(
-	struct bundle *bundle)
+	const struct bundle *bundle)
 {
 	// If there are any retention constaints for the bundle or the bundle
 	// has expedited priority (RFC 5050-only)
@@ -301,7 +301,7 @@ struct bundle_block_list *bundle_block_entry_free(struct bundle_block_list *e)
 	return next;
 }
 
-struct bundle_block *bundle_block_dup(struct bundle_block *b)
+struct bundle_block *bundle_block_dup(const struct bundle_block *b)
 {
 	struct bundle_block *dup;
 
@@ -336,7 +336,7 @@ err:
 	return NULL;
 }
 
-struct bundle_block_list *bundle_block_entry_dup(struct bundle_block_list *e)
+struct bundle_block_list *bundle_block_entry_dup(const struct bundle_block_list *e)
 {
 	struct bundle_block *dup;
 	struct bundle_block_list *result;

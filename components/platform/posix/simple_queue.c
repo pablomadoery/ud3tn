@@ -23,8 +23,8 @@
 #include <stdio.h>
 #include <errno.h>
 
-static char *increment(
-	char *current, char *abs_start, char *abs_end, unsigned int item_size)
+static char *increment(char *current, char *abs_start, const char *abs_end,
+		       const unsigned int item_size)
 {
 	char *val = current + item_size;
 
@@ -34,8 +34,10 @@ static char *increment(
 	return val;
 }
 
-static char *decrement(
-	char *current, char *abs_start, char *abs_end, unsigned int item_size)
+// False positive: We cannot use const for the parameters here
+// cppcheck-suppress [constParameterPointer, constParameter]
+static char *decrement(char *current, const char *abs_start, char *abs_end,
+		       const unsigned int item_size)
 {
 	char *val = current - item_size;
 

@@ -195,7 +195,7 @@ bool routing_table_replace_node(
 }
 
 bool routing_table_delete_node_by_eid(
-	char *eid, struct rescheduling_handle rescheduler)
+	const char *eid, struct rescheduling_handle rescheduler)
 {
 	struct node_list **entry_ptr, *old_node_entry;
 
@@ -217,16 +217,17 @@ bool routing_table_delete_node_by_eid(
 bool routing_table_delete_node(
 	struct node *new_node, struct rescheduling_handle rescheduler)
 {
-	struct node_list **entry_ptr, *old_node_entry;
-	struct node *cur_node;
-	struct contact_list *modified = NULL, *deleted = NULL, *next;
+	struct node_list **entry_ptr;
+	struct contact_list *modified = NULL, *deleted = NULL;
 
 	entry_ptr = get_node_entry_ptr_by_eid(new_node->eid);
 	if (entry_ptr != NULL) {
-		cur_node = (*entry_ptr)->node;
+		struct node *const cur_node = (*entry_ptr)->node;
+
 		if (new_node->endpoints == NULL && new_node->contacts == NULL) {
 			/* Delete whole node */
-			old_node_entry = *entry_ptr;
+			struct node_list *old_node_entry = *entry_ptr;
+
 			*entry_ptr = old_node_entry->next;
 			remove_node_from_tables(old_node_entry->node, true,
 						rescheduler);
@@ -248,7 +249,9 @@ bool routing_table_delete_node(
 			while (modified != NULL) {
 				reschedule_bundles(
 					modified->data, rescheduler);
-				next = modified->next;
+
+				struct contact_list *const next = modified->next;
+
 				free(modified);
 				modified = next;
 			}
@@ -266,8 +269,9 @@ bool routing_table_delete_node(
 	return false;
 }
 
-static bool add_contact_to_node_in_htab(char *eid, struct contact *c);
-static bool remove_contact_from_node_in_htab(char *eid, struct contact *c);
+static bool add_contact_to_node_in_htab(const char *eid, struct contact *c);
+static bool remove_contact_from_node_in_htab(
+	const char *eid, const struct contact *c);
 
 static void add_node_to_tables(struct node *node)
 {
@@ -333,7 +337,7 @@ static void remove_node_from_tables(struct node *node, bool drop_contacts,
 	}
 }
 
-static bool add_contact_to_node_in_htab(char *eid, struct contact *c)
+static bool add_contact_to_node_in_htab(const char *eid, struct contact *c)
 {
 	struct node_table_entry *entry;
 
@@ -358,7 +362,8 @@ static bool add_contact_to_node_in_htab(char *eid, struct contact *c)
 	return false;
 }
 
-static bool remove_contact_from_node_in_htab(char *eid, struct contact *c)
+static bool remove_contact_from_node_in_htab(
+	const char *eid, const struct contact *c)
 {
 	struct node_table_entry *entry;
 
@@ -372,7 +377,7 @@ static bool remove_contact_from_node_in_htab(char *eid, struct contact *c)
 		return false;
 	if (remove_contact_from_list(&(entry->contacts), c)) {
 		entry->ref_count--;
-		if (entry->ref_count <= 0) {
+		if (entry->ref_count == 0) {
 			htab_remove(&eid_table, eid);
 			free(entry);
 		}

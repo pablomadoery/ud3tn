@@ -14,7 +14,7 @@ void sdnv_reset(struct sdnv_state *state)
 }
 
 static inline int sdnv_validate_byte_u32
-	(struct sdnv_state *state, uint32_t *value)
+	(const struct sdnv_state *state, const uint32_t *value)
 {
 	/* returns true if the byte can fit into the already parsed value. */
 	/* This is independent of the value itself, but dependent on its */
@@ -30,7 +30,7 @@ static inline int sdnv_validate_byte_u32
 }
 
 static inline int sdnv_validate_byte_u8
-	(struct sdnv_state *state, uint8_t *value)
+	(const struct sdnv_state *state, const uint8_t *value)
 {
 	/* max. SDNV: 0x817F */
 	return (
@@ -40,7 +40,7 @@ static inline int sdnv_validate_byte_u8
 }
 
 static inline int sdnv_validate_byte_u16
-	(struct sdnv_state *state, uint16_t *value)
+	(const struct sdnv_state *state, const uint16_t *value)
 {
 	/* max. SDNV: 0x83FF7F */
 	return (
@@ -50,7 +50,7 @@ static inline int sdnv_validate_byte_u16
 }
 
 static inline int sdnv_validate_byte_u64
-	(struct sdnv_state *state, uint64_t *value)
+	(const struct sdnv_state *state, const uint64_t *value)
 {
 	/* max. SDNV: 0x81FFFFFFFFFFFFFFFF7F */
 	return (

@@ -5,17 +5,23 @@ set -o errexit
 set -o nounset
 set -o pipefail
 
+# NOTE: Invocation: clang-check.sh <checker> <platform> [additional-dir [...]]
+# Example: clang-check.sh "clang-tidy --use-color" "posix" "components/mycomp"
+
 DIRS=(
     components/aap
     components/aap2
     components/agents
     components/agents/posix
+    components/agents/storage
     components/bundle6
     components/bundle7
     components/cla
     components/cla/posix
+    components/cla/storage
     components/daemon
     components/platform/posix
+    components/routing/compat
     components/spp
     components/ud3tn
 )
@@ -39,6 +45,7 @@ if [[ $CHECKER == *"clang-tidy"* ]]; then
     CHECKER_CMD_ARGS="$CHECKER_CMD_ARGS -header-filter=.*"
     # False positive, see: #117, https://github.com/llvm/llvm-project/issues/40656
     CHECKER_CMD_ARGS="$CHECKER_CMD_ARGS -checks=-clang-analyzer-valist.*"
+    # NOTE: You can add directories on the commandline after the platform arg.
     TARGETS="${2:-}"
     shift
     shift
@@ -46,6 +53,7 @@ if [[ $CHECKER == *"clang-tidy"* ]]; then
 else
     echo 'Running clang-check'
     CHECKER_CMD_ARGS="$CHECKER_CMD_ARGS -analyze"
+    # NOTE: You can add directories on the commandline after the platform arg.
     TARGETS="${2:-}"
     shift
     shift
