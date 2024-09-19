@@ -29,6 +29,14 @@
 #define DEFAULT_AAP_SOCKET_FILENAME "ud3tn.socket"
 #endif // DEFAULT_AAP_SOCKET_FILENAME
 
+// Default TCP IP/port used for the AAP 2.0 interface.
+#ifndef DEFAULT_AAP2_NODE
+#define DEFAULT_AAP2_NODE "0.0.0.0"
+#endif // DEFAULT_AAP2_NODE
+#ifndef DEFAULT_AAP2_SERVICE
+#define DEFAULT_AAP2_SERVICE "4242"
+#endif // DEFAULT_AAP2_SERVICE
+
 // Filename used for the AAP 2.0 domain socket.
 #ifndef DEFAULT_AAP2_SOCKET_FILENAME
 #define DEFAULT_AAP2_SOCKET_FILENAME "ud3tn.aap2.socket"
@@ -61,6 +69,8 @@ struct ud3tn_cmdline_options {
 	char *aap_node; // e.g.: 127.0.0.1
 	char *aap_service; // e.g.: 4242
 	char *aap2_socket; // e.g.: /tmp/ud3tn.aap2.socket
+	char *aap2_node; // e.g.: 127.0.0.1
+	char *aap2_service; // e.g.: 4243
 	char *aap2_bdm_secret;
 	uint8_t bundle_version;
 	uint8_t log_level;

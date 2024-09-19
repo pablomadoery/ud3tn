@@ -317,6 +317,14 @@ aap2-test:
         - kill -TERM $UD3TN1_PID
         - echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
         - wait $UD3TN1_PID
+        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -L 4 -A '::1' -P 4243 & UD3TN2_PID=$!
+        - while ! nc -z localhost 4243; do sleep 0.1; done
+        - aap2-ping dtn://ud3tn.dtn/echo --tcp '::1' 4243 -t 1 -c 1
+        - aap2-ping dtn://ud3tn.dtn/1 --tcp '::1' 4243 -a 1 -t 1 -c 1
+        - (sleep 1 && aap2-send --tcp '::1' 4243 -a 1 --secret secret dtn://ud3tn.dtn/1 hello) & timeout -v 3 aap2-receive --tcp '::1' 4243 -a 1 --secret secret -c 1 --verify-pl hello
+        - kill -TERM $UD3TN2_PID
+        - echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
+        - wait $UD3TN2_PID
 
 ion-ipn-bpv6-interoperability-test:
     stage: functional_test

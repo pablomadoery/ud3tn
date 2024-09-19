@@ -160,8 +160,8 @@ void start_tasks(const struct ud3tn_cmdline_options *const opt)
 	aa2_cfg = aap2_agent_setup(
 		&bundle_agent_interface,
 		opt->aap2_socket,
-		NULL,
-		NULL,
+		opt->aap2_node,
+		opt->aap2_service,
 		opt->bundle_version,
 		opt->lifetime_s * 1000,
 		max_bundle_size_bytes

@@ -38,6 +38,7 @@ For simple setups with just a single node, µD3TN is ready to use with its defau
 Mandatory arguments to long options are mandatory for short options, too.
 
   -a, --aap-host HOST         IP / hostname of the application agent service
+  -A, --aap2-host HOST        IP / hostname of the AAP 2.0 service
   -b, --bp-version 6|7        bundle protocol version of bundles created via AAP
   -c, --cla CLA_OPTIONS       configure the CLA subsystem according to the
                                 syntax documented in the man page
@@ -48,6 +49,7 @@ Mandatory arguments to long options are mandatory for short options, too.
   -L, --log-level             higher or lower log level [1, 2, 3, 4] specifies more or less detailed output
   -m, --max-bundle-size BYTES bundle fragmentation threshold
   -p, --aap-port PORT         port number of the application agent service
+  -P, --aap2-port PORT        port number of the AAP 2.0 service
   -r, --status-reports        enable status reporting
   -R, --allow-remote-config   allow configuration via bundles received from CLAs
   -s, --aap-socket PATH       path to the UNIX domain socket of the application agent service

@@ -225,6 +225,12 @@
 # The default value for the `--aap-socket` argument.
 #CPPFLAGS += -DDEFAULT_AAP_SOCKET_FILENAME=\"ud3tn.socket\"
 
+# The default value for the `--aap2-host` argument.
+#CPPFLAGS += -DDEFAULT_AAP2_NODE=\"0.0.0.0\"
+
+# The default value for the `--aap2-port` argument.
+#CPPFLAGS += -DDEFAULT_AAP2_SERVICE=\"4242\"
+
 # The default value for the `--aap2-socket` argument.
 #CPPFLAGS += -DDEFAULT_AAP2_SOCKET_FILENAME=\"ud3tn.aap2.socket\"
 
