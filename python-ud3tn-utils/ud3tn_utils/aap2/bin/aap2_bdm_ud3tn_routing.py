@@ -330,6 +330,8 @@ def _calc_bundle_schedule(
     # allow to override the following for re-scheduling
     fragment_offset: int = 0,
     fragment_length: int = 0,
+    # allow to ignore the dropped contact for re-scheduling
+    ignored_contact: Optional[ContactDefinition] = None,
 ) -> FragmentDispatchSetType:
     # Main dispatch logic for a new bundle
     try:
@@ -340,85 +342,40 @@ def _calc_bundle_schedule(
     if not next_hop_contacts:
         raise ScheduleException("no next hops found")
     # Try to schedule
-    bundle_first_fragment_min_size_bytes = bid.min_frag_size_first
-    bundle_last_fragment_min_size_bytes = bid.min_frag_size_last
     frag_remaining_payload = (
         bid.payload_length if fragment_length == 0 else fragment_length
     )
     if fragment_offset == 0:
         fragment_offset = bid.fragment_offset
     logger.debug(
-        "Bundle fragmentation parameters: first_frag_min = %d, "
-        "last_frag_min = %d, pl_sz = %d",
-        bundle_first_fragment_min_size_bytes,
-        bundle_last_fragment_min_size_bytes,
+        "Calculating new next hop for Bundle %s with fragmentation parameters:"
+        "first_frag_min = %d, last_frag_min = %d, pl_sz = %d",
+        bid,
+        bid.min_frag_size_first,
+        bid.min_frag_size_last,
         frag_remaining_payload,
     )
+    cur_time = time.time()
     fragment_results: List[FragmentDispatchTupleType] = []
     for contact in sorted(next_hop_contacts, key=lambda c: c.start):
-        cur_time = time.time()
-        # Determine max. bundle size for this contact
-        contact_crcap_bytes: int = _get_cur_remaining_contact_capacity(
-            contact,
-            cur_time,
-            capmap,
-        )
-        if mbs_bytes:
-            contact_mbs_bytes = min(contact_crcap_bytes, mbs_bytes)
-        else:
-            contact_mbs_bytes = contact_crcap_bytes
-        if bundle_last_fragment_min_size_bytes == 0:
-            # "Must not fragment" bit is set
-            bundle_max_bytes: int = bundle_first_fragment_min_size_bytes
-            bundle_header_size: int = 0
-            bundle_min_size: int = bundle_first_fragment_min_size_bytes
-        else:
-            bundle_fragment_min_size_bytes = (
-                bundle_first_fragment_min_size_bytes
-                if not fragment_results
-                else bundle_last_fragment_min_size_bytes
-            )
-            bundle_max_bytes = (
-                bundle_fragment_min_size_bytes + frag_remaining_payload
-            )
-            bundle_header_size = bundle_fragment_min_size_bytes
-            # At least the headers + one byte of the payload must be
-            # transferred, except if the bundle must not be fragmented.
-            bundle_min_size = bundle_fragment_min_size_bytes + 1
-        logger.debug(
-            "Considering contact: %s (cap = %d, bms = %d, mbs = %d, now = %d)",
-            contact,
-            contact_crcap_bytes,
-            bundle_min_size,
-            contact_mbs_bytes,
-            _loop_time_to_contact_time(cur_time),
-        )
-        if contact_mbs_bytes < bundle_min_size:
+        if ignored_contact is not None and contact == ignored_contact:
+            logger.debug("Ignoring contact %s for scheduling", contact)
             continue
-        fragment_size: int = min(bundle_max_bytes, contact_mbs_bytes)
-        fragment_payload_size = (
-            fragment_size - bundle_header_size
-        )
-        logger.debug(
-            "Assigning fragment of size = %d (pl_sz = %d)",
-            fragment_size,
-            fragment_payload_size,
-        )
-        if fragment_payload_size == bid.payload_length:
-            # push the complete bundle
-            fragment_results.append((
+        try:
+            fragment_result, fragment_payload_size = _consider_contact(
                 contact,
-                bid.fragment_offset,
-                bid.payload_length,
-                fragment_size,
-            ))
-        else:
-            fragment_results.append((
-                contact,
+                cur_time,
+                capmap,
+                bid,
+                mbs_bytes,
                 fragment_offset,
-                fragment_payload_size,
-                fragment_size,
-            ))
+                fragment_length,
+                not fragment_results,
+                frag_remaining_payload,
+            )
+        except ScheduleException:
+            continue
+        fragment_results.append(fragment_result)
         fragment_offset += fragment_payload_size
         frag_remaining_payload -= fragment_payload_size
         if frag_remaining_payload <= 0:
@@ -426,6 +383,84 @@ def _calc_bundle_schedule(
     if frag_remaining_payload > 0:
         raise ScheduleException("insufficient contact volume available")
     return set(fragment_results)
+
+
+def _consider_contact(
+    contact: ContactDefinition,
+    timestamp: float,
+    capmap: Dict[ContactDefinition, Dict[BundleIDType, int]],
+    bid: BundleIDType,
+    mbs_bytes: int,
+    fragment_offset: int,
+    fragment_length: int,
+    first_fragment: bool,
+    frag_remaining_payload: int,
+) -> Tuple[FragmentDispatchTupleType, int]:
+    # Determine max. bundle size for this contact
+    contact_crcap_bytes: int = _get_cur_remaining_contact_capacity(
+        contact,
+        timestamp,
+        capmap,
+    )
+    if mbs_bytes:
+        contact_mbs_bytes = min(contact_crcap_bytes, mbs_bytes)
+    else:
+        contact_mbs_bytes = contact_crcap_bytes
+    bundle_first_fragment_min_size_bytes = bid.min_frag_size_first
+    bundle_last_fragment_min_size_bytes = bid.min_frag_size_last
+    if bundle_last_fragment_min_size_bytes == 0:
+        # "Must not fragment" bit is set
+        bundle_max_bytes: int = bundle_first_fragment_min_size_bytes
+        bundle_header_size: int = 0
+        bundle_min_size: int = bundle_first_fragment_min_size_bytes
+    else:
+        bundle_fragment_min_size_bytes = (
+            bundle_first_fragment_min_size_bytes
+            if first_fragment
+            else bundle_last_fragment_min_size_bytes
+        )
+        bundle_max_bytes = (
+            bundle_fragment_min_size_bytes + frag_remaining_payload
+        )
+        bundle_header_size = bundle_fragment_min_size_bytes
+        # At least the headers + one byte of the payload must be
+        # transferred, except if the bundle must not be fragmented.
+        bundle_min_size = bundle_fragment_min_size_bytes + 1
+    logger.debug(
+        "Considering contact: %s (cap = %d, bms = %d, mbs = %d, now = %d)",
+        contact,
+        contact_crcap_bytes,
+        bundle_min_size,
+        contact_mbs_bytes,
+        _loop_time_to_contact_time(timestamp),
+    )
+    if contact_mbs_bytes < bundle_min_size:
+        raise ScheduleException("contact not suitable")
+    fragment_size: int = min(bundle_max_bytes, contact_mbs_bytes)
+    fragment_payload_size = (
+        fragment_size - bundle_header_size
+    )
+    logger.debug(
+        "Assigning fragment of size = %d (pl_sz = %d)",
+        fragment_size,
+        fragment_payload_size,
+    )
+    if fragment_payload_size == bid.payload_length:
+        # push the complete bundle
+        frag_result = (
+            contact,
+            bid.fragment_offset,
+            bid.payload_length,
+            fragment_size,
+        )
+    else:
+        frag_result = (
+            contact,
+            fragment_offset,
+            fragment_payload_size,
+            fragment_size,
+        )
+    return frag_result, fragment_payload_size
 
 
 def _bundle_id(bdl: Bundle, bdl_disp_info: BundleDispatchInfo):
@@ -575,6 +610,11 @@ async def _reschedule_bundles(
     except asyncio.QueueEmpty:
         pass
     # 2. attempt to schedule each bid again
+    logger.debug(
+        "Re-scheduling %d bundle(s) for contact %s",
+        len(bid_set),
+        contact,
+    )
     for bid in bid_set:
         fo, fps, fs = sched_set[bid]
         try:
@@ -586,6 +626,7 @@ async def _reschedule_bundles(
                 # from sched_set, as ID is for the whole/as-received bundle!
                 fo,
                 fps,
+                ignored_contact=contact,
             )
             if len(fragment_results) == 0:
                 raise ScheduleException("no route found")
