@@ -35,6 +35,8 @@ TEST_AAP2 = os.environ.get("TEST_AAP2", "1") == "1"
 TEST_AAP2_ASYNC = TEST_AAP2 and os.environ.get("TEST_AAP2_ASYNC", "1") == "1"
 AAP2_BDM_SECRET = os.environ.get("TEST_AAP2_BDM_SECRET", None)
 
+TEST_QUERY = os.environ.get("TEST_QUERY", "0") == "1"
+
 UD3TN_EID = "dtn://ud3tn.dtn/"
 UD3TN_CONFIG_EP = UD3TN_EID + "config"
 

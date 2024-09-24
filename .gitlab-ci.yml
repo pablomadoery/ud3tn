@@ -226,7 +226,7 @@ integration-test-posix-extdispatch:
         - while ! [ -r ./ud3tn.aap2.socket ]; do sleep 0.1; done
         - aap2-bdm-ud3tn-routing --insecure-config -vv & DISPATCHER_PID=$!
         - sleep 1 # give the dispatcher some time to start
-        - pytest test/integration
+        - TEST_QUERY=1 pytest test/integration
         - CLA=tcpspp pytest test/integration
         - kill -TERM $UD3TN_PID
         - echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
