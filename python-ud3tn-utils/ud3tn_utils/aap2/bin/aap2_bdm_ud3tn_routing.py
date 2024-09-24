@@ -203,8 +203,7 @@ def _adjust_existing_contacts(
         # the existing contact is with the same next hop as the ones to add
         if contact.next_hop_node_id == next_hop_node_id:
             for contact2 in contact_set_to_add:
-                if contact != contact2 and _contact_overlaps(contact,
-                                                             contact2):
+                if _contact_overlaps(contact, contact2):
                     contacts_to_remove.add(contact)
                     contact2.reachable_eids.update(contact.reachable_eids)
     return contacts_to_remove
@@ -668,6 +667,12 @@ async def _schedule_contact(
             )
         except asyncio.TimeoutError:
             pass
+        except asyncio.CancelledError:
+            logger.debug(
+                "Bundle transmission cancelled for contact: %s",
+                contact,
+            )
+            raise
         except Exception as e:
             logger.warning(
                 "Bundle transmission failed for contact: %s; %s: %s",
@@ -682,8 +687,6 @@ async def _schedule_contact(
                 contact,
             )
             await sleep_until(end_time_loop)
-    except asyncio.CancelledError:
-        pass
     finally:
         logger.debug("Contact ended or terminated: %s", contact)
         await _reschedule_bundles(
@@ -706,6 +709,9 @@ async def _schedule_contact(
         )
         try:
             active_contacts.remove(contact)
+        except KeyError:
+            pass
+        try:
             del sched_db[contact]
         except KeyError:
             pass
@@ -935,10 +941,6 @@ async def _process_config(
     storage_agent_eid: str,
     insecure_config: bool,
 ) -> Dict[str, Set[ContactDefinition]]:
-    logger.debug(
-        "Processing new configuration message from %s",
-        adu.src_eid,
-    )
     if (BundleADUFlags.BUNDLE_ADU_WITH_BDM_AUTH not in adu.adu_flags
             and not insecure_config):
         logger.warning(
@@ -949,6 +951,12 @@ async def _process_config(
         return fwd_dict
     operation, nh_node_id, cfg_contact_set = _parse_config(
         payload.decode("utf-8"),
+    )
+    logger.debug(
+        "Processing new configuration message from %s: OP = %d, NODE = \"%s\"",
+        adu.src_eid,
+        operation,
+        nh_node_id,
     )
     if operation == 4:  # QUERY
         await _send_contacts(
@@ -974,6 +982,10 @@ async def _process_config(
         task.cancel()
         # Will delete itself!
         # del sched_db[contact]
+        try:
+            await task  # wait for task to cancel
+        except asyncio.CancelledError:
+            pass
     skipped = set()
     for contact in add_set:
         if contact in sched_db:
