@@ -17,6 +17,11 @@
         (python3.withPackages (_: [ python-ud3tn-utils ]))
       ];
 
+      networking.firewall.allowedTCPPorts = [
+        2345 # AAP ud3tn@b
+        5432 # AAP2 ud3tn@b
+      ];
+
       services.ud3tn.a = {
         enable = true;
         bdmSecretFile = "${pkgs.writeText "ud3tn-bdm-secret" "very_secure_secret"}";

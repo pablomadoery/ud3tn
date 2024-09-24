@@ -155,8 +155,6 @@ let
 
   mkPortList = _: cfg: (
     (lib.attrsets.mapAttrsToList (_: cla: (lib.mkIf cfg.enable cla.port)) (lib.attrsets.filterAttrs (_: v: v ? "port") cfg.cla))
-    ++ lib.optional (cfg.aap.port != null) cfg.aap.port
-    ++ lib.optional (cfg.aap2.port != null) cfg.aap2.port
   );
 
   mkNetworkingConfig = _: cfg: {
