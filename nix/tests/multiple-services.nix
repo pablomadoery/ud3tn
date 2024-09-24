@@ -26,12 +26,16 @@
         enable = true;
         openFirewall = true;
         aap = {
-          bpVersion = 6;
           host = "0.0.0.0";
           port = 2345;
         };
+        aap2 = {
+          host = "::0";
+          port = 5432;
+        };
         allowRemoteConfig = true;
         bdmSecretFile = "${pkgs.writeText "ud3tn-bdm-secret" "very_secure_secret"}";
+        bpVersion = 6;
         cla = {
           mtcp = {
             host = "0.0.0.0";
@@ -70,36 +74,38 @@
     ud3tnMachine.wait_for_unit("ud3tn@a.service")
     ud3tnMachine.wait_for_unit("ud3tn@b.service")
     
-    # Try to ping ud3tn@a via AAP2 UNIX socket from the ud3tn node itself
-    ud3tnMachine.succeed(
-      "aap2-ping "
-      "--socket /run/ud3tn@a/aap2.socket "
-      "-c3 "
-      "dtn://ud3tn.dtn/echo"
-    )
+    with subtest("aap2-ping"):
+      print("Try to ping ud3tn@a via AAP2 UNIX socket from the ud3tn node itself")
+      ud3tnMachine.succeed(
+        "aap2-ping "
+        "--socket /run/ud3tn@a/aap2.socket "
+        "-c3 "
+        "dtn://ud3tn.dtn/echo"
+      )
 
-    # Try to ping ud3tn@b via AAP2 UNIX socket from the ud3tn node itself
-    ud3tnMachine.succeed(
-      "aap2-ping "
-      "--socket /run/ud3tn@a/aap2.socket "
-      "-c3 "
-      "dtn://ud3tn.dtn/echo"
-    )
+      print("Try to ping ud3tn@b via AAP2 TCP socket from the client node")
+      client.succeed(
+        "aap2-ping "
+        "--tcp ud3tnMachine 5432 "
+        "-c3 "
+        "dtn://ud3tn-b.dtn/echo"
+      )
     
-    # Try to ping ud3tn@b via AAP TCP socket from the ud3tn node itself
-    ud3tnMachine.succeed(
-      "aap-ping "
-      "--tcp 127.0.0.1 2345 "
-      "-c3 "
-      "dtn://ud3tn-b.dtn/echo"
-    )
+    with subtest("aap-ping"):
+      print("Try to ping ud3tn@a via AAP UNIX socket from the ud3tn node itself")
+      ud3tnMachine.succeed(
+        "aap-ping "
+        "--socket /run/ud3tn@a/aap.socket "
+        "-c3 "
+        "dtn://ud3tn.dtn/echo"
+      )
 
-    # Try to ping ud3tn@b via AAP TCP socket from the client node
-    client.succeed(
-      "aap-ping "
-      "--tcp ud3tnMachine 2345 "
-      "-c3 "
-      "dtn://ud3tn-b.dtn/echo"
-    )
+      print("Try to ping ud3tn@b via AAP TCP socket from the client node")
+      client.succeed(
+        "aap-ping "
+        "--tcp ud3tnMachine 2345 "
+        "-c3 "
+        "dtn://ud3tn-b.dtn/echo"
+      )
   '';
 }
