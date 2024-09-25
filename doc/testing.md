@@ -70,7 +70,7 @@ OK
 
 ## Integration Tests
 
-There are several integration test scenarios which check µD3TN's behavior. For the integration tests to work, an instance of µD3TN first has to be started and the Python `venv` has to be activates. For the latter, see [python-venv.md](python-venv.md).
+There are several integration test scenarios which check µD3TN's behavior. For the integration tests to work, an instance of µD3TN first has to be started and the Python `venv` has to be activated. For the latter, see [python-venv.md](python-venv.md).
 
 **Example for POSIX:**
 
@@ -87,6 +87,8 @@ Start the integration tests in a separate terminal:
 source .venv/bin/activate
 make integration-test
 ```
+
+**Note:** The integration tests can also be run against µD3TN combined with the compatible external BDM. This is achieved by specifying the `-d, --external-dispatch` command line argument when invoking µD3TN and starting the BDM service additionally via `aap2-bdm-ud3tn-routing --insecure-config` (inside the Python virtual environment). The `--insecure-config` flag is necessary as some integration tests inject configuration commands as if they were received from an external source.
 
 ## Interoperability Tests
 

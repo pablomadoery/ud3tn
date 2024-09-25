@@ -53,6 +53,8 @@ This will launch a new instance of µD3TN with the default parameters; you will 
 
 **Note:** For modifying µD3TN's command line parameters, you can directly launch the built binary `build/posix/ud3tn`. Some information on the parameters can be retrieved via `-h` and from the [man page](./ud3tn.1) via `man -l doc/ud3tn.1`.
 
+**Note:** In release builds (via `make type=release`), it is *required* to specify an administrative *shared secret* for clients to use when configuring the system via [AAP 2.0](./aap20.md). The secret needs to be passed via an environment variable that is specified using the `-x, --bdm-secret-var` command line argument. The same secret must be provided by all clients (such as `aap2-config`), in the supplied Python tools preferably using the `--secret-var` command line argument. Configuration through AAP v1 is *disabled* in release builds and `aap-config` (note the missing character `2`) will fail, as AAP v1 cannot provide the shared secret.
+
 ## Python dependencies
 
 For getting the Python tools working, you have two options:
@@ -158,6 +160,69 @@ aap2-send --socket ud3tn-a.aap2.socket \
 This asks µD3TN instance `A` via AAP on TCP port `4242` to create and send a new bundle to `dtn://b.dtn/bundlesink` with payload data `Hello, world!`.
 
 You should see the received bundle appear in the output of `aap2-receive`.
+
+# Extended usage: AAP 2.0 forwarding services / BDMs
+
+µD3TN makes it possible to attach external services that control its link establishment and forwarding logic. A service controlling the next-hop forwarding decision for incoming bundles is called a *Bundle Dispatch Module (BDM)*. Some BDMs also control link establishment, as in the first example use case below, while others rely on additional services or manual control for setting up the links.
+
+## Enabling BDM usage when starting µD3TN
+
+For using an external BDM with µD3TN, it needs to be told that the integrated forwarding agent should not be launched. This is accomplished via the `-d, --external-dispatch` command line switch:
+
+```
+build/posix/ud3tn --external-dispatch
+```
+
+## Example case 1: Compatible deterministic first contact forwarding BDM
+
+A Python-based BDM replicating the integrated forwarding mechanism is provided in the `python-ud3tn-utils` module. It can be launched as follows:
+
+```
+aap2-bdm-ud3tn-routing
+```
+
+As soon as µD3TN and the BDM are both up and running, all usual commands and tests introduced above should work. The BDM will automatically control µD3TN's outgoing links based on the configured contacts.
+
+If µD3TN is listening on a socket other than the default, the same `--socket` argument as in other AAP 2.0 tools can be used.
+
+Enabling debug output for tracing bundle transmissions via the BDM is achieved by increasing the log output verbosity twice using `-vv`.
+
+**Note:** For running µD3TN's integration tests, the `--insecure-config` flag must be specified, which makes the BDM accept configuration from unknown sources, similarly to the `--allow-remote-config` flag of µD3TN itself.
+
+## Example case 2: Manual link control and static forwarding
+
+A second, minimal, BDM is provided, which only performs the forwarding function based on a static table (links have to be established independently of it):
+
+```
+aap2-bdm-static routing_table.json
+```
+
+The file `routing_table.json` should contain a JSON object mapping bundle destination node identifiers (strings) to next-hop node identifiers (also strings).
+
+A minimal example for forwarding all bundles destined for a node `dtn://a.dtn/` to persistent storage, injecting the JSON data via process substitution, looks as follows:
+
+```
+aap2-bdm-static <(echo '{"dtn://a.dtn/": "dtn:storage"}')
+```
+
+As with the other BDM and the µD3TN Python tools, the static forwarder accepts the usual command line arguments for changing parameters such as the AAP 2.0 interface socket.
+
+For controlling the links when using the static BDM, a dedicated service should be used. A simple tool using the AAP 2.0 interface to create and tear down links is provided as well. For example, to manually configure the link from node `A` to node `B` realized through the contact added in step 3 of the initial example in this document, the following command could be used.
+
+```
+aap2-configure-link dtn://b.dtn/ mtcp:localhost:4225
+```
+
+The link can be deleted again by adding the `-d, --delete` flag to that command.
+
+By default, `aap2-configure-link` will set the "direct" flag in µD3TN's FIB, meaning that µD3TN will not consult an attached BDM for bundles destined directly to a next-hop node (i.e. node `dtn://b.dtn` in this example). If this is not intended, the `-i, --indirect` command line flag can be specified.
+
+## Securing the AAP 2.0 interaction
+
+In productive use cases, the AAP 2.0 interface should be secured against untrusted clients in two ways:
+
+1. The AAP 2.0 socket itself should be protected. As no transport security (e.g. TLS) is implemented, AAP 2.0 is currently vulnerable against man-in-the-middle attacks, as long as they are possible. This is why a local POSIX IPC socket connection should be preferred. Moreover, the socket should be protected by assigning file system permissions that are as restrictive as possible.
+2. Privileged functions of AAP 2.0 (e.g., controlling the FIB, bundle forwarding decisions, and contact configuration in BDMs) should be secured by setting an administrative shared secret via µD3TN's `-x, --bdm-secret-var` command line argument. This prevents unauthorized clients (that do not provide the shared secret) from performing privileged functions -- such clients may then only send and receive bundles. The secret value must be provided by all AAP 2.0 clients performing privileged functions. In release builds of µD3TN specifying a secret is mandatory.
 
 # Closing remarks
 

@@ -110,6 +110,7 @@ To ensure a lively connection or proactively test its status, when using TCP for
 
 - **Issued by:** Client (app.) == Responder; not as individual message; part of `AAPResponse`
 - **Valid in connection states:** Authenticated Passive Client (as response from the Client)
+- **Remarks:** This also specifies parameters for bundle fragmentation, i.e., a fragment offset and fragment length per identified next hop.
 
 ### Bundle (data structure)
 
@@ -164,6 +165,8 @@ It stores the following fields for each entry:
     - 1st version: Next-hop Node ID (an EID)
     - FUTURE EXTENSION: EID wildcard option, EID regex or globs
     - FUTURE EXTENSION: other filters based on bundle headers and extension blocks
+- Flags (how a matching entry should be treated):
+    - `FIB_ENTRY_FLAG_DIRECT`: the link should be used directly for forwarding bundles, without first consulting a forwarding agent or BDM
 - List of outgoing CLA links (1st version: single-element "list"):
     - CLA address including CLA type/handle
     - Link status: see `enum LinkStatus` in the `Link` message
@@ -179,7 +182,7 @@ The FIB in the first version is implemented as a hash table mapping EIDs of the 
 
 ## Bundle Storage Considerations
 
-The persistent bundle storage will be realized as a _special CLA_ that is used as a "default gateway" by the BPA.
+The persistent bundle storage is realized as a _special CLA_ that is used as a "default gateway" by the BPA (more precisely, by the forwarding logic or BDM).
 The storage itself also has a node ID and is, thus, a _bundle node_ from the perspective of the BPA, which allows for high flexibility, reduced implementation effort, and interesting future extension opportunities (e.g. delegating storage to another "real" node and making the used "bundle requests" a routing feature).
 Note that using a bundle storage only makes sense if a Bundle Dispatcher Module (BDM) is connected, as stored bundles need to be proactively called from storage by the BDM.
 
@@ -196,23 +199,19 @@ Note that using a bundle storage only makes sense if a Bundle Dispatcher Module 
 **Storage interface:**
 
 - The interface of the storage is provided via messages contained in bundles addressed to its EID. In the first version, the storage will _not_ answer the calls.
-- All operations on the bundle storage take a filter that specify bundle metadata and the pattern (for each specified metadata field) that must match. This allows for maximum flexibility. It is expected that the storage leverages a database engine that can handle the filters natively. In the first version, the filter shall simply be a destination EID pattern.
+- All operations on the bundle storage take a filter that specifies bundle metadata and the pattern (for each specified metadata field) that must match. This allows for maximum flexibility. It is expected that the storage leverages a database engine that can handle the filters natively. In the first version, the filter can either be a destination EID pattern or a "compound bundle ID" identifying a specific bundle through a combination of header fields (source EID, creation timestamp, sequence number, fragment offset, and payload length).
 
 ---
 
-## Fragmentation
+## Fragmentation and Replication
 
-In the first version, fragmentation will not be supported. There are three ways for supporting bundle fragmentation in the future:
-
-1. Making it a sole feature of the bundle storage. In this case, the storage can be instructed to fragment a specified bundle (or bundles matching a specified filter) into parts of a specified maximum size. This, however, requires bundle handling logic and awareness of the inner structure of bundles in the storage.
-2. Making it a "special dispatch operation". This can be realized in either a one-step or two-step manner: Either the `DispatchResult` is made to return a list of fragments including their next hops or (simpler) it just returns a "fragmentation needed" flag and a target size for the fragments and µD3TN will trigger the dispatcher *again* after performing the fragmentation.
-3. Implementing reactive fragmentation in the CLA subsystem: When a connection terminates or a CLA otherwise decides to fragment a bundle, the part that was already sent and the rest of the bundle are split in memory and the Bundle Processor is informed afterward about the two new fragments. In response, the remainder of the reactively-fragmented bundle is passed through the forwarding logic again.
+The fragmentation and replication of bundles are implemented natively in AAP 2.0 through the `DispatchResult` message: For every node in the list of next hops, the BDM can specify a fragment offset and fragment length. This means that a bundle can be split into multiple arbitrary fragments and the same fragments can be distributed among multiple hops concurrently at the discretion of the BDM.
 
 ---
 
 ## Example AAP 2.0 Interactions
 
-This section documents some example interactions possible via AAP 2.0 integrated with the anticipated storage infrastructure, in the form of sequence diagrams.
+This section documents some example interactions possible via AAP 2.0 integrated with the storage infrastructure, in the form of sequence diagrams.
 
 **BDM interaction initiating a link and dispatching bundles from storage:**
 

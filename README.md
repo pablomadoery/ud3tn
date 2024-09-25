@@ -74,16 +74,16 @@ Default arguments and internal settings such as storage, routing, and connection
 
 ### Configure contacts with other µD3TN / BP nodes
 
-µD3TN performs its bundle forwarding decisions based on _contacts_, which are associated with a specific bundle _node_. Each instance accepts bundles addressed to `dtn://<ud3tn-node-name>/config` or `ipn:<ud3tn-node-number>.9000` (by default, only via AAP) and parses them according to the specification documented at [`doc/contacts_data_format.md`](doc/contacts_data_format.md). To sum it up, a contact can be used to configure:
+µD3TN performs its bundle forwarding decisions based on _contacts_, which are associated with a specific bundle _node_. Each instance accepts bundles addressed to `dtn://<ud3tn-node-name>/config` or `ipn:<ud3tn-node-number>.9000` (by default, only via AAP or AAP 2.0) and parses them according to the specification documented at [`doc/contacts_data_format.md`](doc/contacts_data_format.md). To sum it up, the interface can be used to configure:
 
-- start and end time (optional),
-- data rate (optional),
-- reliability of the contact (optional), and
-- whether the bundle node can reach other nodes during this specific contact (list of EID, optional).
+- which next-hop bundle nodes are available,
+- the CLA address through which each next-hop node can be contacted,
+- start and end time of contacts with the node (optional),
+- data rate during each contact (optional), and
+- which other nodes the bundle node can reach in general and during a specific contact (list of EIDs, optional).
 
-Nodes themselves can be configured (added / removed) via the same syntax and interface.
-
-This repository includes convenient python tools that can be used after [preparing the python environment](doc/python-venv.md) to [configure contacts](python-ud3tn-utils/ud3tn_utils/aap/bin/aap_config.py).
+This repository includes convenient python tools that can be used after [preparing the python environment](doc/python-venv.md) to [configure contacts](python-ud3tn-utils/ud3tn_utils/aap2/bin/aap2_config.py).
+See also the [**Quick Start Guide**](doc/posix_quick_start_guide.md) for some hands-on examples.
 
 ### Leverage AAP to make applications delay and disruption tolerant
 
