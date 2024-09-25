@@ -47,6 +47,7 @@ from ud3tn_utils.storage_agent import (
 )
 from ud3tn_utils.aap2.bin.helpers import (
     add_common_parser_arguments,
+    add_keepalive_parser_argument,
     get_secret_from_args,
     initialize_logger,
     DEFAULT_CONFIG_AGENT_ID_DTN,
@@ -1082,6 +1083,8 @@ async def run_compat_bdm(
             fwd_dict.update(fwd_dict_new)
         elif msg.WhichOneof("msg") == "link":
             _update_link_info(flsm, msg.link)
+        elif msg.WhichOneof("msg") == "keepalive":
+            response_status = ResponseStatus.RESPONSE_STATUS_ACK
         else:
             logger.debug("Received message with field '%s' set, discarding.",
                          msg.WhichOneof("msg"))
@@ -1100,6 +1103,7 @@ async def execute_bdm(
     storage_node_id: str,
     prevent_loops: bool,
     insecure_config: bool,
+    keepalive_seconds: int,
 ):
     async with aap2_sub_client, aap2_rpc_client:
         is_ipn = aap2_sub_client.is_ipn_eid
@@ -1113,6 +1117,7 @@ async def execute_bdm(
             subscribe=True,
             secret=secret,
             auth_type=AuthType.AUTH_TYPE_FIB_AND_DISPATCH,
+            keepalive_seconds=keepalive_seconds,
         )
         await aap2_rpc_client.configure(
             agentid or default_config_agent_id,
@@ -1145,6 +1150,7 @@ def main():
         ),
     )
     add_common_parser_arguments(parser)
+    add_keepalive_parser_argument(parser)
     parser.add_argument(
         "--storage-agent-eid",
         default=None,
@@ -1188,6 +1194,7 @@ def main():
         args.storage_node_id,
         args.prevent_loops,
         args.insecure_config,
+        args.keepalive_seconds,
     ))
 
 
