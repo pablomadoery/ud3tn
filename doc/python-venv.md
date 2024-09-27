@@ -19,7 +19,7 @@ make virtualenv
 The location of the virtualenv directory can be controlled with the `VENV`
 parameter. The default directory is `.venv/`.
 
-```bash
+```sh
 make VENV=path/to/venv virtualenv
 ```
 
@@ -28,7 +28,7 @@ the virtualenv Python interpreter to the `PATH` variable. Alternatively,
 environment switcher like `direnv` (see below) or `virtualenvwrapper` can be
 used.
 
-```bash
+```sh
 source .venv/bin/activate
 ```
 
@@ -48,7 +48,7 @@ environment, e.g., if you want it to use another path.
 In this case, create and `activate` a new virtual environment using the method
 of your choice and then install the dependencies:
 
-```bash
+```sh
 make update-virtualenv
 ```
 

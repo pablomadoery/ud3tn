@@ -164,7 +164,7 @@ Beside the µD3TN daemon binary, two types of library can be built using `make p
 
 For changes to the Protobuf definitions for AAP 2.0 and the storage agent, you may want to re-generate the corresponding C headers and Python modules. This can be done via:
 
-```
+```sh
 # For AAP 2.0
 make aap2-proto-headers
 # For the storage agent

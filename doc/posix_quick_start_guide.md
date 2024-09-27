@@ -26,7 +26,7 @@ Apart from that, you need an up-to-date version of **Python 3** including **pip*
 
 Apart from installing the dependencies, you need the µD3TN code. You can pull it from Git as follows (replace `vX.Y.Z` by the [version](https://gitlab.com/d3tn/ud3tn/-/releases) you want to use):
 
-```
+```sh
 git clone https://gitlab.com/d3tn/ud3tn.git
 cd ud3tn
 git checkout vX.Y.Z
@@ -37,7 +37,7 @@ git submodule update --init --recursive
 
 Build µD3TN as follows:
 
-```
+```sh
 make posix
 ```
 
@@ -45,7 +45,7 @@ Given your toolchain is working properly, the command should complete without an
 
 You can now run µD3TN as follows:
 
-```
+```sh
 make run-posix
 ```
 
@@ -79,7 +79,7 @@ We will use two µD3TN instances with two different identifiers for the node (No
 
 Open a new shell in the µD3TN base directory and launch instance `A` as follows:
 
-```
+```sh
 build/posix/ud3tn --node-id dtn://a.dtn/ --aap-port 4242 --aap2-socket ud3tn-a.aap2.socket --cla "mtcp:*,4224"
 ```
 
@@ -89,7 +89,7 @@ This will tell µD3TN to run with Node ID `dtn://a.dtn/`, generate bundles using
 
 Open _another_ shell and launch instance `B` as follows:
 
-```
+```sh
 build/posix/ud3tn --node-id dtn://b.dtn/ --aap-port 4243 --aap2-socket ud3tn-b.aap2.socket --cla "mtcp:*,4225"
 ```
 
@@ -111,7 +111,7 @@ Make sure you have activated the Python virtual environment or made available th
 
 Open a third shell and configure a contact from `A` to `B`:
 
-```
+```sh
 aap2-config --socket ud3tn-a.aap2.socket \
     --schedule 1 3600 100000 \
     dtn://b.dtn/ mtcp:localhost:4225
@@ -137,7 +137,7 @@ Note the following:
 
 For sending bundles over the now-established link, first attach a receiver to instance `B`:
 
-```
+```sh
 aap2-receive --socket ud3tn-b.aap2.socket --agentid bundlesink
 ```
 
@@ -151,7 +151,7 @@ Now we are finally ready to send a bundle!
 
 Open another terminal and send a new bundle via AAP to instance `A`:
 
-```
+```sh
 aap2-send --socket ud3tn-a.aap2.socket \
     dtn://b.dtn/bundlesink \
     'Hello, world!'
@@ -169,7 +169,7 @@ You should see the received bundle appear in the output of `aap2-receive`.
 
 For using an external BDM with µD3TN, it needs to be told that the integrated forwarding agent should not be launched. This is accomplished via the `-d, --external-dispatch` command line switch:
 
-```
+```sh
 build/posix/ud3tn --external-dispatch
 ```
 
@@ -177,7 +177,7 @@ build/posix/ud3tn --external-dispatch
 
 A Python-based BDM replicating the integrated forwarding mechanism is provided in the `python-ud3tn-utils` module. It can be launched as follows:
 
-```
+```sh
 aap2-bdm-ud3tn-routing
 ```
 
@@ -193,7 +193,7 @@ Enabling debug output for tracing bundle transmissions via the BDM is achieved b
 
 A second, minimal, BDM is provided, which only performs the forwarding function based on a static table (links have to be established independently of it):
 
-```
+```sh
 aap2-bdm-static routing_table.json
 ```
 
@@ -201,7 +201,7 @@ The file `routing_table.json` should contain a JSON object mapping bundle destin
 
 A minimal example for forwarding all bundles destined for a node `dtn://a.dtn/` to persistent storage, injecting the JSON data via process substitution, looks as follows:
 
-```
+```sh
 aap2-bdm-static <(echo '{"dtn://a.dtn/": "dtn:storage"}')
 ```
 
@@ -209,7 +209,7 @@ As with the other BDM and the µD3TN Python tools, the static forwarder accepts 
 
 For controlling the links when using the static BDM, a dedicated service should be used. A simple tool using the AAP 2.0 interface to create and tear down links is provided as well. For example, to manually configure the link from node `A` to node `B` realized through the contact added in step 3 of the initial example in this document, the following command could be used.
 
-```
+```sh
 aap2-configure-link dtn://b.dtn/ mtcp:localhost:4225
 ```
 
