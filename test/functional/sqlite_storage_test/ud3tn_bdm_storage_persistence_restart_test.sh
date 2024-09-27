@@ -12,8 +12,20 @@ exit_handler_2() {
     cd "$UD3TN_DIR"
 
     kill -TERM $DISPATCHER_PID || true
+    sleep 0.1
+    kill -TERM $UD3TN12_PID || true
+    kill -TERM $UD3TN2_PID || true
 
     sleep 0.2
+    echo
+    echo ">>> UD3TN1 LOGFILE"
+    cat "$TEST_DIR/ud3tn1.log" || true
+    echo
+    echo ">>> UD3TN2 LOGFILE"
+    cat "$TEST_DIR/ud3tn2.log" || true
+    echo
+    echo ">>> UD3TN1 (re-launched) LOGFILE"
+    cat "$TEST_DIR/ud3tn1_2.log" || true
     echo
     echo ">>> BDM1 LOGFILE"
     cat "$TEST_DIR/bdm1.log" || true
@@ -21,7 +33,10 @@ exit_handler_2() {
     echo ">>> BDM2 LOGFILE"
     cat "$TEST_DIR/bdm2.log" || true
 
-    exit_handler
+    echo
+    echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
+    wait $UD3TN12_PID
+    wait $UD3TN2_PID
 }
 
 aap2-bdm-ud3tn-routing -vv > "$TEST_DIR/bdm1.log" 2>&1 &
@@ -37,10 +52,11 @@ sleep 1 # give the BDM some time to process the bundle
 kill -TERM $DISPATCHER_PID
 wait $DISPATCHER_PID || true
 kill -TERM $UD3TN1_PID
+echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
 wait $UD3TN1_PID
 
-"$UD3TN_DIR/build/posix/ud3tn" -L 4 --external-dispatch -e "dtn://ud3tn1.dtn/" $CLA_CONFIG > "$TEST_DIR/ud3tn1.log" 2>&1 &
-UD3TN1_PID=$!
+ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 "$UD3TN_DIR/build/posix/ud3tn" -L 4 --external-dispatch -e "dtn://ud3tn1.dtn/" $CLA_CONFIG > "$TEST_DIR/ud3tn1_2.log" 2>&1 &
+UD3TN12_PID=$!
 sleep 1 # give uD3TN some time to start
 
 aap2-bdm-ud3tn-routing -vv > "$TEST_DIR/bdm2.log" 2>&1 &
