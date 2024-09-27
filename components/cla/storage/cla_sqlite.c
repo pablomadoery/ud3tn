@@ -309,9 +309,12 @@ static enum ud3tn_result sqlite_terminate(struct cla_config *config)
 	hal_queue_push_to_back(sqlite_config->link->agent_queue, &cmd);
 
 	// Close database connection
-	sqlite3_close(sqlite_config->link->rx_db);
-	sqlite3_close(sqlite_config->link->tx_db);
-	sqlite3_close(sqlite_config->agent->db);
+	if (sqlite3_close(sqlite_config->link->rx_db) != SQLITE_OK)
+		LOG_INFO("SQLiteCLA: Error terminating RX DB connection!");
+	if (sqlite3_close(sqlite_config->link->tx_db) != SQLITE_OK)
+		LOG_INFO("SQLiteCLA: Error terminating TX DB connection!");
+	if (sqlite3_close(sqlite_config->agent->db) != SQLITE_OK)
+		LOG_INFO("SQLiteCLA: Error terminating agent DB connection!");
 
 	// Cleanup allocated resources
 	cla_link_wait_cleanup(&sqlite_config->link->base);
@@ -496,7 +499,7 @@ static enum cla_begin_packet_result sqlite_begin_packet(
 			"SQLiteCLA: Failed to finalize INSERT statement: %s",
 			sqlite3_errmsg(db)
 		);
-		goto rollback;
+		goto rollback_nofinalize;
 	}
 
 	/* Open the bundle blob to write the data incrementally when the sqlite_send_packet_data
@@ -512,14 +515,15 @@ static enum cla_begin_packet_result sqlite_begin_packet(
 			"SQLiteCLA: Failed opening blob for writing bundle %p",
 			bundle
 		);
-		goto rollback;
+		goto rollback_nofinalize;
 	}
 
 	rv = CLA_BEGIN_PACKET_OK;
 	return rv;
 
 rollback:
-	sqlite3_clear_bindings(stmt);
+	sqlite3_finalize(stmt);
+rollback_nofinalize:
 	sqlite_bundle_blob_reset(&sqlite_link->send_bundle_blob);
 	if (sqlite3_exec(db, "ROLLBACK TRANSACTION;", NULL, NULL, NULL) != SQLITE_OK)
 		LOGF_ERROR("SQLiteCLA: Failed to ROLLBACK TRANSACTION: %s", sqlite3_errmsg(db));
@@ -654,7 +658,7 @@ static enum ud3tn_result prepare_id_filter_statement(
 			"SQLiteCLA: Failed to bind source column: %s",
 			sqlite3_errmsg(db)
 		);
-		sqlite3_clear_bindings(stmt);
+		sqlite3_finalize(stmt);
 		return UD3TN_FAIL;
 	}
 
@@ -663,7 +667,7 @@ static enum ud3tn_result prepare_id_filter_statement(
 			"SQLiteCLA: Failed to bind creation_timestamp column: %llu",
 			sqlite3_errmsg(db)
 		);
-		sqlite3_clear_bindings(stmt);
+		sqlite3_finalize(stmt);
 		return UD3TN_FAIL;
 	}
 
@@ -672,7 +676,7 @@ static enum ud3tn_result prepare_id_filter_statement(
 			"SQLiteCLA: Failed to bind sequence_number column: %llu",
 			sqlite3_errmsg(db)
 		);
-		sqlite3_clear_bindings(stmt);
+		sqlite3_finalize(stmt);
 		return UD3TN_FAIL;
 	}
 
@@ -681,7 +685,7 @@ static enum ud3tn_result prepare_id_filter_statement(
 			"SQLiteCLA: Failed to bind fragment_offset column: %llu",
 			sqlite3_errmsg(db)
 		);
-		sqlite3_clear_bindings(stmt);
+		sqlite3_finalize(stmt);
 		return UD3TN_FAIL;
 	}
 
@@ -690,7 +694,7 @@ static enum ud3tn_result prepare_id_filter_statement(
 			"SQLiteCLA: Failed to bind payload_length column: %llu",
 			sqlite3_errmsg(db)
 		);
-		sqlite3_clear_bindings(stmt);
+		sqlite3_finalize(stmt);
 		return UD3TN_FAIL;
 	}
 
@@ -729,7 +733,7 @@ static enum ud3tn_result prepare_metadata_filter_statement(
 			"SQLiteCLA: Failed to bind destination column: %s",
 			sqlite3_errmsg(db)
 		);
-		sqlite3_clear_bindings(stmt);
+		sqlite3_finalize(stmt);
 		return UD3TN_FAIL;
 	}
 
@@ -860,14 +864,19 @@ static enum ud3tn_result sqlite_read(
 	size_t length,
 	size_t *bytes_read)
 {
-	struct sqlite_link *sqlite_link = (struct sqlite_link *)link;
-	sqlite3 *db = sqlite_link->rx_db;
-	struct sqlite_bundle_blob *read_bundle_blob = &sqlite_link->read_bundle_blob;
+	struct sqlite_link *const sqlite_link = (struct sqlite_link *)link;
+	sqlite3 *const db = sqlite_link->rx_db;
+	struct sqlite_bundle_blob *const read_bundle_blob = (
+		&sqlite_link->read_bundle_blob
+	);
 
 	// Check queue for new commands if no SELECT statement is in progress.
 	if (!sqlite_link->select_stmt) {
 		struct cla_sqlite_command cmd;
-		enum agent_queue_receive_result cmd_type = agent_queue_receive(sqlite_link, &cmd);
+		const enum agent_queue_receive_result cmd_type = agent_queue_receive(
+			sqlite_link,
+			&cmd
+		);
 
 		// Early return on error or termination signal
 		if (cmd_type == AGENT_QUEUE_RECEIVE_FAIL)
@@ -876,7 +885,10 @@ static enum ud3tn_result sqlite_read(
 			return UD3TN_OK;
 
 		// BEGIN TRANSACTION and prepare SELECT statement
-		enum ud3tn_result res = begin_select_transation(sqlite_link, &cmd);
+		const enum ud3tn_result res = begin_select_transation(
+			sqlite_link,
+			&cmd
+		);
 
 		// Free StorageCall
 		pb_release(StorageCall_fields, &cmd.storage_call);
@@ -888,22 +900,33 @@ static enum ud3tn_result sqlite_read(
 
 	// If no read operation is in progress, the next row for the current statement is queried
 	if (!read_bundle_blob->blob) {
-		int sqlite_step_result = sqlite3_step(sqlite_link->select_stmt);
+		const int sqlite_step_result = sqlite3_step(
+			sqlite_link->select_stmt
+		);
 
 		if (sqlite_step_result == SQLITE_DONE)
 			// If there are no more rows to read, end transaction and return
 			return end_select_transaction(sqlite_link);
 		else if (sqlite_step_result != SQLITE_ROW) {
+			LOGF_ERROR(
+				"SQLiteCLA: Invalid step result (%d), terminating read",
+				sqlite_step_result
+			);
+			sqlite3_finalize(sqlite_link->select_stmt);
 			rollback_select_transaction(sqlite_link);
 			return UD3TN_FAIL;
 		}
 
 		// Open the next Bundle BLOB of the ongoing SELECT statement
-		sqlite3_int64 row_id = sqlite3_column_int64(sqlite_link->select_stmt, 0);
+		const sqlite3_int64 row_id = sqlite3_column_int64(
+			sqlite_link->select_stmt,
+			0
+		);
 
 		if (sqlite_bundle_blob_open(
 			db, row_id, 0, read_bundle_blob
 		) != UD3TN_OK) {
+			sqlite3_finalize(sqlite_link->select_stmt);
 			rollback_select_transaction(sqlite_link);
 			return UD3TN_FAIL;
 		}
@@ -919,6 +942,7 @@ static enum ud3tn_result sqlite_read(
 			length, INT_MAX
 		);
 		sqlite_bundle_blob_close(db, read_bundle_blob);
+		sqlite3_finalize(sqlite_link->select_stmt);
 		rollback_select_transaction(sqlite_link);
 		return UD3TN_FAIL;
 	}
@@ -935,6 +959,7 @@ static enum ud3tn_result sqlite_read(
 			sqlite3_errmsg(db)
 		);
 		sqlite_bundle_blob_close(db, read_bundle_blob);
+		sqlite3_finalize(sqlite_link->select_stmt);
 		rollback_select_transaction(sqlite_link);
 		return UD3TN_FAIL;
 	}
