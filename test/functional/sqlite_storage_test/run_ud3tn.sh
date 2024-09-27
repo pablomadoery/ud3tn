@@ -11,7 +11,8 @@ exit_handler() {
     kill -TERM $UD3TN1_PID || true
     kill -TERM $UD3TN2_PID || true
 
-    sleep 1
+    sleep 0.2
+    echo
     echo ">>> UD3TN1 LOGFILE"
     cat "$TEST_DIR/ud3tn1.log" || true
     echo
