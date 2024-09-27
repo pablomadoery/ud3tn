@@ -402,6 +402,8 @@ static enum cla_begin_packet_result sqlite_begin_packet(
 
 	LOGF_DEBUG("SQLiteCLA: Storing bundle %p with destination %s", bundle, bundle->destination);
 
+	enum cla_begin_packet_result rv = CLA_BEGIN_PACKET_FAIL;
+
 	struct sqlite_link *sqlite_link = (struct sqlite_link *)link;
 	sqlite3 *db = sqlite_link->tx_db;
 	sqlite3_stmt *stmt;
@@ -471,8 +473,23 @@ static enum cla_begin_packet_result sqlite_begin_packet(
 		goto rollback;
 	}
 
-	if (sqlite3_step(stmt) != SQLITE_DONE)
+	const int exec_result = sqlite3_step(stmt);
+
+	if (exec_result != SQLITE_DONE) {
+		if (exec_result == SQLITE_CONSTRAINT) {
+			LOGF_DEBUG(
+				"SQLiteCLA: Bundle %p exists in storage already",
+				bundle
+			);
+			rv = CLA_BEGIN_PACKET_DONE;
+		} else {
+			LOGF_WARN(
+				"SQLiteCLA: Error executing SQL statement for bundle %p",
+				bundle
+			);
+		}
 		goto rollback;
+	}
 
 	if (sqlite3_finalize(stmt) != SQLITE_OK) {
 		LOGF_ERROR(
@@ -490,10 +507,16 @@ static enum cla_begin_packet_result sqlite_begin_packet(
 		sqlite3_last_insert_rowid(db),
 		1,
 		&sqlite_link->send_bundle_blob
-	) != UD3TN_OK)
+	) != UD3TN_OK) {
+		LOGF_WARN(
+			"SQLiteCLA: Failed opening blob for writing bundle %p",
+			bundle
+		);
 		goto rollback;
+	}
 
-	return CLA_BEGIN_PACKET_OK;
+	rv = CLA_BEGIN_PACKET_OK;
+	return rv;
 
 rollback:
 	sqlite3_clear_bindings(stmt);
@@ -501,7 +524,7 @@ rollback:
 	if (sqlite3_exec(db, "ROLLBACK TRANSACTION;", NULL, NULL, NULL) != SQLITE_OK)
 		LOGF_ERROR("SQLiteCLA: Failed to ROLLBACK TRANSACTION: %s", sqlite3_errmsg(db));
 
-	return CLA_BEGIN_PACKET_FAIL;
+	return rv;
 }
 
 static enum ud3tn_result sqlite_send_packet_data(
