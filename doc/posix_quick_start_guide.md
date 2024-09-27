@@ -80,7 +80,9 @@ We will use two µD3TN instances with two different identifiers for the node (No
 Open a new shell in the µD3TN base directory and launch instance `A` as follows:
 
 ```sh
-build/posix/ud3tn --node-id dtn://a.dtn/ --aap-port 4242 --aap2-socket ud3tn-a.aap2.socket --cla "mtcp:*,4224"
+build/posix/ud3tn --node-id dtn://a.dtn/ \
+    --aap-port 4242 --aap2-socket ud3tn-a.aap2.socket \
+    --cla "mtcp:*,4224"
 ```
 
 This will tell µD3TN to run with Node ID `dtn://a.dtn/`, generate bundles using version `7` (BPbis / BPv7), use TCP and port `4242` for [AAP](./ud3tn_aap.md) and listen on TCP port `4224` with the MTCP CLA.
@@ -90,7 +92,9 @@ This will tell µD3TN to run with Node ID `dtn://a.dtn/`, generate bundles using
 Open _another_ shell and launch instance `B` as follows:
 
 ```sh
-build/posix/ud3tn --node-id dtn://b.dtn/ --aap-port 4243 --aap2-socket ud3tn-b.aap2.socket --cla "mtcp:*,4225"
+build/posix/ud3tn --node-id dtn://b.dtn/ \
+    --aap-port 4243 --aap2-socket ud3tn-b.aap2.socket \
+    --cla "mtcp:*,4225"
 ```
 
 You see that we have just incremented the port numbers by one to avoid a collision.
