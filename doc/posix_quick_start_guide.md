@@ -75,7 +75,7 @@ We will use two µD3TN instances with two different identifiers for the node (No
 - Instance `A` with Node ID `dtn://a.dtn/`, with MTCP listening on TCP port `4224` and application agent 2 listening on socket `ud3tn-a.aap2.socket`
 - Instance `B` with Node ID `dtn://b.dtn/`, with MTCP listening on TCP port `4225` and application agent 2 listening on socket `ud3tn-b.aap2.socket`
 
-### Step 1 {-}
+### Step 1
 
 Open a new shell in the µD3TN base directory and launch instance `A` as follows:
 
@@ -85,7 +85,7 @@ build/posix/ud3tn --node-id dtn://a.dtn/ --aap-port 4242 --aap2-socket ud3tn-a.a
 
 This will tell µD3TN to run with Node ID `dtn://a.dtn/`, generate bundles using version `7` (BPbis / BPv7), use TCP and port `4242` for [AAP](./ud3tn_aap.md) and listen on TCP port `4224` with the MTCP CLA.
 
-### Step 2 {-}
+### Step 2
 
 Open _another_ shell and launch instance `B` as follows:
 
@@ -107,7 +107,7 @@ In its default configuration (that can be changed via the `--allow-remote-config
 To simplify the configuration process, we provide a Python tool for configuration.
 Make sure you have activated the Python virtual environment or made available the `pyd3tn` and `ud3tn-utils` packages in another way.
 
-### Step 3 {-}
+### Step 3
 
 Open a third shell and configure a contact from `A` to `B`:
 
@@ -133,7 +133,7 @@ Note the following:
 
 ## Attach a receiving application
 
-### Step 4 {-}
+### Step 4
 
 For sending bundles over the now-established link, first attach a receiver to instance `B`:
 
@@ -147,7 +147,7 @@ This requests µD3TN instance `B` via AAP on TCP port `4243` to register a new a
 
 Now we are finally ready to send a bundle!
 
-### Step 5 {-}
+### Step 5
 
 Open another terminal and send a new bundle via AAP to instance `A`:
 
