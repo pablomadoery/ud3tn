@@ -87,6 +87,8 @@ build/posix/ud3tn --node-id dtn://a.dtn/ \
 
 This will tell µD3TN to run with Node ID `dtn://a.dtn/`, generate bundles using version `7` (BPbis / BPv7), use TCP and port `4242` for [AAP](./ud3tn_aap.md) and listen on TCP port `4224` with the MTCP CLA.
 
+**Note:** You can increase output verbosity ("debug mode") by adding the `-L 4` argument to the `ud3tn` command line. This can be handy when you want to trace the transmission and reception of individual bundles.
+
 ### Step 2
 
 Open _another_ shell and launch instance `B` as follows:
@@ -227,6 +229,41 @@ In productive use cases, the AAP 2.0 interface should be secured against untrust
 
 1. The AAP 2.0 socket itself should be protected. As no transport security (e.g. TLS) is implemented, AAP 2.0 is currently vulnerable against man-in-the-middle attacks, as long as they are possible. This is why a local POSIX IPC socket connection should be preferred. Moreover, the socket should be protected by assigning file system permissions that are as restrictive as possible.
 2. Privileged functions of AAP 2.0 (e.g., controlling the FIB, bundle forwarding decisions, and contact configuration in BDMs) should be secured by setting an administrative shared secret via µD3TN's `-x, --bdm-secret-var` command line argument. This prevents unauthorized clients (that do not provide the shared secret) from performing privileged functions -- such clients may then only send and receive bundles. The secret value must be provided by all AAP 2.0 clients performing privileged functions. In release builds of µD3TN specifying a secret is mandatory.
+
+The straight-forward approach is to:
+
+- build µD3TN with `make type=release`,
+- run it as an unprivileged user from a protected directory,
+- use the (default) POSIX IPC socket, and
+- specify a long, random secret via `--bdm-secret-var`.
+
+## Persistent Storage
+
+Since version v0.14.0, µD3TN supports persistently storing bundles in a SQLite database. This is realized in the implementation using a special "storage CLA" -- see the [corresponding documentation](sqlite-storage.md) for details.
+
+While the integrated minimal routing logic only uses the system memory (also for performance reasons), the persistent storage system is automatically used by the deterministic first contact forwarding BDM (see _example case 1_ above).
+
+By default, the storage CLA is configured such that it uses an in-memory storage adapter. For using a file on disk, launch µD3TN with a filename specified in the `sqlite` CLA configuration:
+
+```sh
+build/posix/ud3tn --node-id dtn://a.dtn/ \
+    --aap-port 4242 --aap2-socket ud3tn-a.aap2.socket \
+    --external-dispatch \
+    --cla "sqlite:bundle_storage.sqlite;mtcp:*,4224"
+# and do not forget to start the external BDM
+aap2-bdm-ud3tn-routing --socket ud3tn-a.aap2.socket
+```
+
+You can now configure contacts and send bundles as usual. As long as bundles are sheduled for a future contact, they will be kept in the persistent storage.
+If the services are restarted while bundles are still in storage, the bundles have to be re-scheduled _after applying all necessary configuration_ (e.g. scheduling contacts) again.
+
+Recall bundles [as documented for the SQLite storage](sqlite-storage.md):
+
+```sh
+aap2-storage-agent --socket ud3tn-a.aap2.socket \
+    --storage-agent-eid "dtn://a.dtn/sqlite" \
+    push --dest-eid-glob "*"
+```
 
 # Closing remarks
 
