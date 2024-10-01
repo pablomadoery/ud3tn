@@ -17,7 +17,7 @@ For patches or pull requests to be accepted, _all_ of the below-listed tests hav
 
 Most of the available compiler warnings are turned on automatically in the Makefile. This usually gives already an indication of some obvious problems in new code. To check that there are no problems compiling µD3TN for various platforms, the following commands should be run:
 
-```
+```sh
 make clean && make posix type=debug werror=yes
 make clean && make posix type=release werror=yes
 make clean && make posix TOOLCHAIN=clang werror=yes
@@ -27,7 +27,7 @@ make clean && make posix TOOLCHAIN=clang werror=yes
 
 Clang Tidy is an extensible linter that can be used to check for some typical programming errors. It can be executed for µD3TN as follows:
 
-```
+```sh
 make clang-tidy-posix
 ```
 
@@ -36,7 +36,7 @@ make clang-tidy-posix
 The `checkpatch.pl` utility available in the Linux kernel source tree is used for µD3TN to enforce compatibility with the project's coding style which is the one used for the Linux kernel.
 The coding style compliance check can be executed by running:
 
-```
+```sh
 make check-style
 ```
 
@@ -52,7 +52,7 @@ The tests are located in `test/unit` and, including the Unity test framework, ar
 
 To run all unit tests against the POSIX port of µD3TN, a `make` command is provided:
 
-```
+```sh
 make run-unittest-posix
 ```
 
@@ -70,23 +70,25 @@ OK
 
 ## Integration Tests
 
-There are several integration test scenarios which check µD3TN's behavior. For the integration tests to work, an instance of µD3TN first has to be started and the Python `venv` has to be activates. For the latter, see [python-venv.md](python-venv.md).
+There are several integration test scenarios which check µD3TN's behavior. For the integration tests to work, an instance of µD3TN first has to be started and the Python `venv` has to be activated. For the latter, see [python-venv.md](python-venv.md).
 
 **Example for POSIX:**
 
 Start µD3TN in a dedicated terminal:
 
-```
+```sh
 make posix
 build/posix/ud3tn -R
 ```
 
 Start the integration tests in a separate terminal:
 
-```
+```sh
 source .venv/bin/activate
 make integration-test
 ```
+
+**Note:** The integration tests can also be run against µD3TN combined with the compatible external BDM. This is achieved by specifying the `-d, --external-dispatch` command line argument when invoking µD3TN and starting the BDM service additionally via `aap2-bdm-ud3tn-routing --insecure-config` (inside the Python virtual environment). The `--insecure-config` flag is necessary as some integration tests inject configuration commands as if they were received from an external source.
 
 ## Interoperability Tests
 
@@ -101,13 +103,13 @@ All tests expect an environment with ION and µD3TN (incl. Python dependencies) 
 
     - Run a container built from the [`registry.gitlab.com/d3tn/ud3tn-docker-images/ion-interop:<version>`](https://gitlab.com/d3tn/ud3tn-docker-images/container_registry/3909796) image, whereas `<version>` is the ION version you would like to test against. The µD3TN installation/source should be mounted inside the container and the µD3TN binary should be built with the settings you would like to test.
 
-        ```
+        ```sh
         docker run -it -v "<ud3tn-path>:/ud3tn" registry.gitlab.com/d3tn/ud3tn-docker-images/ion-interop:<version> bash
         ```
 
     - Activate the Python virtual environment and prepare the µD3TN modules:
 
-        ```
+        ```sh
         source /ud3tn_venv/bin/activate
         pip install -e "/ud3tn/pyd3tn"
         pip install -e "/ud3tn/python-ud3tn-utils"
@@ -115,7 +117,7 @@ All tests expect an environment with ION and µD3TN (incl. Python dependencies) 
 
     - You can accelerate these two steps by using the script we maintain for our CI toolchain. Replace `<version>` by the ION version and `<build-args>` by additional arguments to be passed to µD3TN's `make` command (e.g. for enabling sanitizers or other compile-time preferences; may be left out). The script builds µD3TN and sets up the Python dependencies. It assumes that the µD3TN source is mounted under `/ud3tn` and one of our Docker images is used.
 
-        ```
+        ```sh
         cd <ud3tn-path>
         docker run -it -v "$(pwd):/ud3tn" registry.gitlab.com/d3tn/ud3tn-docker-images/ion-interop:<version> \
             bash -c '/ud3tn/test/ion_interoperability/prepare_for_test.sh /ud3tn /ud3tn_build <build-args> && cd /ud3tn_build && source /ud3tn_venv/bin/activate && bash'
@@ -140,7 +142,7 @@ This test, provided in [`test/ion_interoperability/minimal_forwarding_test/run.s
 
 The script [`run.sh`](../test/ion_interoperability/minimal_forwarding_test/run.sh) expects two arguments:
 
-```
+```sh
 /path/to/run.sh <bp-version> <scheme>
 ```
 
@@ -175,7 +177,7 @@ In summary:
 4. Configure the µD3TN instance(s) as needed:
    Especially, add all outgoing contacts to other µD3TN or ION instances using `aap-config`, e.g.:
 
-    ```
+    ```sh
     aap-config --tcp <aap-host> <aap-port> \
         --schedule <start> <duration> <rate> \
         <eid> tcpclv3:<host>:<port>
@@ -183,7 +185,7 @@ In summary:
 
 5. Start the receiving end(s). If you want to receive bundles sent to a µD3TN instance, attach an `aap-receive` sink, e.g. via:
 
-    ```
+    ```sh
     aap-receive --tcp <aap-host> <aap-port> \
         -a <demux|service-number> -v
     ```
@@ -194,7 +196,7 @@ In summary:
 
 6. Inject bundles / run your tests. For sending a bundle through µD3TN, you can use `aap-send`, e.g. via:
 
-    ```
+    ```sh
     aap-send --tcp <aap-host> <aap-port> \
         --agentid <demux|service-number> <dest-eid> "<payload-data>" -v
     ```

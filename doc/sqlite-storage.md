@@ -63,6 +63,8 @@ This is the easiest option to use the persistent storage. Just launch µD3TN wit
     sqlite3 ud3tn.sqlite "SELECT source, destination, creation_timestamp, hex(bundle) FROM bundles;"
     ```
 
+**Note:** If the BDM restarts while bundles are in persistent storage, the bundles have to be recalled manually to re-schedule them, _after applying all necessary configuration_ (e.g. scheduling contacts): `aap2-storage-agent push --dest-eid-glob "*"`
+
 ### Option 2: Using the external static BDM
 
 1. Run μD3TN with enabled MTCP and SQLite CLA and external dispatch flag

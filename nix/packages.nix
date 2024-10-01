@@ -3,7 +3,7 @@
 { pkgs, ... }:
 
 let
-  version = "0.14.0-rc1";
+  version = "0.14.0";
 in
 
 rec {
