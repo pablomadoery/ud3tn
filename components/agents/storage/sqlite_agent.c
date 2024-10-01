@@ -98,18 +98,19 @@ static enum ud3tn_result delete_bundles_by_id(sqlite3 *db, CompoundBundleId *id)
 			"SQLiteAgent: Failed to finalize delete statement: %s",
 			sqlite3_errmsg(db)
 		);
-		goto rollback;
+		goto rollback_nofinalize;
 	}
 
 	if (sqlite3_exec(db, "END TRANSACTION;", NULL, NULL, NULL) != SQLITE_OK) {
 		LOGF_ERROR("SQLiteAgent: Failed to END TRANSACTION: %s", sqlite3_errmsg(db));
-		goto rollback;
+		goto rollback_nofinalize;
 	}
 
 	return UD3TN_OK;
 
 rollback:
-	sqlite3_clear_bindings(stmt);
+	sqlite3_finalize(stmt);
+rollback_nofinalize:
 	if (sqlite3_exec(db, "ROLLBACK TRANSACTION;", NULL, NULL, NULL) != SQLITE_OK)
 		LOGF_ERROR("SQLiteAgent: Failed to ROLLBACK TRANSACTION: %s", sqlite3_errmsg(db));
 
@@ -159,18 +160,19 @@ static enum ud3tn_result delete_bundles_by_metadata(
 			"SQLiteAgent: Failed to finalize delete statement: %s",
 			sqlite3_errmsg(db)
 		);
-		goto rollback;
+		goto rollback_nofinalize;
 	}
 
 	if (sqlite3_exec(db, "END TRANSACTION;", NULL, NULL, NULL) != SQLITE_OK) {
 		LOGF_ERROR("SQLiteAgent: Failed to END TRANSACTION: %s", sqlite3_errmsg(db));
-		goto rollback;
+		goto rollback_nofinalize;
 	}
 
 	return UD3TN_OK;
 
 rollback:
-	sqlite3_clear_bindings(stmt);
+	sqlite3_finalize(stmt);
+rollback_nofinalize:
 	if (sqlite3_exec(db, "ROLLBACK TRANSACTION;", NULL, NULL, NULL) != SQLITE_OK)
 		LOGF_ERROR("SQLiteAgent: Failed to ROLLBACK TRANSACTION: %s", sqlite3_errmsg(db));
 

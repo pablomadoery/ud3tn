@@ -503,6 +503,7 @@ storage-test:
         - bash test/functional/sqlite_storage_test/python_storage_agent_bundle_id_test.sh
         - bash test/functional/sqlite_storage_test/aap2_storage_agent_metadata_test.sh persistent
         - bash test/functional/sqlite_storage_test/python_storage_agent_bundle_id_test.sh persistent
+        - bash test/functional/sqlite_storage_test/ud3tn_bdm_storage_persistence_restart_test.sh
 
 bibe-internal-forwarding-test:
     stage: functional_test
