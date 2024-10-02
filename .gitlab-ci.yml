@@ -291,7 +291,7 @@ aap-test:
         - kill -TERM $UD3TN1_PID
         - echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
         - wait $UD3TN1_PID
-        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -e "dtn://ud3tn2.dtn/" -a '::1' -p 4242 -S ud3tn2.aap2.socket & UD3TN2_PID=$!
+        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -e "dtn://ud3tn2.dtn/" -a '::1' -p 4242 -S ud3tn2.aap2.socket -L 4 & UD3TN2_PID=$!
         - while ! nc -z localhost 4242; do sleep 0.1; done
         - python test/functional/aap_test.py --tcp '::1' 4242
         - kill -TERM $UD3TN2_PID
@@ -313,10 +313,18 @@ aap2-test:
         - while ! [ -r ./ud3tn.aap2.socket ]; do sleep 0.1; done
         - aap2-ping dtn://ud3tn.dtn/echo -t 1 -c 1
         - aap2-ping dtn://ud3tn.dtn/1 -a 1 -t 1 -c 1
-        - (sleep 1 && aap2-send -a 1 --secret secret dtn://ud3tn.dtn/1 hello) & timeout -v 3 aap2-receive -a 1 --secret secret -c 1 --verify-pl hello
+        - (sleep 1 && aap2-send -a 2 --secret secret dtn://ud3tn.dtn/2 hello) & timeout -v 3 aap2-receive -a 2 --secret secret -c 1 --verify-pl hello
         - kill -TERM $UD3TN1_PID
         - echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
         - wait $UD3TN1_PID
+        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -L 4 -A '::1' -P 4243 & UD3TN2_PID=$!
+        - while ! nc -z localhost 4243; do sleep 0.1; done
+        - aap2-ping dtn://ud3tn.dtn/echo --tcp '::1' 4243 -t 1 -c 1
+        - aap2-ping dtn://ud3tn.dtn/1 --tcp '::1' 4243 -a 1 -t 1 -c 1
+        - (sleep 1 && aap2-send --tcp '::1' 4243 -a 2 --secret secret dtn://ud3tn.dtn/2 hello) & timeout -v 3 aap2-receive --tcp '::1' 4243 -a 2 --secret secret -c 1 --verify-pl hello
+        - kill -TERM $UD3TN2_PID
+        - echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
+        - wait $UD3TN2_PID
 
 ion-ipn-bpv6-interoperability-test:
     stage: functional_test

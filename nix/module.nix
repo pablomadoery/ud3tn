@@ -39,12 +39,6 @@ let
       enable = lib.mkEnableOption "μD3TN";
 
       aap = {
-        bpVersion = lib.mkOption {
-          description = "Bundle protocol version of bundles created via AAP.";
-          default = 7;
-          type = lib.types.enum [ 6 7 ];
-        };
-
         host = lib.mkOption {
           description = "IP / hostname of the application agent service.";
           default = null;
@@ -54,6 +48,21 @@ let
 
         port = lib.mkOption {
           description = "Port number of the application agent service.";
+          default = null;
+          type = with lib.types; nullOr port;
+        };
+      };      
+
+      aap2 = {
+        host = lib.mkOption {
+          description = "IP / hostname of the application agent v2 service.";
+          default = null;
+          example = [ "127.0.0.1" "localhost" "::" "::1" "dtn.example" ];
+          type = with lib.types; nullOr str;
+        };
+
+        port = lib.mkOption {
+          description = "Port number of the application agent v2 service.";
           default = null;
           type = with lib.types; nullOr port;
         };
@@ -72,6 +81,12 @@ let
           Restrict AAP 2.0 BDM functions to clients providing the secret in the give file."
         '';
         type = lib.types.path;
+      };
+
+      bpVersion = lib.mkOption {
+        description = "Bundle protocol version of bundles created via AAP/AAP2.";
+        default = 7;
+        type = lib.types.enum [ 6 7 ];
       };
 
       cla = {
@@ -140,7 +155,6 @@ let
 
   mkPortList = _: cfg: (
     (lib.attrsets.mapAttrsToList (_: cla: (lib.mkIf cfg.enable cla.port)) (lib.attrsets.filterAttrs (_: v: v ? "port") cfg.cla))
-    ++ lib.optional (cfg.aap.port != null) cfg.aap.port
   );
 
   mkNetworkingConfig = _: cfg: {
@@ -174,9 +188,8 @@ let
           ExecStart = lib.concatStringsSep " " (
             [
               "${pkgs.ud3tn}/bin/ud3tn"
-              "--aap2-socket /run/ud3tn@${name}/aap2.socket"
               "--bdm-secret-var UD3TN_BDM_SECRET"
-              "--bp-version ${toString cfg.aap.bpVersion}"
+              "--bp-version ${toString cfg.bpVersion}"
               "--cla ${mkClaStr cfg.cla}"
               "--node-id ${cfg.nodeId}"
               "--lifetime ${toString cfg.lifetime}"
@@ -189,6 +202,10 @@ let
               "--aap-socket /run/ud3tn@${name}/aap.socket"
             ++ lib.optional (cfg.aap.host != null) "--aap-host ${cfg.aap.host}"
             ++ lib.optional (cfg.aap.port != null) "--aap-port ${toString cfg.aap.port}"
+            ++ lib.optional (cfg.aap2.host == null && cfg.aap2.port == null)
+                "--aap2-socket /run/ud3tn@${name}/aap2.socket"
+            ++ lib.optional (cfg.aap2.host != null) "--aap2-host ${cfg.aap2.host}"
+            ++ lib.optional (cfg.aap2.port != null) "--aap2-port ${toString cfg.aap2.port}"
             ++ lib.optional cfg.allowRemoteConfig "--allow-remote-config"
             ++ lib.optional cfg.externalDispatch "--external-dispatch"
             ++ lib.optional cfg.statusReports "--status-reports"
@@ -214,12 +231,16 @@ in
           enable = true;
           openFirewall = true;
           aap = {
-            bpVersion = 6;
             host = "0.0.0.0";
             port = 2345;
           };
+          aap2 = {
+            host = "::0";
+            port = 5432;
+          };
           allowRemoteConfig = true;
           bdmSecretFile = /var/lib/ud3tn@b/bdm-secret;
+          bpVersion = 6;
           cla = {
             mtcp = {
               host = "0.0.0.0";

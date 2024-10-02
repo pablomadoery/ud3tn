@@ -56,6 +56,8 @@ const struct ud3tn_cmdline_options *parse_cmdline(int argc, char *argv[])
 	result->aap_node = NULL;
 	result->aap_service = NULL;
 	result->aap2_socket = NULL;
+	result->aap2_node = NULL;
+	result->aap2_service = NULL;
 	result->aap2_bdm_secret = NULL;
 	result->bundle_version = DEFAULT_BUNDLE_VERSION;
 	result->external_dispatch = false;
@@ -70,7 +72,7 @@ const struct ud3tn_cmdline_options *parse_cmdline(int argc, char *argv[])
 	result->eid = NULL;
 	result->cla_options = NULL;
 
-	const char *GETOPT_SHORTOPTS = ":a:b:c:e:l:L:m:p:s:S:x:rRhud";
+	const char *GETOPT_SHORTOPTS = ":a:A:b:c:e:l:L:m:p:P:s:S:x:rRhud";
 	int option_index = 0;
 
 	if (!argv || argc <= 1)
@@ -85,6 +87,13 @@ const struct ud3tn_cmdline_options *parse_cmdline(int argc, char *argv[])
 				return NULL;
 			}
 			result->aap_node = strdup(optarg);
+			break;
+		case 'A':
+			if (!optarg || strlen(optarg) < 1) {
+				LOG_ERROR("Invalid AAP 2.0 node provided!");
+				return NULL;
+			}
+			result->aap2_node = strdup(optarg);
 			break;
 		case 'b':
 			if (!optarg || strlen(optarg) != 1 || (
@@ -148,6 +157,13 @@ const struct ud3tn_cmdline_options *parse_cmdline(int argc, char *argv[])
 			}
 			result->aap_service = strdup(optarg);
 			break;
+		case 'P':
+			if (!optarg || strlen(optarg) < 1) {
+				LOG_ERROR("Invalid AAP 2.0 port provided!");
+				return NULL;
+			}
+			result->aap2_service = strdup(optarg);
+			break;
 		case 'r':
 			result->status_reporting = true;
 			break;
@@ -210,7 +226,7 @@ finish:
 	// use Unix domain socket by default
 	if (!result->aap_socket && !result->aap_node && !result->aap_service) {
 		result->aap_socket = strdup("./" DEFAULT_AAP_SOCKET_FILENAME);
-	// prefere Unix domain socket over TCP
+	// prefer Unix domain socket over TCP
 	} else if (result->aap_socket && (result->aap_node || result->aap_service)) {
 		result->aap_node = NULL;
 		result->aap_service = NULL;
@@ -223,8 +239,19 @@ finish:
 	}
 
 	// AAP 2.0
-	if (!result->aap2_socket)
+	if (!result->aap2_socket && !result->aap2_node && !result->aap2_service) {
 		result->aap2_socket = strdup("./" DEFAULT_AAP2_SOCKET_FILENAME);
+	// prefer Unix domain socket over TCP
+	} else if (result->aap2_socket && (result->aap2_node || result->aap2_service)) {
+		result->aap2_node = NULL;
+		result->aap2_service = NULL;
+	// set default TCP sevice port
+	} else if (result->aap2_node && !result->aap2_service) {
+		result->aap2_service = strdup(DEFAULT_AAP2_SERVICE);
+	// set default TCP node IP
+	} else if (!result->aap2_node && result->aap2_service) {
+		result->aap2_node = strdup(DEFAULT_AAP2_NODE);
+	}
 
 	if (!result->eid)
 		result->eid = strdup(DEFAULT_NODE_ID);
@@ -260,6 +287,8 @@ static void shorten_long_cli_options(const int argc, char *argv[])
 		{"--aap-host", "-a"},
 		{"--aap-port", "-p"},
 		{"--aap-socket", "-s"},
+		{"--aap2-host", "-A"},
+		{"--aap2-port", "-P"},
 		{"--aap2-socket", "-S"},
 		{"--bdm-secret-var", "-x"},
 		{"--bp-version", "-b"},
@@ -292,6 +321,7 @@ static void print_usage_text(void)
 {
 	const char *usage_text = "Usage: ud3tn\n"
 		"    [-a HOST, --aap-host HOST] [-p PORT, --aap-port PORT]\n"
+		"    [-A HOST, --aap2-host HOST] [-P PORT, --aap2-port PORT]\n"
 		"    [-b 6|7, --bp-version 6|7] [-c CLA_OPTIONS, --cla CLA_OPTIONS]\n"
 		"    [-d, --external-dispatch] [-e NODE_ID, --node-id NODE_ID]\n"
 		"    [-h, --help] [-l SECONDS, --lifetime SECONDS]\n"
@@ -308,7 +338,8 @@ static void print_help_text(void)
 	const char *help_text = "Usage: ud3tn [OPTION]...\n\n"
 		"Mandatory arguments to long options are mandatory for short options, too.\n"
 		"\n"
-		"  -a, --aap-host HOST         IP / hostname of the application agent service\n"
+		"  -a, --aap-host HOST         IP / hostname of the application agent service (may be insecure!)\n"
+		"  -A, --aap2-host HOST        IP / hostname of the AAP 2.0 service (may be insecure!)\n"
 		"  -b, --bp-version 6|7        bundle protocol version of bundles created via AAP\n"
 		"  -c, --cla CLA_OPTIONS       configure the CLA subsystem according to the\n"
 		"                                syntax documented in the man page\n"
@@ -318,9 +349,10 @@ static void print_help_text(void)
 		"  -l, --lifetime SECONDS      lifetime of bundles created via AAP\n"
 		"  -L, --log-level             higher or lower log level " LOG_LEVELS " specifies more or less detailed output\n"
 		"  -m, --max-bundle-size BYTES bundle fragmentation threshold\n"
-		"  -p, --aap-port PORT         port number of the application agent service\n"
+		"  -p, --aap-port PORT         port number of the application agent service (may be insecure!)\n"
+		"  -P, --aap2-port PORT        port number of the AAP 2.0 service (may be insecure!)\n"
 		"  -r, --status-reports        enable status reporting\n"
-		"  -R, --allow-remote-config   allow configuration via bundles received from CLAs and authorize all bundles from AAPv1 for BDM configuration\n"
+		"  -R, --allow-remote-config   allow configuration via bundles received from CLAs and authorize all bundles from AAPv1 for BDM configuration (insecure!)\n"
 		"  -s, --aap-socket PATH       path to the UNIX domain socket of the application agent service\n"
 		"  -S, --aap2-socket PATH      path to the UNIX domain socket of the AAP 2.0 service\n"
 		"  -u, --usage                 print usage summary and exit\n"

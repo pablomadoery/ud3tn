@@ -23,6 +23,7 @@ from ud3tn_utils.aap2 import (
 )
 from ud3tn_utils.aap2.bin.helpers import (
     add_common_parser_arguments,
+    add_keepalive_parser_argument,
     get_secret_from_args,
     initialize_logger,
 )
@@ -50,7 +51,12 @@ def run_static_bdm(aap2_client, routing_dict):
             logger.info("Terminated by keyboard interrupt.")
             sys.exit(130)  # exit status for SIGINT
 
-        if msg.WhichOneof("msg") != "dispatch_event":
+        if msg.WhichOneof("msg") == "keepalive":
+            aap2_client.send_response_status(
+                ResponseStatus.RESPONSE_STATUS_ACK,
+            )
+            continue
+        elif msg.WhichOneof("msg") != "dispatch_event":
             logger.info("Received message with field '%s' set, discarding.",
                         msg.WhichOneof("msg"))
             aap2_client.send_response_status(
@@ -90,6 +96,7 @@ def main():
         description="bundle dispatcher module using a static table",
     )
     add_common_parser_arguments(parser)
+    add_keepalive_parser_argument(parser)
     parser.add_argument(
         "routing_table_file",
         help="the JSON file to determine the next hop for a given bundle",
@@ -112,6 +119,7 @@ def main():
             subscribe=True,
             secret=get_secret_from_args(args),
             auth_type=AuthType.AUTH_TYPE_BUNDLE_DISPATCH,
+            keepalive_seconds=args.keepalive_seconds,
         )
         logger.info("AAP 2.0 agent registered and configured as BDM!")
         logger.info("Assigned agent secret: '%s'", secret)
