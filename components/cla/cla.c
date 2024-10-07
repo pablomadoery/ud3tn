@@ -41,7 +41,9 @@ const struct available_cla_list_entry AVAILABLE_CLAS[] = {
 	{ "tcpclv3", &tcpclv3_create },
 	{ "tcpspp", &tcpspp_create },
 	{ "bibe", &bibe_create },
+#ifndef DISABLE_SQLITE_STORAGE
 	{ "sqlite", &sqlite_create },
+#endif // DISABLE_SQLITE_STORAGE
 };
 
 

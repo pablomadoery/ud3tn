@@ -40,6 +40,8 @@ LDFLAGS += -lpthread
 
 ifndef DISABLE_SQLITE_STORAGE
   LDFLAGS += -lsqlite3
+else
+  CPPFLAGS += -DDISABLE_SQLITE_STORAGE
 endif
 
 LDFLAGS_LIB += -shared

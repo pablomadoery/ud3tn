@@ -46,6 +46,15 @@
 #coverage ?= no
 #coverage ?= yes
 
+###############################
+# Dependency-related settings #
+###############################
+
+# Some features can be disabled to reduce the number of dependencies.
+
+# The persistent storage implementation requires SQLite.
+#DISABLE_SQLITE_STORAGE := 1
+
 #####################
 # Toolchain options #
 #####################

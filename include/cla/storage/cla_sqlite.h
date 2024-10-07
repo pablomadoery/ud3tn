@@ -11,8 +11,6 @@
 
 #include <stddef.h>
 
-#include <sqlite3.h>
-
 // Length of the SQLiteAgent queue.
 #ifndef CLA_SQLITE_AGENT_QUEUE_LENGTH
 #define CLA_SQLITE_AGENT_QUEUE_LENGTH 10
