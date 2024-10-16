@@ -4,7 +4,7 @@ repo_url: https://gitlab.com/d3tn/ud3tn/
 repo_name: μD3TN
 site_author: D3TN GmbH
 copyright: D3TN GmbH
-docs_dir: mkdocs
+docs_dir: doc
 
 markdown_extensions:
   - admonition
@@ -50,7 +50,7 @@ plugins:
   - mkdocstrings:
       handlers:
         python:
-          paths: [ ../python-ud3tn-utils, ../pyd3tn ]
+          paths: [ python-ud3tn-utils, pyd3tn ]
           options:
             inherited_members: true
             merge_init_into_class: true
@@ -61,7 +61,7 @@ plugins:
   - mkdoxy:
       projects:
         doxygen-ud3tn:
-          src-dirs: ../components ../include
+          src-dirs: components include
           full-doc: True
           # IDK, but it looks like these options are not being applied...
           #doxy-cfg:

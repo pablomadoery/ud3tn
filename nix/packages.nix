@@ -57,12 +57,12 @@ rec {
     inherit version;
 
     src = pkgs.lib.sourceByRegex ../. [
-      "^doc$"
-      "^doc/mkdocs.*"
+      "^doc.*$"
       "^include.*"
       "^components.*"
       "^pyd3tn.*"
       "^python-ud3tn-utils.*"
+      "mkdocs.yaml"
     ];
 
     nativeBuildInputs = with pkgs; [
@@ -86,7 +86,6 @@ rec {
     ]);
 
     buildPhase = ''
-      cd doc/
       mkdocs build --site-dir $out
     '';
   };
