@@ -191,7 +191,7 @@ static void print_bundle(const struct bundle *const bundle)
 			"  - creation ts.: %" PRIu64 "\n"
 			"  - sequence no.: %" PRIu64 "\n"
 			"  - expires at:   %" PRIu64 "\n"
-			"  - payload len.: %" PRIu32 "\n"
+			"  - payload len.: %" PRIu64 "\n"
 			"  - proc. flags:  0x%04x\n"
 		),
 		bundle->protocol_version,
@@ -211,7 +211,7 @@ static void print_bundle(const struct bundle *const bundle)
 		printf((
 				"  - block no. %d of type = %d (%s)\n"
 				"  - flags:  0x%04x\n"
-				"  - length: %" PRIu32 "\n"
+				"  - length: %" PRIu64 "\n"
 			),
 			blocks->data->number,
 			blocks->data->type,
