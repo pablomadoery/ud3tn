@@ -543,7 +543,7 @@ data-decoder-test:
     when: always
     script:
         - make clean
-        - make data-decoder
+        - make data-decoder sanitize-strict=yes -j4
         - build/posix/ud3tndecode -7 test/decoder/examples/bpv7_test/bpv7_1.bin
         - build/posix/ud3tndecode -7 test/decoder/examples/bpv7_test/invalid/bpv7_1_huge_block_type.bin && false || test $? -eq 2
         - build/posix/ud3tndecode -6 test/decoder/examples/bpv6_test/bpv6_1.bin
