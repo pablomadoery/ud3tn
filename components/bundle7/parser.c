@@ -408,6 +408,10 @@ CborError block_type(struct bundle7_parser *state, CborValue *it)
 
 	cbor_value_get_uint64(it, &type);
 
+	// Invalid block type
+	if (type > (uint64_t)BUNDLE_BLOCK_TYPE_MAX)
+		return CborErrorImproperValue;
+
 	if (*state->current_block_entry == NULL) {
 		// Create bundle block
 		struct bundle_block *block = bundle_block_create(type);
@@ -425,7 +429,10 @@ CborError block_type(struct bundle7_parser *state, CborValue *it)
 	} else {
 		// Was already created but the last operation failed with a
 		// too-short chunk (CborErrorUnexpectedEOF).
-		ASSERT((*state->current_block_entry)->data->type == type);
+		ASSERT(
+			(*state->current_block_entry)->data->type ==
+			(enum bundle_block_type)type
+		);
 	}
 
 	state->next = block_number;
