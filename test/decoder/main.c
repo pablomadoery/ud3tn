@@ -267,12 +267,14 @@ static int parse_bpv7(FILE *const fp)
 
 	if (rc != UD3TN_OK) {
 		fprintf(stderr, "Failed parsing file as BPv7 bundle.\n");
+		bundle7_parser_deinit(&bpv7_parser);
 		return RC_PARSER_ERROR;
 	}
 
 	if (bpv7_parser.basedata->flags & PARSER_FLAG_CRC_INVALID) {
 		ASSERT(result == NULL);
 		fprintf(stderr, "BPv7 bundle seems valid, but CRC is invalid.\n");
+		bundle7_parser_deinit(&bpv7_parser);
 		return RC_VALIDATION_ERROR;
 	}
 
@@ -321,11 +323,13 @@ static int parse_bpv6(FILE *const fp)
 
 	if (rc != UD3TN_OK) {
 		fprintf(stderr, "Failed parsing file as BPv6 bundle.\n");
+		bundle6_parser_deinit(&bpv6_parser);
 		return RC_PARSER_ERROR;
 	}
 
 	if (result == NULL) {
 		fprintf(stderr, "BPv6 bundle seems to not have a payload block and is therefore invalid.\n");
+		bundle6_parser_deinit(&bpv6_parser);
 		return RC_VALIDATION_ERROR;
 	}
 
@@ -387,6 +391,7 @@ static int parse_spp(FILE *const fp)
 
 	if (rc != UD3TN_OK) {
 		fprintf(stderr, "Failed parsing file as SPP packet.\n");
+		spp_free_context(context_spp);
 		return RC_PARSER_ERROR;
 	}
 
@@ -445,6 +450,7 @@ static int parse_aap(FILE *const fp)
 
 	if (rc != UD3TN_OK) {
 		fprintf(stderr, "Failed parsing file as AAP packet.\n");
+		aap_parser_deinit(&packetAAP_parser);
 		return RC_PARSER_ERROR;
 	}
 
