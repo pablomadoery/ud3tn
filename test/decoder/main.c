@@ -20,6 +20,12 @@
 #include <stdio.h>
 #include <string.h>
 
+// Return codes
+// NOTE that code 1 will also be returned by some sanitizers (e.g. UB)
+#define RC_GENERAL_ERROR 1
+#define RC_PARSER_ERROR 2
+#define RC_VALIDATION_ERROR 3
+
 // GENERIC CLA EMULATION
 
 typedef size_t (*parse_func_t)(void *, const uint8_t *, size_t);
@@ -261,13 +267,13 @@ static int parse_bpv7(FILE *const fp)
 
 	if (rc != UD3TN_OK) {
 		fprintf(stderr, "Failed parsing file as BPv7 bundle.\n");
-		return 1;
+		return RC_PARSER_ERROR;
 	}
 
 	if (bpv7_parser.basedata->flags & PARSER_FLAG_CRC_INVALID) {
 		ASSERT(result == NULL);
 		fprintf(stderr, "BPv7 bundle seems valid, but CRC is invalid.\n");
-		return 1;
+		return RC_VALIDATION_ERROR;
 	}
 
 	bundle7_parser_deinit(&bpv7_parser);
@@ -276,7 +282,7 @@ static int parse_bpv7(FILE *const fp)
 	ASSERT(result != NULL);
 	if (!result) {
 		fprintf(stderr, "Parser did not return a result, aborting.\n");
-		return 1;
+		return RC_GENERAL_ERROR;
 	}
 
 	print_bundle(result);
@@ -315,12 +321,12 @@ static int parse_bpv6(FILE *const fp)
 
 	if (rc != UD3TN_OK) {
 		fprintf(stderr, "Failed parsing file as BPv6 bundle.\n");
-		return 1;
+		return RC_PARSER_ERROR;
 	}
 
 	if (result == NULL) {
 		fprintf(stderr, "BPv6 bundle seems to not have a payload block and is therefore invalid.\n");
-		return 1;
+		return RC_VALIDATION_ERROR;
 	}
 
 	bundle6_parser_deinit(&bpv6_parser);
@@ -329,7 +335,7 @@ static int parse_bpv6(FILE *const fp)
 	ASSERT(result != NULL);
 	if (!result) {
 		fprintf(stderr, "Parser did not return a result, aborting.\n");
-		return 1;
+		return RC_GENERAL_ERROR;
 	}
 
 	print_bundle(result);
@@ -369,7 +375,7 @@ static int parse_spp(FILE *const fp)
 
 	if (!spp_parser_init(&packetSPP_parser, context_spp)) {
 		fprintf(stderr, "Failed to initialize parser.\n");
-		return 1;
+		return RC_GENERAL_ERROR;
 	}
 
 	enum ud3tn_result rc = parse_until_done(
@@ -381,7 +387,7 @@ static int parse_spp(FILE *const fp)
 
 	if (rc != UD3TN_OK) {
 		fprintf(stderr, "Failed parsing file as SPP packet.\n");
-		return 1;
+		return RC_PARSER_ERROR;
 	}
 
 	// if parse_until_done returned UD3TN_OK, spp_result should be within
@@ -439,7 +445,7 @@ static int parse_aap(FILE *const fp)
 
 	if (rc != UD3TN_OK) {
 		fprintf(stderr, "Failed parsing file as AAP packet.\n");
-		return 1;
+		return RC_PARSER_ERROR;
 	}
 
 	msg = aap_parser_extract_message(&packetAAP_parser);
@@ -495,14 +501,14 @@ int main(const int argc, char *argv[])
 
 	if (argc < 3 || strlen(argv[1]) != 2 || argv[1][0] != '-') {
 		usage();
-		return 1;
+		return RC_GENERAL_ERROR;
 	}
 
 	FILE *fp = fopen(argv[2], "rb");
 
 	if (!fp) {
 		perror("fopen()");
-		return 1;
+		return RC_GENERAL_ERROR;
 	}
 
 	hal_platform_init(argc, argv);
@@ -512,7 +518,7 @@ int main(const int argc, char *argv[])
 	switch (argv[1][1]) {
 	default:
 		usage();
-		rc = 1;
+		rc = RC_GENERAL_ERROR;
 		break;
 	case '7':
 		rc = parse_bpv7(fp);
