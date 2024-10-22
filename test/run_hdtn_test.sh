@@ -66,10 +66,13 @@ UD3TN2_PID=$!
 "$HDTN_SOURCE_ROOT/build/module/hdtn_one_process/hdtn-one-process" --hdtn-config-file=$HDTN_CONFIG_FILE --contact-plan-file=$HDTN_CONTACT_PLAN > /tmp/hdtn.log 2>&1 &
 HDTN_PID=$!
 
+# Create temporary directory
+TMPDIR="$(mktemp -d)"
+
 trap exit_handler EXIT
 
 # Configure contact to HDTN in uD3TN1 which allows to reach uD3TN2
-sleep 0.5
+sleep 1
 aap2-config --socket $UD3TN_DIR/ud3tn1.aap2.socket --schedule 1 3600 10000 --reaches "$UD3TN2_EID" "$HDTN_EID" tcpclv3:127.0.0.1:4556
 
 # Send a bundle to uD3TN1, addressed to uD3TN2
@@ -88,8 +91,6 @@ echo "Terminating uD3TN_2..." && kill -TERM $UD3TN2_PID
 echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
 wait $UD3TN2_PID
 
-# Create temporary directory
-TMPDIR="$(mktemp -d)"
 # uD3TN1 -> HDTN -> HDTN_bpreceivefile Test
 # Start HDTN_bpreceivefile
 $HDTN_SOURCE_ROOT/build/common/bpcodec/apps/bpreceivefile --save-directory=$TMPDIR --inducts-config-file=$HDTN_BPSINK_CONFIG --my-uri-eid="$SINK_EID" &
