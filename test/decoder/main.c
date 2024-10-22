@@ -526,7 +526,6 @@ int main(const int argc, char *argv[])
 	case 'a':
 		rc = parse_aap(fp);
 		break;
-	// TODO: All other data types listed in `usage()`
 	}
 
 	fclose(fp);
