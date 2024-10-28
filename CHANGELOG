@@ -1,3 +1,9 @@
+v0.14.1
+-------
+
+- Enable AAP 2.0 to use a TCP socket instead of only a POSIX IPC socket
+- Fix a reachable assertion in the BPv7 parser (#227)
+
 v0.14.0 "Nivium"
 ----------------
 
