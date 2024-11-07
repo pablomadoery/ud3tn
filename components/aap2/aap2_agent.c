@@ -494,17 +494,36 @@ static bool agent_liveliness_check(void *param)
 {
 	struct aap2_agent_comm_config *const config = param;
 
-	if (poll_recv_timeout(config->socket_fd, 0) < 0) {
-		struct aap2_agent_command cmd = {
-			.type = AAP2_ACMD_FINALIZE,
-		};
+	const int poll_result = poll_recv_timeout(config->socket_fd, 0);
 
-		if (config->is_subscriber)
-			hal_queue_push_to_back(config->agent_queue, &cmd);
+	// timeout -> connection assumed OK and nothing to receive
+	if (poll_result == 0)
+		return true;
 
-		return false;
+	// ready-to-recv and RPC -> assume OK and give control back
+	if (poll_result > 0 && !config->is_subscriber)
+		return true;
+
+	// ready-to-recv but subscribing client -> either connection closed or
+	// invalid state and we can terminate anyway
+	if (poll_result > 0 && config->is_subscriber) {
+		uint8_t tmp;
+
+		if (recv(config->socket_fd, &tmp, 1, 0) != 0)
+			LOG_INFO("AAP2Agent: Unexpected data on socket!");
+
+		(void)tmp;
 	}
-	return true;
+
+	struct aap2_agent_command cmd = {
+		.type = AAP2_ACMD_FINALIZE,
+	};
+
+	// force finalization if there is a subscribing client
+	if (config->is_subscriber)
+		hal_queue_push_to_back(config->agent_queue, &cmd);
+
+	return false;
 }
 
 static agent_no_t register_sink(const char *sink_identifier, bool is_subscriber,
