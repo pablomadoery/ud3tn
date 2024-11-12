@@ -1,28 +1,21 @@
----
-title: |
-    µD3TN POSIX Quick Start Guide
-documentclass: scrartcl
-lang: en-US
-toc: false
-numbersections: true
----
+# µD3TN POSIX Quick Start Guide
 
 Hi there and thanks for your interest in µD3TN!
 This document aims to provide some pointers for getting multiple µD3TN instances up and running and quickly sending around some bundles.
 
-# Prerequisites
+## Prerequisites
 
 It is assumed all following commands are launched on a **POSIX** or **Linux** system.
 A VM or Docker container will work for this purpose, too.
 
-## Dependencies
+### Dependencies
 
-Please install all dependencies stated in the [`README.md` file](../README.md) for the version you have obtained.
+Please install all dependencies stated in the [`README.md` file](https://gitlab.com/d3tn/ud3tn/-/blob/master/README.md) for the version you have obtained.
 At least an up-to-date **C build toolchain**, **GNU Make**, and the **GNU Binutils** are always needed.
-If the SQLite-based persistent storage is not explicitly deactivated (using the `DISABLE_SQLITE_STORAGE` define, see `config.mk.example`), the **SQLite** development package is also required (including `sqlite3.h` and `libsqlite3.so`).
+If the SQLite-based persistent storage is not explicitly deactivated (using the `DISABLE_SQLITE_STORAGE` define, see [`config.mk.example`](https://gitlab.com/d3tn/ud3tn/-/blob/master/config.mk.example)), the **SQLite** development package is also required (including `sqlite3.h` and `libsqlite3.so`).
 Apart from that, you need an up-to-date version of **Python 3** including **pip** and **venv** for the µD3TN tools and **Git** for working with the code repository.
 
-## Getting the code
+### Getting the code
 
 Apart from installing the dependencies, you need the µD3TN code. You can pull it from Git as follows (replace `vX.Y.Z` by the [version](https://gitlab.com/d3tn/ud3tn/-/releases) you want to use):
 
@@ -33,7 +26,7 @@ git checkout vX.Y.Z
 git submodule update --init --recursive
 ```
 
-## Build and run µD3TN
+### Build and run µD3TN
 
 Build µD3TN as follows:
 
@@ -51,11 +44,15 @@ make run-posix
 
 This will launch a new instance of µD3TN with the default parameters; you will see some output that µD3TN is starting up. When everything is set up, the daemon will continue running and can be terminated as usual via `SIGINT` (Ctrl+C) or `SIGTERM`.
 
-**Note:** For modifying µD3TN's command line parameters, you can directly launch the built binary `build/posix/ud3tn`. Some information on the parameters can be retrieved via `-h` and from the [man page](./ud3tn.1) via `man -l doc/ud3tn.1`.
+!!! note
 
-**Note:** In release builds (via `make type=release`), it is *required* to specify an administrative *shared secret* for clients to use when configuring the system via [AAP 2.0](./aap20.md). The secret needs to be passed via an environment variable that is specified using the `-x, --bdm-secret-var` command line argument. The same secret must be provided by all clients (such as `aap2-config`), in the supplied Python tools preferably using the `--secret-var` command line argument. Configuration through AAP v1 is *disabled* in release builds and `aap-config` (note the missing character `2`) will fail, as AAP v1 cannot provide the shared secret.
+    For modifying µD3TN's command line parameters, you can directly launch the built binary `build/posix/ud3tn`. Some information on the parameters can be retrieved via `-h` and from the [man page](https://gitlab.com/d3tn/ud3tn/-/blob/master/doc/ud3tn.1) via `man -l doc/ud3tn.1`.
 
-## Python dependencies
+!!! note
+
+    In release builds (via `make type=release`), it is *required* to specify an administrative *shared secret* for clients to use when configuring the system via [AAP 2.0](./aap20.md). The secret needs to be passed via an environment variable that is specified using the `-x, --bdm-secret-var` command line argument. The same secret must be provided by all clients (such as `aap2-config`), in the supplied Python tools preferably using the `--secret-var` command line argument. Configuration through AAP v1 is *disabled* in release builds and `aap-config` (note the missing character `2`) will fail, as AAP v1 cannot provide the shared secret.
+
+### Python dependencies
 
 For getting the Python tools working, you have two options:
 
@@ -65,17 +62,17 @@ For getting the Python tools working, you have two options:
 
 Everytime we run a `python` command in the following section(s), these dependencies should be available (i.e., if you are using a virtual environment, it should be _activated_).
 
-# Simple two-instance message-passing
+## Simple two-instance message-passing
 
-In this scenario we want to spin up two µD3TN instances representing two nodes, connect them via the [minimal TCP convergence layer adapter](https://tools.ietf.org/html/draft-ietf-dtn-mtcpcl) (MTCP CLA), and send a [BPv7 bundle](https://tools.ietf.org/html/draft-ietf-dtn-bpbis) from an application connected to one instance to the second instance.
+In this scenario we want to spin up two µD3TN instances representing two nodes, connect them via the [minimal TCP convergence layer adapter](https://tools.ietf.org/html/draft-ietf-dtn-mtcpcl) (MTCP CLA), and send a [BPv7 bundle](https://datatracker.ietf.org/doc/rfc9171/) from an application connected to one instance to the second instance.
 
-## Start µD3TN instances
+### Start µD3TN instances
 
 We will use two µD3TN instances with two different identifiers for the node (Node IDs; note that a Node ID is also a valid DTN endpoint identifier / EID):
 - Instance `A` with Node ID `dtn://a.dtn/`, with MTCP listening on TCP port `4224` and application agent 2 listening on socket `ud3tn-a.aap2.socket`
 - Instance `B` with Node ID `dtn://b.dtn/`, with MTCP listening on TCP port `4225` and application agent 2 listening on socket `ud3tn-b.aap2.socket`
 
-### Step 1
+#### Step 1
 
 Open a new shell in the µD3TN base directory and launch instance `A` as follows:
 
@@ -87,9 +84,11 @@ build/posix/ud3tn --node-id dtn://a.dtn/ \
 
 This will tell µD3TN to run with Node ID `dtn://a.dtn/`, generate bundles using version `7` (BPbis / BPv7), use TCP and port `4242` for [AAP](./ud3tn_aap.md) and listen on TCP port `4224` with the MTCP CLA.
 
-**Note:** You can increase output verbosity ("debug mode") by adding the `-L 4` argument to the `ud3tn` command line. This can be handy when you want to trace the transmission and reception of individual bundles.
+!!! note
 
-### Step 2
+    You can increase output verbosity ("debug mode") by adding the `-L 4` argument to the `ud3tn` command line. This can be handy when you want to trace the transmission and reception of individual bundles.
+
+#### Step 2
 
 Open _another_ shell and launch instance `B` as follows:
 
@@ -103,7 +102,7 @@ You see that we have just incremented the port numbers by one to avoid a collisi
 
 Now, both µD3TN instances are up and running. Let's continue with the next step!
 
-## Configure µD3TN instances
+### Configure µD3TN instances
 
 µD3TN needs to be _configured_ to know which DTN nodes are reachable during which time intervals (_contacts_) and with which data rates. This configuration occurs at runtime and is not persistent at the moment. Thus, after each start you have to re-configure µD3TN.
 
@@ -113,11 +112,12 @@ In its default configuration (that can be changed via the `--allow-remote-config
 To simplify the configuration process, we provide a Python tool for configuration.
 Make sure you have activated the Python virtual environment or made available the `pyd3tn` and `ud3tn-utils` packages in another way.
 
-### Step 3
+#### Step 3
 
 Open a third shell and configure a contact from `A` to `B`:
 
 ```sh
+# Enable Python virtual environment first!!
 aap2-config --socket ud3tn-a.aap2.socket \
     --schedule 1 3600 100000 \
     dtn://b.dtn/ mtcp:localhost:4225
@@ -134,30 +134,34 @@ See `aap2-config -h` for more information on the command line arguments of the s
 You will see that instance `A` will attempt to connect to instance `B`, one second after this command has been issued. Instance `B` will accept the connection.
 
 Note the following:
+
 - Instance `B` will not have a possibility to send bundles to instance `A` — the connectivity is unidirectional as MTCP is a unidirectional CLA. For sending bundles the other way, you need to configure a contact in instance `B` and provide the port over which instance `A` is reachable.
+
 - You may, of course, configure a contact at a later point in time (e.g., by setting the first parameter of `--schedule` to `60` it will start a minute after issuing the command). µD3TN will queue all bundles received for a given node for which it knows about future contacts. This means you always have to configure the contacts first, but they can start at an arbitrary time in the future.
 
-## Attach a receiving application
+### Attach a receiving application
 
-### Step 4
+#### Step 4
 
 For sending bundles over the now-established link, first attach a receiver to instance `B`:
 
 ```sh
+# Enable Python virtual environment first!!
 aap2-receive --socket ud3tn-b.aap2.socket --agentid bundlesink
 ```
 
 This requests µD3TN instance `B` via AAP on TCP port `4243` to register a new application with agent ID `bundlesink` (the endpoint ID will be `dtn://b.dtn/bundlesink`). If the registration is successful (which it should be), `aap2-receive` will wait for incoming bundles on that socket connection and print their payload to the console.
 
-## Send a bundle
+### Send a bundle
 
 Now we are finally ready to send a bundle!
 
-### Step 5
+#### Step 5
 
 Open another terminal and send a new bundle via AAP to instance `A`:
 
 ```sh
+# Enable Python virtual environment first!!
 aap2-send --socket ud3tn-a.aap2.socket \
     dtn://b.dtn/bundlesink \
     'Hello, world!'
@@ -167,11 +171,11 @@ This asks µD3TN instance `A` via AAP on TCP port `4242` to create and send a ne
 
 You should see the received bundle appear in the output of `aap2-receive`.
 
-# Extended usage: AAP 2.0 forwarding services / BDMs
+## Extended usage: AAP 2.0 forwarding services / BDMs
 
 µD3TN makes it possible to attach external services that control its link establishment and forwarding logic. A service controlling the next-hop forwarding decision for incoming bundles is called a *Bundle Dispatch Module (BDM)*. Some BDMs also control link establishment, as in the first example use case below, while others rely on additional services or manual control for setting up the links.
 
-## Enabling BDM usage when starting µD3TN
+### Enabling BDM usage when starting µD3TN
 
 For using an external BDM with µD3TN, it needs to be told that the integrated forwarding agent should not be launched. This is accomplished via the `-d, --external-dispatch` command line switch:
 
@@ -179,7 +183,7 @@ For using an external BDM with µD3TN, it needs to be told that the integrated f
 build/posix/ud3tn --external-dispatch
 ```
 
-## Example case 1: Compatible deterministic first contact forwarding BDM
+### Example case 1: Compatible deterministic first contact forwarding BDM
 
 A Python-based BDM replicating the integrated forwarding mechanism is provided in the `python-ud3tn-utils` module. It can be launched as follows:
 
@@ -193,9 +197,11 @@ If µD3TN is listening on a socket other than the default, the same `--socket` a
 
 Enabling debug output for tracing bundle transmissions via the BDM is achieved by increasing the log output verbosity twice using `-vv`.
 
-**Note:** For running µD3TN's integration tests, the `--insecure-config` flag must be specified, which makes the BDM accept configuration from unknown sources, similarly to the `--allow-remote-config` flag of µD3TN itself.
+!!! note
 
-## Example case 2: Manual link control and static forwarding
+    For running µD3TN's integration tests, the `--insecure-config` flag must be specified, which makes the BDM accept configuration from unknown sources, similarly to the `--allow-remote-config` flag of µD3TN itself.
+
+### Example case 2: Manual link control and static forwarding
 
 A second, minimal, BDM is provided, which only performs the forwarding function based on a static table (links have to be established independently of it):
 
@@ -223,7 +229,7 @@ The link can be deleted again by adding the `-d, --delete` flag to that command.
 
 By default, `aap2-configure-link` will set the "direct" flag in µD3TN's FIB, meaning that µD3TN will not consult an attached BDM for bundles destined directly to a next-hop node (i.e. node `dtn://b.dtn` in this example). If this is not intended, the `-i, --indirect` command line flag can be specified.
 
-## Securing the AAP 2.0 interaction
+### Securing the AAP 2.0 interaction
 
 In productive use cases, the AAP 2.0 interface should be secured against untrusted clients in two ways:
 
@@ -237,7 +243,7 @@ The straight-forward approach is to:
 - use the (default) POSIX IPC socket, and
 - specify a long, random secret via `--bdm-secret-var`.
 
-## Persistent Storage
+### Persistent Storage
 
 Since version v0.14.0, µD3TN supports persistently storing bundles in a SQLite database. This is realized in the implementation using a special "storage CLA" -- see the [corresponding documentation](sqlite-storage.md) for details.
 
@@ -265,9 +271,9 @@ aap2-storage-agent --socket ud3tn-a.aap2.socket \
     push --dest-eid-glob "*"
 ```
 
-# Closing remarks
+## Closing remarks
 
 Although the setup may seem complex at first, it is overall quite straight-forward to interact with µD3TN instances.
 It is recommended to take a look at code of the provided Python tools and libraries, which can serve as a starting point to develop own integrations.
 
-If you have any questions or want to contribute, just send us a mail via [contact@d3tn.com](mailto:contact@d3tn.com)!
+If you have any questions or want to [contribute](./contributing.md), just send us a mail via [contact@d3tn.com](mailto:contact@d3tn.com)!

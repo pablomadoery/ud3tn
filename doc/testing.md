@@ -3,9 +3,10 @@
 µD3TN relies on intensive testing to ensure system stability as well as project quality. The following information should be taken into account by all project contributors.
 
 There are currently three ways to check for code quality issues and verify the proper function of µD3TN:
-* Static analysis
-* Unit tests
-* Integration tests
+
+- Static analysis
+- Unit tests
+- Integration tests
 
 The tests can be either executed manually, or automatically via a Continuous Integration server. This document summarizes which tests are available and how to execute them.
 
@@ -46,7 +47,7 @@ No errors or warnings must be shown.
 
 For unit testing, the lightweight [Unity](http://www.throwtheswitch.org/unity/) test framework is used. It provides a simple API and everything necessary to check assertions and generate a test report.
 
-The tests are located in `test/unit` and, including the Unity test framework, are compiled into the µD3TN test binary (via `make unittest-posix`).
+The tests are located in [`test/unit`](https://gitlab.com/d3tn/ud3tn/-/tree/master/test/unit) and, including the Unity test framework, are compiled into the µD3TN test binary (via `make unittest-posix`).
 
 ### POSIX
 
@@ -70,7 +71,7 @@ OK
 
 ## Integration Tests
 
-There are several integration test scenarios which check µD3TN's behavior. For the integration tests to work, an instance of µD3TN first has to be started and the Python `venv` has to be activated. For the latter, see [python-venv.md](python-venv.md).
+There are several integration test scenarios which check µD3TN's behavior. For the integration tests to work, an instance of µD3TN first has to be started and the Python [`venv`](python-venv.md) has to be activated.
 
 **Example for POSIX:**
 
@@ -88,7 +89,9 @@ source .venv/bin/activate
 make integration-test
 ```
 
-**Note:** The integration tests can also be run against µD3TN combined with the compatible external BDM. This is achieved by specifying the `-d, --external-dispatch` command line argument when invoking µD3TN and starting the BDM service additionally via `aap2-bdm-ud3tn-routing --insecure-config` (inside the Python virtual environment). The `--insecure-config` flag is necessary as some integration tests inject configuration commands as if they were received from an external source.
+!!! note
+
+    The integration tests can also be run against µD3TN combined with the compatible external BDM. This is achieved by specifying the `-d, --external-dispatch` command line argument when invoking µD3TN and starting the BDM service additionally via `aap2-bdm-ud3tn-routing --insecure-config` (inside the Python virtual environment). The `--insecure-config` flag is necessary as some integration tests inject configuration commands as if they were received from an external source.
 
 ## Interoperability Tests
 
@@ -127,20 +130,20 @@ All tests expect an environment with ION and µD3TN (incl. Python dependencies) 
 
 2. Set up the environment manually.
 
-    - Install ION according to the instructions provided with it.
-    - Obtain the version of µD3TN you would like to test (or mount it as a volume if you are using a container).
-    - Install µD3TN's dependencies and build µD3TN as documented in [README.md](../README.md#develop) and the [quick start guide](./posix_quick_start_guide.md#prerequisites)
-    - Install the Python dependencies as documented in the [quick start guide](./posix_quick_start_guide.md#python-dependencies)
+    - Install [ION](https://github.com/nasa-jpl/ION-DTN) according to the instructions provided with it.
+    - Obtain the [version](https://gitlab.com/d3tn/ud3tn/-/releases) of µD3TN you would like to test (or mount it as a volume if you are using a container).
+    - Install µD3TN's dependencies and build µD3TN as documented in [README.md](https://gitlab.com/d3tn/ud3tn/-/blob/master/README.md?ref_type=heads#develop) and the [Quick Start Guide](./posix_quick_start_guide.md#prerequisites).
+    - Install the Python dependencies as documented in the [Quick Start Guide](./posix_quick_start_guide.md#python-dependencies).
 
 ### Minimal Forwarding Test
 
-This test, provided in [`test/ion_interoperability/minimal_forwarding_test/run.sh`](../test/ion_interoperability/minimal_forwarding_test/run.sh), checks the following aspects:
+This test, provided in [`test/ion_interoperability/minimal_forwarding_test`](https://gitlab.com/d3tn/ud3tn/-/blob/master/test/ion_interoperability/minimal_forwarding_test), checks the following aspects:
 
 - forwarding bundles from µD3TN to another instance of µD3TN via an ION instance
 - receiving bundles sent by ION (via `bpsource`) in µD3TN (via `aap-receive`)
 - receiving bundles sent by µD3TN (via `aap-send`) in ION (via `bprecvfile`)
 
-The script [`run.sh`](../test/ion_interoperability/minimal_forwarding_test/run.sh) expects two arguments:
+The script [`run.sh`](https://gitlab.com/d3tn/ud3tn/-/blob/master/test/ion_interoperability/minimal_forwarding_test/run.sh?ref_type=heads) expects two arguments:
 
 ```sh
 /path/to/run.sh <bp-version> <scheme>
@@ -155,13 +158,13 @@ On completion, ION will be shut down using `ionstop` and the µD3TN instances wi
 
 ### BIBE Interoperability Test
 
-A second test script checks whether forwarding of a bundle encapsulated using [BIBE](https://datatracker.ietf.org/doc/draft-ietf-dtn-bibect/) works via ION, to validate µD3TN's BIBE implementation.
+A second test script checks whether forwarding of a bundle encapsulated using [BIBE](https://datatracker.ietf.org/doc/draft-ietf-dtn-bibect/) works via ION, to validate µD3TN's [BIBE implementation](./Bundle-in-Bundle%20Encapsulation_(BIBE).md).
 
-This test always uses BPv7 and the `dtn` scheme, thus, no command line arguments are necessary. The used ION configuration ([`ionstart.rc`](../test/ion_interoperability/bibe_forwarding_test/ionstart.rc)) can be found in the test directory.
+This test always uses BPv7 and the `dtn` scheme, thus, no command line arguments are necessary. The used ION configuration ([`ionstart.rc`](https://gitlab.com/d3tn/ud3tn/-/blob/master/test/ion_interoperability/bibe_forwarding_test/ionstart.rc?ref_type=heads)) can be found in the [`test`](https://gitlab.com/d3tn/ud3tn/-/tree/master/test) directory.
 
 ### Manual Interoperability Testing
 
-Beside using the prepared test scripts, manual interoperability testing is possible. Developers are advised to check out the "minimal forwarding test" shell script ([`run.sh`](../test/ion_interoperability/minimal_forwarding_test/run.sh)) to get an idea which commands have to be executed.
+Beside using the prepared test scripts, manual interoperability testing is possible. Developers are advised to check out the "minimal forwarding test" shell script ([`run.sh`](https://gitlab.com/d3tn/ud3tn/-/blob/master/test/ion_interoperability/minimal_forwarding_test/run.sh?ref_type=heads)) to get an idea which commands have to be executed.
 
 In summary:
 
@@ -169,10 +172,10 @@ In summary:
 2. Start ION and configure it as needed:
 
     - If ION should receive bundles from µD3TN, there should be at least one induct configured that µD3TN can connect to.
-    - If ION should send bundles to µD3TN, you should configure a) an outduct and b) an egress plan. Check out the [configuration of the minimal forwarding test](../test/ion_interoperability/minimal_forwarding_test/ipn.rc) to get an idea of this.
+    - If ION should send bundles to µD3TN, you should configure a) an outduct and b) an egress plan. Check out the [configuration of the minimal forwarding test](https://gitlab.com/d3tn/ud3tn/-/blob/master/test/ion_interoperability/minimal_forwarding_test/ipn.rc?ref_type=heads) to get an idea of this.
     - Note that the only Convergence Layer Adapter currently supported in both µD3TN and ION is TCPCLv3 (µD3TN option `-c tcpclv3:<host>,<port>`).
 
-3. Start µD3TN instances as needed. If you want to test with multiple instances, don't forget to specify different sockets/ports for AAP (via `-s` or `-a`/`-p`) and the CLAs (via `-c`). Refer to the [README.md](../README.md#usage) concerning the command line syntax. You can also find some pointers on running multiple instances in the [quick start guide](./posix_quick_start_guide.md).
+3. Start µD3TN instances as needed. If you want to test with multiple instances, don't forget to specify different sockets/ports for AAP (via `-s` or `-a`/`-p`) and the CLAs (via `-c`). Refer to the [README.md](https://gitlab.com/d3tn/ud3tn/-/blob/master/README.md?ref_type=heads#usage) concerning the command line syntax. You can also find some pointers on running multiple instances in the [Quick Start Guide](./posix_quick_start_guide.md).
 
 4. Configure the µD3TN instance(s) as needed:
    Especially, add all outgoing contacts to other µD3TN or ION instances using `aap-config`, e.g.:
@@ -201,4 +204,4 @@ In summary:
         --agentid <demux|service-number> <dest-eid> "<payload-data>" -v
     ```
 
-    If you want to send a bundle through ION, you may use `bpsource` (see ION's documentation).
+    If you want to send a bundle through ION, you may use `bpsource` (see [ION's documentation](https://nasa-jpl.github.io/ION-DTN/)).

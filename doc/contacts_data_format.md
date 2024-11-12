@@ -1,11 +1,15 @@
 # µD3TN Contacts Data Format
 
 Configuration can be performed via bundles to the µD3TN config endpoint.
-If the `dtn` EID scheme is used, the config endpoint is `dtn://<ud3tn-node-name>/config` by default. If the `ipn` EID scheme is used, the config endpoint is `ipn:<ud3tn-node-number>.9000` by default.
+
+- If the `dtn` EID scheme is used, the config endpoint is `dtn://<ud3tn-node-name>/config` by default.
+- If the `ipn` EID scheme is used, the config endpoint is `ipn:<ud3tn-node-number>.9000` by default.
+
 Using this mechanism, connected nodes as well as upcoming contacts to them can be configured.
 
-**Note:** By default, the configuration endpoint drops bundles received from external DTN nodes, i.e., configuration can only be performed from an application attached via AAP.
-To allow remote configuration, run ud3tn with `--allow-remote-config`.
+!!! note
+
+    By default, the configuration endpoint drops bundles received from external DTN nodes, i.e., configuration can only be performed from an application attached via AAP. To allow remote configuration, run ud3tn with `--allow-remote-config`.
 
 ## Description
 
@@ -16,9 +20,10 @@ The used data format is as follows:
 ```
 
 There are three basic values for `COMMAND` that can be used to configure µD3TN via this interface:
-  * `1` representing **ADD**: Create the provided node if it does not exist and assign the associated endpoints and contacts to it.
-  * `2` representing **REPLACE**: Delete the node if it exists already, then re-create it with the provided data.
-  * `3` representing **DELETE**: Delete the given endpoints or contacts from the given node, or delete the node altogether if no endpoints or contacts are provided.
+
+- `1` representing **ADD**: Create the provided node if it does not exist and assign the associated endpoints and contacts to it.
+- `2` representing **REPLACE**: Delete the node if it exists already, then re-create it with the provided data.
+- `3` representing **DELETE**: Delete the given endpoints or contacts from the given node, or delete the node altogether if no endpoints or contacts are provided.
 
 `NODE_ID_STRING` is always mandatory. All strings shall be enclosed in parentheses, e.g., `(dtn://ud3tn2.dtn/)` is a valid node ID string.
 

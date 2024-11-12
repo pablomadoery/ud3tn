@@ -3,13 +3,16 @@ site_url: https://d3tn.gitlab.io/ud3tn/
 repo_url: https://gitlab.com/d3tn/ud3tn/
 repo_name: μD3TN
 site_author: D3TN GmbH
-copyright: D3TN GmbH
+copyright: Copyright &copy; D3TN GmbH
 docs_dir: doc
 
 markdown_extensions:
   - admonition
   - def_list
   - footnotes
+  - pymdownx.superfences
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
   - toc:
       permalink: '#'
 
@@ -19,31 +22,113 @@ theme:
   favicon: logo.png
   features:
     - content.code.copy
-    #- navigation.tabs
+    # - navigation.tabs
     - navigation.expand
     - navigation.path
+    - navigation.sections
     - search.highlight
     - search.suggest
   palette:
     # Palette toggle for light mode
     - media: "(prefers-color-scheme: light)"
       scheme: default
+      primary: "indigo"
+      accent: "orange"
       toggle:
         icon: material/brightness-7
         name: Switch to dark mode
     # Palette toggle for dark mode
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
+      primary: "indigo"
+      accent: "orange"
       toggle:
         icon: material/brightness-4
         name: Switch to light mode
+  icon:
+    font: true
 
 nav:
-  - Home: index.md
-  - References:
+  - Home: 'index.md'
+  # - About µD3TN:
+  #   - Core Features:
+  #   - Feature Comparison:
+  #   - Supported Platforms:
+  #   - High-Level Architecture:
+
+  - Core Concepts:
+    # - Key Terminology:
+    # - Modular Forwarding Mechanisms:
+    #   - Contact-Based Forwarding:
+    #   - Static Forwarding:
+    #   - Guidelines for Adding Forwarding Techniques:
+    - Application Agent Protocol (AAP): 'ud3tn_aap.md'
+    - AAP 2.0: 'aap20.md'
+      # - Overview: 'aap20.md'
+      # - AAP Client:
+      # - AAP API:
+      # - Bundle Dispatcher Module (BDM):
+
+  - Quick Start Guide: 'posix_quick_start_guide.md'
+
+  - Building and Running µD3TN:
+    # - Installing Dependencies by Platform:
+    - Obtaining µD3TN:
+      - Releases and Changelog: 'releases_changelog.md'
+    #   - Cloning from Git with Submodules:
+    # - Compile-Time Configuration
+    # - Building µD3TN
+    - Setting Up Python Virtual Environment: 'python-venv.md'
+    # - Running with Basic Configuration
+    # - Runtime Configuration Options
+
+  - Configuration Guide:
+    # - Compile-Time Configuration Options
+    # - Command-Line Arguments
+    # - Configuring Convergence Layer Adapters (CLAs)
+    - Bundle-in-Bundle Encapsulation (BIBE): 'Bundle-in-Bundle Encapsulation_(BIBE).md'
+
+  - User Interaction:
+    # - Sending and Receiving Bundles
+    #     - Endpoint Registration Process
+    #     - Reserved Endpoints
+    #     - Configuring AAP 2.0 Security
+    #     - Useful Tools
+    # - Link and Forwarding Information Base (FIB) Configuration
+    # - Contact-Based Routing Setup
+    #     - Contact Configuration
+    - Storage Management: 'sqlite-storage.md'
+    - Available Tools:
+      - pyd3tn Tool: 'pyd3tn.md'
+      - Python µD3TN Utilities:
+        - General Information: 'python_ud3tn_utils.md'
+        - Contact Plan Reader: 'contact_plan_reader.md'
+      - Decoder Tool: 'decoder.md'
+
+  # - Troubleshooting Guide:
+
+  - Developer Guide:
+    # - Configuring an IDE for µD3TN:
+    # - API Guide:
+    #     - Simple AAP 2.0 Send/Receive Example:
+    #     - CLA Interface and Implementation Guide:
+    - Testing Guide: 'testing.md'
+    # - Debugging Techniques
+    - Performance Measurement Guide: 'perf_events.md'
+    - Contributing to µD3TN: 'contributing.md'
+
+  - Reference Documentation:
     - ud3tn: 'doxygen-ud3tn/links.md'
     - ud3tn-utils: 'references/ud3tn-utils.md'
     - pyd3tn: 'references/pyd3tn.md'
+    # - Configurations:
+    # - Manpages:
+    - Routing-algorithm-specific Interfaces:
+      - Contact Data Format: 'contacts_data_format.md'
+
+  - Research and Publications:
+    - Papers: 'papers.md'
+    # - Research Projects:
 
 plugins:
   - search
@@ -77,3 +162,12 @@ validation:
   #anchors: warn # available >v1.6.0
   nav:
     omitted_files: info
+
+extra:
+  social:
+    - icon: material/web
+      link: https://d3tn.com/ud3tn.html
+    - icon: simple/youtube
+      link: https://www.youtube.com/@d3tn
+    - icon: simple/linkedin
+      link: https://www.linkedin.com/company/d3tn/
