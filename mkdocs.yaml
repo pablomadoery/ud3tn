@@ -70,7 +70,7 @@ nav:
   - Usage:
     # - Installing Dependencies by Platform:
     # - Cloning from Git with Submodules:
-    # - Building µD3TN:
+    - Build and Run µD3TN: 'usage/build-and-run.md'
     - Python Virtual Environment Setup: 'python-venv.md'
     # - Running with Basic Configuration
     # - Configuration Guide:
