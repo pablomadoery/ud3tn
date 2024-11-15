@@ -164,3 +164,7 @@ extra:
 
 extra_css:
   - css/custom.css
+
+exclude_docs: |
+  # README in doc/ for building the documentation, not relevant in doc site itself.
+  README.md
