@@ -69,10 +69,10 @@ The EID contained within this message is *not* the complete EID that the applica
 
 !!! note
 
-    - In the case of a `dtn` scheme EID, the sub-EID comprises the `demux` part as specified in the [BPv7 document](https://datatracker.ietf.org/doc/html/draft-ietf-dtn-bpbis-31#section-4.2.5.1.1).
-    - In the case of an `ipn` scheme EID, the sub-EID is the service number in string format.
+    - In the case of a [`dtn` scheme EID](https://datatracker.ietf.org/doc/html/rfc9171#section-4.2.5.1.1), the sub-EID comprises the `demux` part.
+    - In the case of an [`ipn` scheme EID](https://datatracker.ietf.org/doc/html/rfc9171#section-4.2.5.1.2), the sub-EID is the service number in string format.
 
-    For more details, please refer to the [BPv7 document](https://datatracker.ietf.org/doc/html/draft-ietf-dtn-bpbis-31#section-4.2.5.1.2).
+    For more details, please refer to the [BPv7 specification](https://datatracker.ietf.org/doc/html/rfc9171).
 
 ### Bundle Transmission Request (SENDBUNDLE)
 

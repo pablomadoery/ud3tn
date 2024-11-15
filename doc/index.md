@@ -7,7 +7,7 @@ This page serves as a starting point for the documentation, guiding you through 
 
 ## About µD3TN
 
-µD3TN (pronounced "Micro-Dee-Tee-En") is a free, lean, and space-tested DTN protocol implementation, for which we offer [enterprise-support](https://d3tn.com/ud3tn.html#product-pricing). It runs on POSIX and Linux operating systems and can be easily adapted to a variety of challenged networks. The [source code](https://gitlab.com/d3tn/ud3tn) is available under BSD license.
+**µD3TN** (pronounced "Micro-Dee-Tee-En") is a free, lean, and space-tested **DTN protocol implementation**, for which we offer [enterprise-support](https://d3tn.com/ud3tn.html#product-pricing). It runs on **POSIX and Linux** operating systems and can be easily adapted to a variety of challenged networks. The [source code](https://gitlab.com/d3tn/ud3tn) is available under **BSD license**.
 
 ??? question "What is Delay- and Disruption-tolerant Networking (DTN)?"
 
@@ -18,17 +18,17 @@ This page serves as a starting point for the documentation, guiding you through 
 
 ![](./image-material/overview.svg)
 
-A general introduction of µD3TN is available on its project web site at [https://d3tn.com/ud3tn.html](https://d3tn.com/ud3tn.html) and in [our video series on YouTube](https://www.youtube.com/watch?v=ETs_BgazRJI&list=PLED8xrzySss-B2966X98dwLLb1BJQu6Ua).
+A general introduction of µD3TN is available on its [project website](https://d3tn.com/ud3tn.html) and in [our video series on YouTube](https://www.youtube.com/watch?v=ETs_BgazRJI&list=PLED8xrzySss-B2966X98dwLLb1BJQu6Ua).
 
 **µD3TN currently implements:**
 
 - Bundle Protocol version 6 ([RFC 5050](https://datatracker.ietf.org/doc/html/rfc5050)),
 - Bundle Protocol version 7 ([RFC 9171](https://datatracker.ietf.org/doc/html/rfc9171)),
 - Several Bundle Protocol convergence layers, such as:
-  - MTCP ([draft version 0](https://datatracker.ietf.org/doc/html/draft-ietf-dtn-mtcpcl-00)),
-  - TCPCLv3 ([RFC 7242](https://datatracker.ietf.org/doc/html/rfc7242)),
-  - CCSDS Space Packet Protocol ([SPP](https://public.ccsds.org/Pubs/133x0b2e2.pdf)),
-  - BIBE ([draft version 3](https://datatracker.ietf.org/doc/html/draft-ietf-dtn-bibect-03), see [this](./Bundle-in-Bundle Encapsulation_(BIBE).md) documentation),
+    - MTCP ([draft version 0](https://datatracker.ietf.org/doc/html/draft-ietf-dtn-mtcpcl-00)),
+    - TCPCLv3 ([RFC 7242](https://datatracker.ietf.org/doc/html/rfc7242)),
+    - CCSDS Space Packet Protocol ([SPP](https://public.ccsds.org/Pubs/133x0b2e2.pdf)),
+    - BIBE ([draft version 3](https://datatracker.ietf.org/doc/html/draft-ietf-dtn-bibect-03), see [this](./Bundle-in-Bundle Encapsulation_(BIBE).md) documentation),
 - A persistent storage backend based on SQLite (see [here](./sqlite-storage.md)).
 
 !!! tip "µD3TN is your go-to solution for ensuring reliable data communication in any kind of network - even in challenging, delay-prone environments where traditional networks fall short!"
