@@ -27,7 +27,7 @@ AAP is **the** interface for applications to interact with the µD3TN BPA.
 
 AAP 2.0 should allow for drastically simplifying and increasing flexibility of the core of the Bundle Protocol Agent (BPA), by delegating all operations that are not essential for immediate bundle forwarding to its clients.
 
-![Anticipated architecture diagram for a BPA leveraging AAP 2.0](aap20-architecture-ncore.drawio.svg)
+![Anticipated architecture diagram for a BPA leveraging AAP 2.0](./image-material/aap20-architecture-ncore.drawio.svg)
 
 ## Interface Summary
 
@@ -39,7 +39,7 @@ In extension to that, AAP 2.0 has the following properties:
 - Every endpoint registration has to provide a secret that is shared among all registrations of the same endpoint. If there is already an active registration, the same secret has to be provided or the new (re-)registration will be declined.
 - AAP 2.0 uses **Protobuf** as data serialization format. Reasoning: There is wide language support along with good support of the C language and microcontroller environments, and it prevents us from having to reinvent our own protocol wire representation plus parser and serializer. Note that we previously evaluated Cap'nProto, which is also a good candidate and especially beneficial due to native RPC support, however, the C language support and microcontroller support is severely lacking, unfortunately.
 
-![The AAP 2.0 protocol state machine](aap20-protocol-state-machine-white-background.drawio.svg)
+![The AAP 2.0 protocol state machine](./image-material/aap20-protocol-state-machine-white-background.drawio.svg)
 
 ### AAP Message (*outer request structure*)
 
@@ -213,4 +213,4 @@ This section documents some example interactions possible via AAP 2.0 integrated
 
 **BDM interaction initiating a link and dispatching bundles from storage:**
 
-![BDM interaction initiating a link and dispatching bundles from storage](aap20-seq_link_dispatch.svg)
+![BDM interaction initiating a link and dispatching bundles from storage](./image-material/aap20-seq_link_dispatch.svg)

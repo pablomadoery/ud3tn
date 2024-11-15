@@ -24,12 +24,12 @@ However, if the bundle processor determines that this node is not the destinatio
 
 This process repeats until the encapsulated bundle reaches its destination. The figure below illustrates this process using a setup of two nodes.
 
-![Sequence of a BIBE bundle passing through a two-node setup](sequence.png)
+![Sequence of a BIBE bundle passing through a two-node setup](./image-material/sequence.png)
 *Fig. 1: A simple two node setup*    
     
 The following figure shows the protocol data units (PDUs) and their structure during bundle transit. The numbers above them correspond with the steps in Fig. 1.
 
-![The different stages of bundles when processed by the BIBE CLA](bundle.png)
+![The different stages of bundles when processed by the BIBE CLA](./image-material/bundle.png)
 *Fig. 2: The different stages of a BIBE transmission with two layers and two nodes* 
 
 

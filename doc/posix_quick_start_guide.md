@@ -1,6 +1,5 @@
 # µD3TN POSIX Quick Start Guide
 
-Hi there and thanks for your interest in µD3TN!
 This document aims to provide some pointers for getting multiple µD3TN instances up and running and quickly sending around some bundles.
 
 ## Prerequisites
