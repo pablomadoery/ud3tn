@@ -3,38 +3,6 @@
     font-size: large;
 }
 
-#__nav_2_label {
-    color: dodgerblue;
-}
-
-#__nav_3_label {
-    color: dodgerblue;
-}
-
-#__nav_4_label {
-    color: dodgerblue;
-}
-
-#__nav_5_label {
-    color: dodgerblue;
-}
-
-#__nav_6_label {
-    color: dodgerblue;
-}
-
-#__nav_7_label {
-    color: dodgerblue;
-}
-
-#__nav_8_label {
-    color: dodgerblue;
-}
-
-#__nav_9_label {
-    color: dodgerblue;
-}
-
-#__nav_10_label {
-    color: dodgerblue;
+.md-nav__item--section > label.md-nav__link {
+    color: dodgerblue !important;
 }
