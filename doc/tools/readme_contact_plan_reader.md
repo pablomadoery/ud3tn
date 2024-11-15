@@ -58,7 +58,7 @@ aap-contact-plan-reader --plan <path_to_contact_plan_file> --nodes <path_to_node
 
 !!! note
 
-    [Python dependencies](posix_quick_start_guide.md#python-dependencies) should be available!
+    [Python dependencies](../posix_quick_start_guide.md#python-dependencies) should be available!
 
 
 ## Simple Three-Instance Configuration

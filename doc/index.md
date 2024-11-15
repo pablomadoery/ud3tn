@@ -28,7 +28,7 @@ A general introduction of µD3TN is available on its project web site at [https:
   - MTCP ([draft version 0](https://datatracker.ietf.org/doc/html/draft-ietf-dtn-mtcpcl-00)),
   - TCPCLv3 ([RFC 7242](https://datatracker.ietf.org/doc/html/rfc7242)),
   - CCSDS Space Packet Protocol ([SPP](https://public.ccsds.org/Pubs/133x0b2e2.pdf)),
-  - BIBE ([draft version 3](https://datatracker.ietf.org/doc/html/draft-ietf-dtn-bibect-03), see [this](./Bundle-in-Bundle&#32;Encapsulation_(BIBE).md) documentation),
+  - BIBE ([draft version 3](https://datatracker.ietf.org/doc/html/draft-ietf-dtn-bibect-03), see [this](./Bundle-in-Bundle Encapsulation_(BIBE).md) documentation),
 - A persistent storage backend based on SQLite (see [here](./sqlite-storage.md)).
 
 !!! tip "µD3TN is your go-to solution for ensuring reliable data communication in any kind of network - even in challenging, delay-prone environments where traditional networks fall short!"

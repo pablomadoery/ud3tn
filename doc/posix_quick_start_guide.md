@@ -275,4 +275,4 @@ aap2-storage-agent --socket ud3tn-a.aap2.socket \
 Although the setup may seem complex at first, it is overall quite straight-forward to interact with µD3TN instances.
 It is recommended to take a look at code of the provided Python tools and libraries, which can serve as a starting point to develop own integrations.
 
-If you have any questions or want to [contribute](./contributing.md), just send us a mail via [contact@d3tn.com](mailto:contact@d3tn.com)!
+If you have any questions or want to [contribute](./development/contributing.md), just send us a mail via [contact@d3tn.com](mailto:contact@d3tn.com)!
