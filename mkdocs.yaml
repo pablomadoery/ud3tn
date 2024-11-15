@@ -93,9 +93,9 @@ nav:
 
   - Development:
     - AAP: 'ud3tn_aap.md'
-    - AAP 2.0: 'aap20.md'
-      # - Overview: 'aap20.md'
-      # - AAP Client: 'how-to-build-a-AAP2-client-python.md'
+    - AAP 2.0:
+      - Overview: 'aap20.md'
+      - Building a Client: 'development/how-to-build-an-aap20-client-in-python.md'
       # - AAP API:
       # - Bundle Dispatcher Module (BDM):
     # - Configuring an IDE for µD3TN:
