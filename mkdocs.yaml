@@ -58,7 +58,7 @@ nav:
 
   - Getting Started:
     - Quick Start Guide: 'posix_quick_start_guide.md'
-    # - Architecture Overview: 'high-level-architecture-overview.md'
+    - Architecture Overview: 'architecture-overview.md'
 
   # - Core Concepts:
     # - Key Terminology:
