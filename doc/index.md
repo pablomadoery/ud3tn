@@ -18,7 +18,7 @@ This page serves as a starting point for the documentation, guiding you through 
 
 ![](./image-material/overview.svg)
 
-A general introduction of µD3TN is available on its project web site at https://d3tn.com/ud3tn.html and in [our video series on YouTube](https://www.youtube.com/watch?v=ETs_BgazRJI&list=PLED8xrzySss-B2966X98dwLLb1BJQu6Ua).
+A general introduction of µD3TN is available on its project web site at [https://d3tn.com/ud3tn.html](https://d3tn.com/ud3tn.html) and in [our video series on YouTube](https://www.youtube.com/watch?v=ETs_BgazRJI&list=PLED8xrzySss-B2966X98dwLLb1BJQu6Ua).
 
 **µD3TN currently implements:**
 
