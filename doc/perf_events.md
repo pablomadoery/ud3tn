@@ -1,15 +1,10 @@
-# Performance measurements in Linux with perf_events
+# Performance Measurements in Linux with `perf_events`
 
-Performance measurement techniques using time-based metrics are quite
-inaccurate when it comes to very fast operations. A more accurate metric are
-hardware counters. These counters can be used via the `perf_events` interface of
-the Linux Kernel.
+Time-based metrics for performance measurement are often inaccurate for extremely fast operations. Hardware counters provide a more precise alternative and can be accessed through the [`perf_events`](https://docs.kernel.org/admin-guide/perf-security.html) interface in the Linux kernel.
 
-This document describes the usage of this interface. It takes a simple parsing
-tasks in µD3TN as an example. For example, this method was used for the RFC 5050
-vs. BPbis parsing performance comparison
+This document explains how to use this interface, using a simple parsing task in µD3TN as an example.
 
-## Header definitions
+## Header Definitions
 
 ```c
 #include <stdio.h>
@@ -44,7 +39,7 @@ static long perf_event_open(struct perf_event_attr *hw_event, pid_t pid,
 
 ```
 
-You have to initialize `perf_events` in you task initializer function:
+You have to initialize `perf_events` in your task initializer function:
 
 ```c
 void my_task(void * const param)

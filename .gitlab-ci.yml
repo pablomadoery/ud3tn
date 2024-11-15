@@ -50,6 +50,7 @@ build-clang-posix-release:
         - nix build --print-build-logs '.?submodules=1#ud3tn'
         - nix build --print-build-logs '.?submodules=1#pyd3tn'
         - nix build --print-build-logs '.?submodules=1#python-ud3tn-utils'
+        - nix build --print-build-logs '.?submodules=1#mkdocs-html'
 
 .nix-test:
     extends: .nix
@@ -70,7 +71,7 @@ build-nix-macos:
     tags: ["macos"]
 
 test-nix-x86_64-linux:
-    extends: .nix-test    
+    extends: .nix-test
     tags: ["nix"]
 
 build-posix-arm64-debug:
@@ -730,3 +731,15 @@ publish-docker-image:
         - echo "{\"auths\":{\"$CI_REGISTRY\":{\"username\":\"$UD3TN_CI_DOCKER_DEPLOY_USER\",\"password\":\"$UD3TN_CI_DOCKER_DEPLOY_PASSWORD\"}}}" > /kaniko/.docker/config.json
         # Build and push the docker image
         - /kaniko/executor --context $CI_PROJECT_DIR --dockerfile $CI_PROJECT_DIR/dockerfiles/ud3tn --build-arg UD3TN_VERSION=$CI_COMMIT_TAG $IMAGES
+
+pages:
+    stage: publish
+    extends: .nix
+    rules:
+        - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    script:
+        - nix build --print-build-logs '.?submodules=1#mkdocs-html'
+        - cp -r result/ public
+    artifacts:
+        paths:
+            - public

@@ -1,12 +1,12 @@
-# Python 3 virtualenv Setup
+# Python 3 `virtualenv` Setup
 
 Multiple functional tests as well as the integration test toolchain in the µD3TN
 project are using Python scripts to speed up development compared to pure C
-test implementations. Some of the scripts are part of the `python-ud3tn-utils` package, while others are located in the [tools/](tools/) directory.
+test implementations. Some of the scripts are part of the [`python-ud3tn-utils`](https://gitlab.com/d3tn/ud3tn/-/tree/master/python-ud3tn-utils) package, while others are located in the [`tools/`](https://gitlab.com/d3tn/ud3tn/-/tree/master/tools) directory.
 The integration test toolchain can be found in the
-[test/integration/](test/integration/) directory. Both leverage a Python 3
+[`test/integration/`](https://gitlab.com/d3tn/ud3tn/-/tree/master/test/integration) directory. Both leverage a Python 3
 implementation of several DTN protocols and convergence layers, provided in the
-[pyd3tn/](pyd3tn/) directory.
+[`pyd3tn/`](https://gitlab.com/d3tn/ud3tn/-/tree/master/pyd3tn) directory.
 
 A [venv](https://docs.python.org/3/library/venv.html) is used to isolate the
 µD3TN Python environment from the system. The Makefile target `virtualenv`
@@ -23,7 +23,7 @@ parameter. The default directory is `.venv/`.
 make VENV=path/to/venv virtualenv
 ```
 
-After the virtualenv is created the `activate` script has to be sourced to add
+After the virtualenv is created, the `activate` script has to be sourced to add
 the virtualenv Python interpreter to the `PATH` variable. Alternatively,
 environment switcher like `direnv` (see below) or `virtualenvwrapper` can be
 used.
@@ -41,7 +41,7 @@ from pyd3tn.bundle7 import serialize_bundle7
 serialize_bundle7("dtn://GS1/", "dtn://GS2/", b"Hello world!")
 ```
 
-## Use an own virtual environment handler
+## Use Own Virtual Environment Handler
 
 You may also use other tools or a manual approach for managing the virtual
 environment, e.g., if you want it to use another path.
@@ -52,11 +52,11 @@ of your choice and then install the dependencies:
 make update-virtualenv
 ```
 
-## Optional: direnv support
+## Optional: `direnv` Support
 
 [direnv](https://direnv.net/) is an environment switcher loading environtal
 variables depending on the current directory. It can be used to automatically
-create and load Python virtualenvs. This is an example `.envrc` file making use
+create and load Python virtual environments. This is an example `.envrc` file making use
 of the Makefile `virtualenv` target.
 
 ```bash

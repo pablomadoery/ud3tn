@@ -1,7 +1,7 @@
-# µD3TN Application Agent Protocol (AAP)
+# Application Agent Protocol (AAP) - Version 1
 
 The µD3TN Application Agent Protocol (AAP) allows applications to register a custom (sub-)EID with µD3TN and send and receive bundles via this EID.
-Communication takes place over a plain TCP connection. The default port is 4242. This document describes version 1 (v1) of the protocol.
+Communication takes place over a plain TCP connection. The default port is 4242. This document describes version 1 of the protocol.
 
 ## Message Format
 
@@ -54,7 +54,7 @@ The *ACK* and *NACK* messages do not contain additional data. They acknowledge o
 +--------+
 ```
 
-### EID registration request (REGISTER)
+### EID Registration Request (REGISTER)
 
 The *REGISTER* message can only be sent by the client and requests that µD3TN associates the current connection with a specific EID.
 The message is encoded as follows:
@@ -67,10 +67,14 @@ The message is encoded as follows:
 
 The EID contained within this message is *not* the complete EID that the application will be associated to, but the agent identifier, i.e. only the last part of the EID. The first part of the EID (as communicated in the *WELCOME* message) is configured in µD3TN and cannot be altered.
 
-**Note:** In the case of a `dtn` scheme EID, the sub-EID comprises the `demux` part as specified in the [BPv7 document](https://datatracker.ietf.org/doc/html/draft-ietf-dtn-bpbis-31#section-4.2.5.1.1).
-In the case of an `ipn` scheme EID, the sub-EID is the service number in string format. See also the [BPv7 document](https://datatracker.ietf.org/doc/html/draft-ietf-dtn-bpbis-31#section-4.2.5.1.2).
+!!! note
 
-### Bundle transmission request (SENDBUNDLE)
+    - In the case of a [`dtn` scheme EID](https://datatracker.ietf.org/doc/html/rfc9171#section-4.2.5.1.1), the sub-EID comprises the `demux` part.
+    - In the case of an [`ipn` scheme EID](https://datatracker.ietf.org/doc/html/rfc9171#section-4.2.5.1.2), the sub-EID is the service number in string format.
+
+    For more details, please refer to the [BPv7 specification](https://datatracker.ietf.org/doc/html/rfc9171).
+
+### Bundle Transmission Request (SENDBUNDLE)
 
 The *SENDBUNDLE* message can only be sent by the client (the application). It contains the destination EID and the payload data as follows:
 
@@ -84,7 +88,7 @@ The *SENDBUNDLE* message can only be sent by the client (the application). It co
 +--------+--------+--------+--------+--------+--------+--------+--------+
 ```
 
-### Bundle reception message (RECVBUNDLE)
+### Bundle Reception Message (RECVBUNDLE)
 
 The *RECVBUNDLE* message can only be sent by the server (µD3TN). It is encoded in the same manner as the *SENDBUNDLE* message but instead contains the bundle's source EID:
 
@@ -98,7 +102,7 @@ The *RECVBUNDLE* message can only be sent by the server (µD3TN). It is encoded 
 +--------+--------+--------+--------+--------+--------+--------+--------+
 ```
 
-### Bundle transmission confirmation (SENDCONFIRM)
+### Bundle Transmission Confirmation (SENDCONFIRM)
 
 The *SENDCONFIRM* message communicates that a bundle was accepted and queued for transmission. It can only be sent by the server (µD3TN) and contains a numeric 64-bit bundle identifier uniquely identifying the queued bundle. This can be used in a *CANCELBUNDLE* message to cancel the transmission request.
 
@@ -130,7 +134,7 @@ Starting with µD3TN v0.12.0, the bundle identifier has the following format:
 
 Note that µD3TN currently always returns the first format, with an included timestamp.
 
-### Bundle cancellation request (CANCELBUNDLE)
+### Bundle Cancellation Request (CANCELBUNDLE)
 
 This message requests cancellation of a queued bundle. It can only be sent by the client (the application) and is encoded as follows:
 
@@ -140,11 +144,14 @@ This message requests cancellation of a queued bundle. It can only be sent by th
 +--------+--------+--------+--------+--------+--------+--------+--------+--------+
 ```
 
-### Connection establishment notice (WELCOME)
+### Connection Establishment Notice (WELCOME)
 
-This message is only sent by the server (µD3TN), once at the start of every connection. It communicates µD3TN's own EID without the agent ID. In the case of
-a `dtn` scheme EID, this comprises the first part of the EID including the slash.
-In the case of an `ipn` scheme EID, the service number is `0`.
+This message is only sent by the server (µD3TN), once at the start of every connection. It communicates µD3TN's own EID without the agent ID.
+
+!!! note
+
+    - In the case of a `dtn` scheme EID, this comprises the first part of the EID including the slash.
+    - In the case of an `ipn` scheme EID, the service number is `0`.
 
 ```
 +--------+--------+--------+--------+--------+--------+--------+--------+
@@ -152,7 +159,7 @@ In the case of an `ipn` scheme EID, the service number is `0`.
 +--------+--------+--------+--------+--------+--------+--------+--------+
 ```
 
-### Connection liveliness check (PING)
+### Connection Liveliness Check (PING)
 
 This message can be sent by either the client (the application) or µD3TN and is always answered with an *ACK* message. In which intervals the message should be sent is defined by the originating instance.
 
@@ -164,7 +171,7 @@ This message can be sent by either the client (the application) or µD3TN and is
 +--------+
 ```
 
-### BIBE Bundle transmission request (SENDBIBE)
+### BIBE Bundle Transmission Request (SENDBIBE)
 
 The *SENDBIBE* message can only be sent by the so called upper layer or a client (application). It contains the destination EID and a BIBE Protocol Data Unit as payload data as follows:
 
@@ -178,7 +185,7 @@ The *SENDBIBE* message can only be sent by the so called upper layer or a client
 +--------+--------+--------+--------+--------+--------+--------+--------+
 ```
 
-### BIBE Bundle reception message (RECVBIBE)
+### BIBE Bundle Reception Message (RECVBIBE)
 
 The *RECVBIBE* message can only be sent by the so called lower layer. It is encoded in a similiar manner as the *SENDBIBE* message but instead contains the bundle's source EID:
 
@@ -194,43 +201,43 @@ The *RECVBIBE* message can only be sent by the so called lower layer. It is enco
 
 ## Protocol Operation
 
-### Connection establishment
+### Connection Establishment
 
 For establishing a connection to µD3TN (the server), the application (the client) opens a new TCP connection to the AAP port configured in µD3TN. µD3TN responds to the newly opened connection with a *WELCOME* message.
 
-### EID registration
+### EID Registration
 
 The application can only send and receive bundles if it registers itself under an endpoint identifier (EID). The full EID is composed of two parts: the µD3TN EID prefix and the application-defined second part of the EID.
 The first part is communicated by µD3TN in the *WELCOME* message at the start of the connection. The second part needs to be registered by the application. Only one EID can be registered per TCP connection. For registering an EID, a *REGISTER* message is sent by the application to µD3TN. µD3TN responds with either a positive (*ACK*) or a negative (*NACK*) acknowledgment. If the EID has not been registered by another client currently connected and µD3TN can allocate the necessary resources, registration will succeed.
 
 Re-registration and termination of registrations is possible. If a second *REGISTER* message is sent during an ongoing connection, the existing registration is replaced by the new one, if successful. A registration is deleted by either terminating the TCP connection or by sending a *REGISTER* message with an empty (zero-length) EID. Then, no bundles can be sent or received.
 
-### Bundle transmission
+### Bundle Transmission
 
 If EID registration has been performed successfully, bundles can be transmitted via the connection. µD3TN handles bundle creation, thus, the client only needs to transmit the destination EID as well as the payload data via a *SENDBUNDLE* message.
 If µD3TN could create and queue the bundle for transmission, it sends a *SENDCONFIRM* message back to the client, containing the bundle identifier. If the bundle creation failed or no EID registration was performed beforehand, a *NACK* message is sent back to the client.
 
-### Bundle reception
+### Bundle Reception
 
 If EID registration has been performed successfully and a bundle destined to the client application is received by µD3TN, it will issue a *RECVBUNDLE* message to the client. This message contains the source EID and the payload data of the received bundle.
 
-### Bundle cancellation
+### Bundle Cancellation
 
 While a bundle is queued for transmission inside µD3TN, the planned transmission(s) can be cancelled by the client. For that purpose, a *CANCELBUNDLE* message can be sent to µD3TN. µD3TN will respond with either an *ACK* or a *NACK* message, depending on whether the bundle could be cancelled successfully. Upon cancellation, the bundle is dropped completely by µD3TN.
 
-### Connection check
+### Connection Check
 
 For long-lasting connections, it has to be ensured that the operating system does not assume the connection to be dead and closes it automatically. For that purpose, the client or µD3TN can (e.g. periodically) send a *PING* message which is answered by the receiving side with an *ACK* message.
 
-### BIBE Bundle transmission
+### BIBE Bundle Transmission
 
 If the upper layer has successfully registered at the lower layer, BIBE Bundles can be sent. For this, the upper layer transmits the destination EID as well as the payload data (here the BPDU containing the bundle that should be encapsulated) via a *SENDBIBE* message to the lower layer.
 If the lower layer could create and queue the bundle for transmission, it sends a *SENDCONFIRM* message back to the upper layer, containing the bundle identifier. If the bundle creation failed or no EID registration was performed beforehand, a *NACK* message is sent back to the upper layer.   
 For more information regarding the operation of BIBE, especially regarding the definitions of the upper and lower layer and the registration process, please have a look at the BIBE docs.
 
-### BIBE Bundle reception
+### BIBE Bundle Reception
 
 If the upper layer has successfully registered at the lower layer and a BIBE bundle addressed to the lower layer is received, the lower layer will issue a *RECVBIBE* message to the upper layer. This message contains the source EID and a payload, which is the BIBE Protocol Data Unit of the received BIBE Bundle.
 
-### Backward compatibility
-The addition of the SENDBIBE and RECVBIBE message types did not warrant an increase of the version number, as no substantial changes to the way AAP works have been introduced. It also did not introduce behavior that would break backward compatibility to µD3TN implementations without support for SEND-/RECVBIBE messages, as these messages will simply be discarded upon reception. In a network featuring both µD3TN implementations with and without BIBE support, one should thus be cautious when using Bundle-in-Bundle Encapsulation, as BIBE Bundles may get dropped by older µD3TN instances.
+### Backward Compatibility
+The addition of the *SENDBIBE* and *RECVBIBE* message types did not warrant an increase of the version number, as no substantial changes to the way AAP works have been introduced. It also did not introduce behavior that would break backward compatibility to µD3TN implementations without support for *SEND-/RECVBIBE* messages, as these messages will simply be discarded upon reception. In a network featuring both µD3TN implementations with and without BIBE support, one should thus be cautious when using Bundle-in-Bundle Encapsulation, as BIBE Bundles may get dropped by older µD3TN instances.
