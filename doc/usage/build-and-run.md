@@ -35,6 +35,32 @@
     - Some build-time options (e.g., building with sanitizers) can be easily specified as arguments to `make`. See `config.mk.example` for the values you can specify. Example: `make sanitize=yes`
     - You can specify the `-j<threads>` option to parallelize the build, e.g., `-j8` to run eight threads in parallel.
 
+### Release builds
+
+To build an optimized binary with release settings, specify `type=release optimize=yes` when executing the `make` command.
+
+```sh
+make posix -j8 type=release optimize=yes
+```
+
+!!! warning "Clean the build directory"
+
+    Do not forget to remove previously-built binaries and object files with `make clean` if there are any.
+
+!!! warning "Release builds require an administrative secret"
+
+    When running a release binary, you must set an *administrative secret* for protecting the AAP 2.0 endpoint. Only clients specifying this secret can perform privileged actions and change the system configuration (e.g., contacts).
+
+    Provide the secret in an environment variable when launching µD3TN:
+
+    ```sh
+    AAP2_SECRET=my-very-secure-ud3tn-admin-secret build/posix/ud3tn --bdm-secret-var AAP2_SECRET
+    ```
+
+!!! note "Log output in release builds"
+
+    There is no log output in release builds by default. You can increase the log level to `INFO` with `--log-level 3`. `DEBUG` log messages are removed by the compiler in release builds, thus, log level `4` is not available.
+
 ### Nix-based build and development
 
 1. [Install the Nix package manager](https://nixos.org/download)
