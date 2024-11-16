@@ -459,7 +459,7 @@ class AAP2TCPClient(AAP2SyncClient):
             when calling `socket.connect()`
     """
 
-    def __init__(self, address=('localhost', '4242')):
+    def __init__(self, address=('localhost', '4244')):
         super().__init__(address=address)
 
     def connect(self):
@@ -828,7 +828,7 @@ class AAP2AsyncTCPClient(AAP2AsyncClient):
         address: The address tuple (HOST, PORT) of the remote socket.
     """
 
-    def __init__(self, address=('localhost', '4242')):
+    def __init__(self, address=('localhost', '4244')):
         super().__init__(address=address)
 
     async def connect(self):

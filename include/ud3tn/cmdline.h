@@ -34,7 +34,7 @@
 #define DEFAULT_AAP2_NODE "0.0.0.0"
 #endif // DEFAULT_AAP2_NODE
 #ifndef DEFAULT_AAP2_SERVICE
-#define DEFAULT_AAP2_SERVICE "4242"
+#define DEFAULT_AAP2_SERVICE "4244"
 #endif // DEFAULT_AAP2_SERVICE
 
 // Filename used for the AAP 2.0 domain socket.
