@@ -91,6 +91,9 @@ CborError bundle7_eid_parse_cbor(CborValue *it, char **eid)
 	err = cbor_value_leave_container(it, &recursed);
 	if (err) {
 		free(*eid);
+		// Ensure that the pointer is not used afterwards.
+		// Otherwise a parser reset might try to double-free it.
+		*eid = NULL;
 		return err;
 	}
 
