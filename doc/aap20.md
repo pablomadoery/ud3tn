@@ -25,9 +25,9 @@ AAP is **the** interface for applications to interact with the µD3TN BPA.
 
 ## Vision
 
-AAP 2.0 should allow for drastically simplifying and increasing flexibility of the core of the Bundle Protocol Agent (BPA), by delegating all operations that are not essential for immediate bundle forwarding to its clients.
+AAP 2.0 allows for drastically simplifying and increasing flexibility of the core of the Bundle Protocol Agent (BPA), by delegating all operations that are not essential for immediate bundle forwarding to its clients.
 
-![Anticipated architecture diagram for a BPA leveraging AAP 2.0](./image-material/aap20-architecture-ncore.drawio.svg)
+![Architecture diagram of µD3TN leveraging AAP 2.0](./image-material/ud3tn-0.14-architecture.drawio.svg)
 
 ## Interface Summary
 

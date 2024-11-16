@@ -58,7 +58,7 @@ nav:
 
   - Getting Started:
     - Quick Start Guide: 'posix_quick_start_guide.md'
-    # - Architecture Overview: 'high-level-architecture-overview.md'
+    - Architecture Overview: 'architecture-overview.md'
 
   # - Core Concepts:
     # - Key Terminology:
@@ -70,7 +70,7 @@ nav:
   - Usage:
     # - Installing Dependencies by Platform:
     # - Cloning from Git with Submodules:
-    # - Building µD3TN:
+    - Build and Run µD3TN: 'usage/build-and-run.md'
     - Python Virtual Environment Setup: 'python-venv.md'
     # - Running with Basic Configuration
     # - Configuration Guide:
@@ -93,9 +93,9 @@ nav:
 
   - Development:
     - AAP: 'ud3tn_aap.md'
-    - AAP 2.0: 'aap20.md'
-      # - Overview: 'aap20.md'
-      # - AAP Client: 'how-to-build-a-AAP2-client-python.md'
+    - AAP 2.0:
+      - Overview: 'aap20.md'
+      - Building a Client: 'development/how-to-build-an-aap20-client-in-python.md'
       # - AAP API:
       # - Bundle Dispatcher Module (BDM):
     # - Configuring an IDE for µD3TN:
