@@ -16,7 +16,7 @@ This page serves as a starting point for the documentation, guiding you through 
 
 ### What does µD3TN provide?
 
-![](./image-material/overview.svg)
+![µD3TN features and use cases overview](./image-material/overview.svg)
 
 A general introduction of µD3TN is available on its [project website](https://d3tn.com/ud3tn.html) and in [our video series on YouTube](https://www.youtube.com/watch?v=ETs_BgazRJI&list=PLED8xrzySss-B2966X98dwLLb1BJQu6Ua).
 
