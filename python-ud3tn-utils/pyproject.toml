@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ud3tn-utils"
-version = "0.14.1"
+version = "0.14.2"
 description = "μD3TN Utilities"
 readme = "README.md"
 license = { text = "AGPL-3.0-only" }
@@ -15,7 +15,7 @@ requires-python = ">=3.8"
 dependencies = [
     "cbor2==5.6.3",
     "protobuf==4.24.4",
-    "pyd3tn==0.14.1",
+    "pyd3tn==0.14.2",
 ]
 
 [project.urls]
