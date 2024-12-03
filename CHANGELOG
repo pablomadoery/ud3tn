@@ -1,3 +1,10 @@
+v0.14.2
+-------
+
+- Update and significantly extend µD3TN's documentation, use mkDocs for rendering it
+- Fix a potential double-free vulnerability (#233)
+- Adapt the default TCP port for AAP 2.0 so it does not conflict with AAP
+
 v0.14.1
 -------
 
