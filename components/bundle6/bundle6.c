@@ -233,10 +233,9 @@ struct bundle6_dict_descriptor *bundle6_recalculate_header_length_internal(
 {
 	struct bundle6_dict_descriptor *ddesc = bundle6_calculate_dict(bundle);
 
+	// bundle->primary_block_length only contains the length of the block
+	// after the length field (see RFC 5050, Section 4.5.1).
 	bundle->primary_block_length =
-		1
-		+ sdnv_get_size_u32(bundle->proc_flags)
-		+ sdnv_get_size_u64(bundle->primary_block_length)
 		+ sdnv_get_size_u32(
 			ddesc->destination_eid_info.dict_scheme_offset
 		)
@@ -288,6 +287,31 @@ static size_t get_serialized_size(struct bundle *bundle, bool exclude_payload,
 	const struct bundle_block_list *cur = bundle->blocks;
 	bool payload_reached = false;
 	int eid_ref_offset = 0;
+
+	const uint32_t bpv6_flags = bundle->proc_flags & (
+		/* Only RFC 5050 flags */
+		BUNDLE_FLAG_IS_FRAGMENT
+		| BUNDLE_FLAG_ADMINISTRATIVE_RECORD
+		| BUNDLE_FLAG_MUST_NOT_BE_FRAGMENTED
+		| BUNDLE_V6_FLAG_CUSTODY_TRANSFER_REQUESTED
+		| BUNDLE_V6_FLAG_SINGLETON_ENDPOINT
+		| BUNDLE_FLAG_ACKNOWLEDGEMENT_REQUESTED
+		| BUNDLE_V6_FLAG_NORMAL_PRIORITY
+		| BUNDLE_V6_FLAG_EXPEDITED_PRIORITY
+		| BUNDLE_FLAG_REPORT_RECEPTION
+		| BUNDLE_V6_FLAG_REPORT_CUSTODY_ACCEPTANCE
+		| BUNDLE_FLAG_REPORT_FORWARDING
+		| BUNDLE_FLAG_REPORT_DELIVERY
+		| BUNDLE_FLAG_REPORT_DELETION
+	);
+
+	// bundle->primary_block_length only contains the length of the block
+	// after the length field (see RFC 5050, Section 4.5.1).
+	result += (
+		1 // version
+		+ sdnv_get_size_u32(bpv6_flags)
+		+ sdnv_get_size_u64(bundle->primary_block_length)
+	);
 
 	while (cur != NULL) {
 		const struct bundle_block *block = cur->data;
