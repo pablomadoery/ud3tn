@@ -91,7 +91,7 @@ rec {
       mkdir -p doc/references/protobuf
       protoc \
         --doc_out=doc/references/protobuf \
-        --doc_opt=markdown,index.md \
+        --doc_opt=doc/references/protobuf/protoc-gen-doc-markdown.tmpl,index.md \
         components/aap2/*.proto \
         components/agents/storage/storage_agent.proto
 
