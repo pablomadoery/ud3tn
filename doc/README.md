@@ -6,18 +6,32 @@ An HTML version of the μD3TN documentation is created via [MkDocs](https://www.
 
 ### Prepare
 
-```sh
-# w/o nix
-pip install -U mkdocs
-pip install $(mkdocs get-deps)
+- w/o nix
 
-# w/ nix
-nix develop '.?submodules=1'
-```
+  - Install [protoc-gen-doc](https://github.com/pseudomuto/protoc-gen-doc) via your package manager, `go install` or another preferred method
+  - Install mkdocs and relevant python dependencies
+
+    ```sh
+    pip install -U mkdocs
+    pip install $(mkdocs get-deps)
+    ```
+
+- w/ nix
+
+  ```sh
+  nix develop '.?submodules=1'
+  ```
 
 ### Develop
 
 ```sh
+# Create markdown docs from protobuf
+protoc \
+  --doc_out=doc/references/protobuf \
+  --doc_opt=markdown,index.md \
+  components/aap2/aap2.proto \
+  components/agents/storage/storage_agent.proto
+# Run dev-server for live preview of HTML documents (without protobuf)
 mkdocs serve
 ```
 
@@ -25,7 +39,7 @@ mkdocs serve
 
 ```sh
 # w/o nix
-mkdocs build --strict --site-dir result/
+make doc
 
 # w/ nix
 nix build .#mkdocs-html
