@@ -194,7 +194,7 @@ else:
 
 ## Controlling Forwarding Decisions (Building a BDM)
 
-AAP 2.0 can also be used to control the forwarding decisions of µD3TN, given appropriate authorization is requested (and granted) upon configuration. For details on that, the provided [Static BDM](https://gitlab.com/d3tn/ud3tn/-/blob/master/python-ud3tn-utils/ud3tn_utils/aap2/bin/aap2_bdm_static.py?ref_type=heads) can be consulted as an example, and the [AAP 2.0 protocol description](../aap20.md), as well as the [Protobuf source](https://gitlab.com/d3tn/ud3tn/-/blob/master/components/aap2/aap2.proto?ref_type=heads) should be used as references for development.
+AAP 2.0 can also be used to control the forwarding decisions of µD3TN, given appropriate authorization is requested (and granted) upon configuration. For details on that, the provided [Static BDM](https://gitlab.com/d3tn/ud3tn/-/blob/master/python-ud3tn-utils/ud3tn_utils/aap2/bin/aap2_bdm_static.py?ref_type=heads) can be consulted as an example, and the [AAP 2.0 protocol description](../aap20.md), as well as the [Protobuf documentation](../../references/protobuf/#componentsaap2aap2proto) should be used as references for development.
 
 ## Common Errors
 
