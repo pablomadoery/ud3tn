@@ -30,6 +30,7 @@ pkgs.mkShell rec {
     llvmPackages.libcxxClang
     nixpkgs-fmt
     protobuf
+    protoc-gen-doc
     python3Packages.flake8
     python3Packages.pytest
     python3Packages.pytest-asyncio

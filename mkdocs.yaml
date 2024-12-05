@@ -115,6 +115,7 @@ nav:
   - References:
     - python-ud3tn-utils API Reference: 'references/ud3tn-utils.md'
     - pyd3tn API Reference: 'references/pyd3tn.md'
+    - Protobuf: 'references/protobuf/index.md'
     # - Configurations:
     # - Manpages:
     - Research Papers: 'references/papers.md'
