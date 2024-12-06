@@ -115,6 +115,7 @@ nav:
   - References:
     - python-ud3tn-utils API Reference: 'references/ud3tn-utils.md'
     - pyd3tn API Reference: 'references/pyd3tn.md'
+    - Protobuf: 'references/protobuf/index.md'
     # - Configurations:
     # - Manpages:
     - Research Papers: 'references/papers.md'
@@ -168,3 +169,5 @@ extra_css:
 exclude_docs: |
   # README in doc/ for building the documentation, not relevant in doc site itself.
   README.md
+  # protoc-gen-doc markdown template, not relevant in doc site itself.
+  references/protobuf/protoc-gen-doc-markdown.tmpl

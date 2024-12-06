@@ -49,6 +49,18 @@ storage-agent-proto-headers:
 	protoc -Icomponents/agents/storage --python_out=python-ud3tn-utils/ud3tn_utils/storage_agent/generated/ storage_agent.proto
 
 ###############################################################################
+# Docs
+###############################################################################
+
+.PHONY: protoc-gen-doc
+protoc-gen-doc:
+	protoc --doc_out=doc/references/protobuf --doc_opt=doc/references/protobuf/protoc-gen-doc-markdown.tmpl,index.md components/aap2/aap2.proto components/agents/storage/storage_agent.proto
+
+.PHONY: doc
+doc: protoc-gen-doc
+	mkdocs build --site-dir result/
+
+###############################################################################
 # Tests
 ###############################################################################
 

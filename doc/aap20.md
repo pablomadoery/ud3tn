@@ -19,7 +19,7 @@ AAP is **the** interface for applications to interact with the µD3TN BPA.
 
 !!! note
 
-    - Please refer to [**the current Protobuf source**](https://gitlab.com/d3tn/ud3tn/-/blob/master/components/aap2/aap2.proto) for a definition of the messages and structures described here.
+    - Please refer to [**the current Protobuf documentation**](../references/protobuf/#componentsaap2aap2proto) for a definition of the messages and structures described here.
     - AAP 2.0 currently **excludes the handling of persistent storage and proactive fragmentation**. See the dedicated sections of this document on such considerations below - storage is assumed to be a specific type of CLA that gets an own "node ID", i.e., an EID via which it is reachable using bundles sent over AAP.
     - Some future extensions have been already considered but are not recommended for the first iteration for the sake of keeping it minimal. They are marked with *FUTURE EXTENSION*.
 

@@ -46,7 +46,7 @@ AAP provides µD3TN's application interface, which, most importantly, allows for
 
 All following conceptual discussions focus on the most recent version, **AAP 2.0**, which also supports controlling links and bundle forwarding. The older AAP v1 will stay available for some time, but is very limited in functionality and should not be used by newly-developed applications.
 
-AAP 2.0 uses a plain POSIX IPC (default) or TCP socket and exchanges data encoded via [Protocol Buffers](https://protobuf.dev/). An extended description of AAP 2.0 is available in a [dedicated document](./aap20.md) and the documented Protobuf definition of AAP 2.0 messages and responses can also be found [in the repository](https://gitlab.com/d3tn/ud3tn/-/blob/master/components/aap2/aap2.proto).
+AAP 2.0 uses a plain POSIX IPC (default) or TCP socket and exchanges data encoded via [Protocol Buffers](https://protobuf.dev/). An extended description of AAP 2.0 is available in a [dedicated document](./aap20.md) and the documented Protobuf definition of AAP 2.0 messages and responses can also be found in the [Protobuf section of the references](../references/protobuf/#componentsaap2aap2proto).
 
 In summary, AAP 2.0 enables:
 

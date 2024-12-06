@@ -6,18 +6,41 @@ An HTML version of the μD3TN documentation is created via [MkDocs](https://www.
 
 ### Prepare
 
-```sh
-# w/o nix
-pip install -U mkdocs
-pip install $(mkdocs get-deps)
+- w/o nix
 
-# w/ nix
-nix develop '.?submodules=1'
-```
+  - Install [protoc](https://grpc.io/docs/protoc-installation/)
+  - Install [protoc-gen-doc](https://github.com/pseudomuto/protoc-gen-doc) via your package manager, `go install` or another preferred method
+
+    To install it as an unprivileged user in a subdirectory of the work tree:
+
+    ```sh
+    GOBIN=$(pwd)/.gobin/ go install github.com/pseudomuto/protoc-gen-doc/cmd/protoc-gen-doc@latest
+    # Then, run all protoc commands as follows:
+    PATH=$(pwd)/.gobin/:$PATH protoc ...
+    ```
+  - Install mkdocs and relevant Python dependencies (preferably use a [virtual environment](https://d3tn.gitlab.io/ud3tn/python-venv/))
+
+    ```sh
+    pip install -U mkdocs
+    pip install $(mkdocs get-deps)
+    ```
+
+- w/ nix (see also [the µD3TN documentation on it](https://d3tn.gitlab.io/ud3tn/usage/build-and-run/#nix-based-build-and-development))
+
+  ```sh
+  nix develop '.?submodules=1'
+  ```
 
 ### Develop
 
 ```sh
+# Create markdown docs from protobuf
+protoc \
+  --doc_out=doc/references/protobuf \
+  --doc_opt=markdown,index.md \
+  components/aap2/aap2.proto \
+  components/agents/storage/storage_agent.proto
+# Run dev-server for live preview of HTML documents (without protobuf)
 mkdocs serve
 ```
 
@@ -25,7 +48,7 @@ mkdocs serve
 
 ```sh
 # w/o nix
-mkdocs build --strict --site-dir result/
+make doc
 
 # w/ nix
 nix build .#mkdocs-html
