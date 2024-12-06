@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools >= 61.0"]
+requires = ["setuptools >= 62.5"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -12,11 +12,7 @@ authors = [
   {name = "D3TN GmbH", email = "contact@d3tn.com"},
 ]
 requires-python = ">=3.8"
-dependencies = [
-    "cbor2==5.6.3",
-    "protobuf==4.24.4",
-    "pyd3tn==0.14.2",
-]
+dynamic = ["dependencies"]
 
 [project.urls]
 Repository = "https://gitlab.com/d3tn/ud3tn"
@@ -39,3 +35,6 @@ aap2-ping = "ud3tn_utils.aap2.bin.aap2_ping:main"
 aap2-receive = "ud3tn_utils.aap2.bin.aap2_receive:main"
 aap2-send = "ud3tn_utils.aap2.bin.aap2_send:main"
 aap2-storage-agent = "ud3tn_utils.aap2.bin.aap2_storage_agent:main"
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }
