@@ -8,15 +8,24 @@ An HTML version of the μD3TN documentation is created via [MkDocs](https://www.
 
 - w/o nix
 
+  - Install [protoc](https://grpc.io/docs/protoc-installation/)
   - Install [protoc-gen-doc](https://github.com/pseudomuto/protoc-gen-doc) via your package manager, `go install` or another preferred method
-  - Install mkdocs and relevant python dependencies
+
+    To install it as an unprivileged user in a subdirectory of the work tree:
+
+    ```sh
+    GOBIN=$(pwd)/.gobin/ go install github.com/pseudomuto/protoc-gen-doc/cmd/protoc-gen-doc@latest
+    # Then, run all protoc commands as follows:
+    PATH=$(pwd)/.gobin/:$PATH protoc ...
+    ```
+  - Install mkdocs and relevant Python dependencies (preferably use a [virtual environment](https://d3tn.gitlab.io/ud3tn/python-venv/))
 
     ```sh
     pip install -U mkdocs
     pip install $(mkdocs get-deps)
     ```
 
-- w/ nix
+- w/ nix (see also [the µD3TN documentation on it](https://d3tn.gitlab.io/ud3tn/usage/build-and-run/#nix-based-build-and-development))
 
   ```sh
   nix develop '.?submodules=1'
