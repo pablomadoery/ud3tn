@@ -57,7 +57,7 @@ build-clang-posix-release:
     image: alpine:latest
     stage: functional_test
     script:
-        - nix flake check --print-build-logs '.?submodules=1'
+        - nix flake check --print-build-logs '.?submodules=1#'
 
 build-nix-x86_64-linux:
     extends: .nix-build
