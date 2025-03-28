@@ -12,7 +12,10 @@ from ud3tn_utils.aap.bin.helpers import (
     initialize_logger,
     get_config_eid,
 )
-from ud3tn_utils.config import ConfigMessage, make_contact
+from ud3tn_utils.config import (
+    LegacyConfigMessage as ConfigMessage,
+    make_contact,
+)
 
 
 logger = logging.getLogger(__name__)

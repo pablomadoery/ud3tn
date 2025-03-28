@@ -25,7 +25,10 @@ from ud3tn_utils.aap2 import (
     ResponseStatus,
 )
 from ud3tn_utils.aap2.bin.aap2_receive import run_aap_recv
-from ud3tn_utils.config import ConfigMessage, make_contact
+from ud3tn_utils.config import (
+    LegacyConfigMessage as ConfigMessage,
+    make_contact,
+)
 from ud3tn_utils.storage_agent import StorageCall, StorageOperation
 
 

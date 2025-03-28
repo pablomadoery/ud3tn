@@ -4,7 +4,10 @@
 
 import time
 
-from ud3tn_utils.config import ConfigMessage, make_contact
+from ud3tn_utils.config import (
+    LegacyConfigMessage as ConfigMessage,
+    make_contact,
+)
 
 from pyd3tn.bundle7 import serialize_bundle7, Bundle
 from pyd3tn.bundle6 import serialize_bundle6

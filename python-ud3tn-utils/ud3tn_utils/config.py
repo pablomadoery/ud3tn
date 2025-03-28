@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
 import dataclasses
 import enum
+import json
+import jsonschema
 import time
 import re
 
@@ -11,6 +13,57 @@ UNIX_EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 DTN_EPOCH = datetime(2000, 1, 1, tzinfo=timezone.utc)
 UNIX_TO_DTN_OFFSET = (DTN_EPOCH - UNIX_EPOCH).total_seconds()
 assert UNIX_TO_DTN_OFFSET == 946684800
+
+# This is a quite permissive regex to check EIDs in configuration commands,
+# just enforcing the general structure of <scheme>:<ssp> specified by RFC9171.
+CONFIG_EID_VALIDATION_REGEX = r"^[a-zA-Z0-9]+:.+$"
+
+# Schema for the new JSON format for configuration messages.
+CONFIG_MSG_JSON_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "command": {
+            "type": "string",
+            "pattern": r"^(ADD|UPDATE|DELETE|QUERY)$",
+        },
+        "node_id": {
+            "type": "string",
+            "pattern": CONFIG_EID_VALIDATION_REGEX,
+        },
+        "cla_addr": {
+            "type": "string",
+            "minLength": 1,
+        },
+        "reachable_eids": {
+            "type": "array",
+            "items": {
+                "type": "string",
+                "pattern": CONFIG_EID_VALIDATION_REGEX,
+            },
+        },
+        "contact_list": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "start": {"type": "integer", "minimum": 0},
+                    "end": {"type": "integer", "minimum": 0},
+                    "data_rate": {"type": "integer", "minimum": 0},
+                    "reachable_eids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "pattern": CONFIG_EID_VALIDATION_REGEX,
+                        },
+                    },
+                },
+                "required": ["start", "end", "data_rate"],
+            }
+        },
+    },
+    "additionalProperties": False,
+    "required": ["command", "node_id"],
+}
 
 
 def unix2dtn(unix_timestamp):
@@ -42,6 +95,7 @@ class Contact:
         start (int): DTN timestamp when the contact starts
         end (int): DTN timestamp when the contact is over
         bitrate (int): Bitrate of the contact, in bytes per second
+        reachable_eids (Set[str]): EIDs reachable during contact; not hashed
     """
     start: int
     end: int
@@ -83,6 +137,7 @@ def make_contact(start_offset, duration, bitrate, reachable_eids=None):
         start_offset (int): Start point of the contact in seconds from now
         duration (int): Duration of the contact in seconds
         bitrate (int): Bitrate of the contact, in bytes per second
+        reachable_eids (Set[str]): EIDs reachable during contact; not hashed
     Returns:
         Contact: contact tuple with DTN timestamps
     """
@@ -105,8 +160,9 @@ def make_contact(start_offset, duration, bitrate, reachable_eids=None):
 
 
 class ConfigMessage(object):
-    """uD3TN configuration message that can be processed by its config agent.
-    These messages are used to configure contacts in uD3TN.
+    """Base class for the uD3TN configuration messages, which can be processed
+    by the config endpoint of its deterministic first-contact forwarding BDM
+    (either integrated or external).
 
     Args:
         eid (Optional[str]): The endpoint identifier of a contact
@@ -132,8 +188,122 @@ class ConfigMessage(object):
             self.eid, self.cla_address, self.reachable_eids, self.contacts
         )
 
+    @staticmethod
+    def parse(config_str: str, schema_validate: bool = True):
+        """Parse the provided configuration string representation,
+        automatically decising whether it is a JSON or legacy representation.
+
+        Args:
+            config_str (str): The serialized string representation, obtained
+                e.g. via str() applied on a LegacyConfigMessage or
+                JSONConfigMessage object.
+
+        Return:
+            A ConfigMessage instance of the correct subclass representing the
+            data parsed from config_str.
+        """
+
+        if config_str[0] == "{":
+            return JSONConfigMessage.parse(config_str, schema_validate)
+        else:
+            return LegacyConfigMessage.parse(config_str)
+
+
+class JSONConfigMessage(ConfigMessage):
+    """uD3TN configuration message using the JSON encoding.
+
+    NOTE: At the moment (v0.15.0), for this to be supported, the external
+        (Python) forwarding module has to be used.
+    """
+
     def __str__(self):
-        # missing escaping has to be addresses in uD3TN
+        ret_obj = {
+            "command": {
+                1: "ADD",
+                2: "UPDATE",
+                3: "DELETE",
+                4: "QUERY",
+            }[self.type],
+            "node_id": self.eid,
+        }
+
+        if self.cla_address:
+            ret_obj["cla_addr"] = self.cla_address
+
+        if self.reachable_eids:
+            ret_obj["reachable_eids"] = list(self.reachable_eids)
+
+        if self.contacts:
+            ret_obj["contact_list"] = [
+                {
+                    "start": c.start,
+                    "end": c.end,
+                    "data_rate": c.bitrate,
+                    "reachable_eids": (
+                        list(c.reachable_eids) if c.reachable_eids else []
+                    ),
+                }
+                for c in self.contacts
+            ]
+
+        return json.dumps(ret_obj)
+
+    def __bytes__(self):
+        return str(self).encode('utf-8')
+
+    def to_legacy_format(self) -> "LegacyConfigMessage":
+        return LegacyConfigMessage(
+            self.eid,
+            self.cla_address,
+            self.reachable_eids,
+            self.contacts,
+            type=self.type,
+        )
+
+    @staticmethod
+    def parse(config_str: str, schema_validate: bool = True):
+        """Parse the provided JSON configuration string representation.
+
+        Args:
+            config_str (str): The serialized string representation, obtained
+                e.g. via str() applied on a JSONConfigMessage object.
+
+        Return:
+            A JSONConfigMessage instance representing the data parsed from
+            config_str.
+        """
+
+        obj = json.loads(config_str)
+        if schema_validate:
+            jsonschema.validate(obj, CONFIG_MSG_JSON_SCHEMA)
+
+        return JSONConfigMessage(
+            obj["node_id"],
+            obj["cla_addr"],
+            obj.get("reachable_eids", []),
+            [
+                Contact(
+                    start=c["start"],
+                    end=c["end"],
+                    bitrate=c["data_rate"],
+                    reachable_eids=c.get("reachable_eids", None),
+                )
+                for c in obj.get("contact_list", [])
+            ],
+            type=RouterCommand({
+                "ADD": 1,
+                "UPDATE": 2,
+                "DELETE": 3,
+                "QUERY": 4,
+            }[obj["command"]]),
+        )
+
+
+class LegacyConfigMessage(ConfigMessage):
+    """uD3TN configuration message using the legacy custom format."""
+
+    def __str__(self):
+        # missing escaping has to be addressed in uD3TN
         for part in ({str(self.eid), str(self.cla_address)} |
                      self.reachable_eids):
             assert "(" not in part, "unsupported character in string"
@@ -181,22 +351,31 @@ class ConfigMessage(object):
     def __bytes__(self):
         return str(self).encode('ascii')
 
+    def to_json_format(self) -> JSONConfigMessage:
+        return JSONConfigMessage(
+            self.eid,
+            self.cla_address,
+            self.reachable_eids,
+            self.contacts,
+            type=self.type,
+        )
+
     @staticmethod
     def parse(config_str: str):
         """Parse the provided configuration string representation.
 
         Args:
             config_str (str): The serialized string representation, obtained
-                e.g. via str() applied on a ConfigMessage object.
+                e.g. via str() applied on a LegacyConfigMessage object.
 
         Return:
-            A ConfigMessage instance representing to the data parsed from
+            A LegacyConfigMessage instance representing the data parsed from
             config_str.
         """
         type, node_id, cla_addr, reachable_eids, contacts = _parse_config(
             config_str,
         )
-        return ConfigMessage(
+        return LegacyConfigMessage(
             node_id,
             cla_addr,
             reachable_eids,
@@ -389,11 +568,30 @@ def test_parse_and_serialize():
         "{1401519506972,1401519516972,1200,[(dtn://89326/),(dtn://12349/)]}];"
     )
     cm1 = ConfigMessage.parse(config_str1)
+    assert isinstance(cm1, LegacyConfigMessage)
     # NOTE: We cannot `assert config_str1 == str(cm1)` here as the set
     # ordering may differ.
     cm2 = ConfigMessage.parse(str(cm1))
+    assert isinstance(cm2, LegacyConfigMessage)
     assert cm1.type == cm2.type == 1
     assert cm1.eid == cm2.eid == "dtn://ud3tn2.dtn/"
     assert cm1.cla_address == cm2.cla_address == "mtcp:127.0.0.1:4223"
     assert cm1.reachable_eids == cm2.reachable_eids == {"ipn:1.0"}
     assert cm1.contacts == cm2.contacts
+    # Test JSON conversion and serialization
+    jo = cm1.to_json_format()
+    assert isinstance(jo, JSONConfigMessage)
+    jstr = str(jo)
+    jo2 = ConfigMessage.parse(jstr, True)
+    assert cm1.type == jo2.type == 1
+    assert cm1.eid == jo2.eid == "dtn://ud3tn2.dtn/"
+    assert cm1.cla_address == jo2.cla_address == "mtcp:127.0.0.1:4223"
+    assert cm1.reachable_eids == jo2.reachable_eids == {"ipn:1.0"}
+    assert cm1.contacts == jo2.contacts
+    cm3 = jo2.to_legacy_format()
+    assert isinstance(cm3, LegacyConfigMessage)
+    assert cm1.type == cm3.type == 1
+    assert cm1.eid == cm3.eid == "dtn://ud3tn2.dtn/"
+    assert cm1.cla_address == cm3.cla_address == "mtcp:127.0.0.1:4223"
+    assert cm1.reachable_eids == cm3.reachable_eids == {"ipn:1.0"}
+    assert cm1.contacts == cm3.contacts

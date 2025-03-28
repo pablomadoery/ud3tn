@@ -6,7 +6,7 @@ import math
 import pytest
 
 from ud3tn_utils.config import (
-    ConfigMessage,
+    LegacyConfigMessage as ConfigMessage,
     make_contact,
 )
 

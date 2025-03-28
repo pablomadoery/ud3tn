@@ -13,7 +13,8 @@ from ud3tn_utils.aap2 import (
 )
 
 from ud3tn_utils.config import (
-    ConfigMessage,
+    JSONConfigMessage,
+    LegacyConfigMessage,
     make_contact,
     RouterCommand,
 )
@@ -23,6 +24,7 @@ from .helpers import (
     AAP2_SECRET,
     AAP2_SOCKET,
     TEST_AAP2,
+    TEST_JSON_CONFIG,
     TEST_QUERY,
     UD3TN_CONFIG_EP,
 )
@@ -49,13 +51,16 @@ CONTACT_JSON_SCHEMA = {
                 "type": "array",
                 "items": {"type": "string", "minLength": 4},
             },
-        }
+        },
+        "additionalProperties": False,
+        "required": ["start", "end", "data_rate"],
     }
 }
 
 
 def _send_config(rpc_client, cmd, eid, reachable_eids=None, contacts=None):
-    payload = bytes(ConfigMessage(
+    MSG_TYPE = JSONConfigMessage if TEST_JSON_CONFIG else LegacyConfigMessage
+    payload = bytes(MSG_TYPE(
         eid,
         CLA_STR,
         reachable_eids=reachable_eids,
