@@ -178,9 +178,13 @@ def _parse_config(config_str: str):
                 cmsg.eid,
                 cmsg.cla_address,
                 c.bitrate,
-                {cmsg.eid} | cmsg.reachable_eids | c.reachable_eids
+                (
+                    {cmsg.eid} |
+                    (cmsg.reachable_eids or set()) |
+                    (c.reachable_eids or set())
+                )
             ) for c in cmsg.contacts
-        ),
+        ) if cmsg.contacts else set(),
     )
 
 
