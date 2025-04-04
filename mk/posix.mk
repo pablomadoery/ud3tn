@@ -44,6 +44,12 @@ else
   CPPFLAGS += -DDISABLE_SQLITE_STORAGE
 endif
 
+ifndef DISABLE_JSON
+  LDFLAGS += -ljansson
+else
+  CPPFLAGS += -DDISABLE_JSON
+endif
+
 LDFLAGS_LIB += -shared
 
 ifneq ($(EXPECT_MACOS_LINKER),1)

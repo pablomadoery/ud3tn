@@ -11,7 +11,8 @@ A VM or Docker container will work for this purpose, too.
 
 Please install all dependencies stated in the [`README.md` file](https://gitlab.com/d3tn/ud3tn/-/blob/master/README.md) for the version you have obtained.
 At least an up-to-date **C build toolchain**, **GNU Make**, and the **GNU Binutils** are always needed.
-If the SQLite-based persistent storage is not explicitly deactivated (using the `DISABLE_SQLITE_STORAGE` define, see [`config.mk.example`](https://gitlab.com/d3tn/ud3tn/-/blob/master/config.mk.example)), the **SQLite** development package is also required (including `sqlite3.h` and `libsqlite3.so`).
+If the SQLite-based persistent storage is not explicitly disabled (using the `DISABLE_SQLITE_STORAGE` define, see [`config.mk.example`](https://gitlab.com/d3tn/ud3tn/-/blob/master/config.mk.example)), the **SQLite** development package is also required (including `sqlite3.h` and `libsqlite3.so`),
+and if the JSON-based configuration capability is not explicitly disabled (using the `DISABLE_JSON` define, see [`config.mk.example`](https://gitlab.com/d3tn/ud3tn/-/blob/master/config.mk.example)), the **Jansson** development package is also required (including `jansson.h` and `libjansson.so`).
 Apart from that, you need an up-to-date version of **Python 3** including **pip** and **venv** for the µD3TN tools and **Git** for working with the code repository.
 
 ### Getting the code

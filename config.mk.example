@@ -55,6 +55,9 @@
 # The persistent storage implementation requires SQLite.
 #DISABLE_SQLITE_STORAGE := 1
 
+# The JSON-based router configuration requires Jansson.
+#DISABLE_JSON := 1
+
 #####################
 # Toolchain options #
 #####################

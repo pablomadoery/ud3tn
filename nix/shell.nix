@@ -27,6 +27,7 @@ pkgs.mkShell rec {
   packages = with pkgs; [
     clang-tools
     cppcheck
+    jansson
     llvmPackages.libcxxClang
     nixpkgs-fmt
     protobuf

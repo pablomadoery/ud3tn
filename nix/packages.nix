@@ -21,6 +21,7 @@ rec {
     ];
 
     buildInputs = [
+      pkgs.jansson
       pkgs.sqlite
     ];
 
