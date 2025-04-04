@@ -4,7 +4,7 @@ FROM buildpack-deps:bullseye
 
 RUN apt-get update && \
     apt-get dist-upgrade -y && \
-    apt-get install python3-venv python3-pip curl -y && \
+    apt-get install python3-venv python3-pip curl sqlite3 libjansson-dev -y && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
@@ -34,6 +34,10 @@ COPY ./pyd3tn/requirements.txt /req-pyd3tn.txt
 COPY ./python-ud3tn-utils/requirements.txt /req-utils.txt
 COPY ./test/integration/requirements.txt /req-test.txt
 COPY ./tools/analysis/requirements.txt /req-analysis.txt
+
+# NOTE: pyd3tn is explicitly installed in `prepare_for_test.sh`; this might
+# otherwise install the wrong version (from PyPI) and lead to clashes!
+RUN sed -i '/^pyd3tn==/d' /req-utils.txt
 
 RUN python3 -m venv /ud3tn_venv && \
     /ud3tn_venv/bin/python -m pip install --no-cache-dir -U setuptools pip wheel && \

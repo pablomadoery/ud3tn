@@ -187,9 +187,9 @@ integration-test-posix-python-3.9:
     extends: .integration-test-posix
     image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.9-bookworm
 
-integration-test-posix-python-3.12:
+integration-test-posix-python-3.13:
     extends: .integration-test-posix
-    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.12-bookworm
+    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.13-bookworm
 
 integration-test-posix-thread-sanitizer:
     stage: functional_test
