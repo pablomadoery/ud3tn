@@ -51,12 +51,15 @@
 ###############################
 
 # Some features can be disabled to reduce the number of dependencies.
+# NOTE that these are NOT DEFINED and the features are enabled by default.
+# Also NOTE that the value does not matter; even if you set it to zero, as
+# long as it is defined, the feature(s) will be disabled!
 
 # The persistent storage implementation requires SQLite.
-#DISABLE_SQLITE_STORAGE := 1
+#DISABLE_SQLITE_STORAGE := 0
 
 # The JSON-based router configuration requires Jansson.
-#DISABLE_JSON := 1
+#DISABLE_JSON := 0
 
 #####################
 # Toolchain options #
