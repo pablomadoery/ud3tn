@@ -203,7 +203,8 @@ static void rx_callback(
 	struct router_command *cmd = NULL;
 
 #ifndef DISABLE_JSON
-	if (data.length && data.payload[0] == '{') {
+	if (data.length > 1 && data.payload[0] == '{') {
+		// NOTE: We expect the null terminator at the end of the payload.
 		cmd = parse_json_command((char *)data.payload, data.length);
 
 		if (!cmd) {
