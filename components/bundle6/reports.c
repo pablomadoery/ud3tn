@@ -31,7 +31,7 @@ static struct bundle *encapsulate_record(
 
 	struct bundle *result = bundle6_create_local(
 		payload, payload_len,
-		source_eid, dest_eid,
+		source_eid, dest_eid, NULL,
 		timestamp_ms, 1,
 		exp_time_ms - timestamp_ms, BUNDLE_FLAG_ADMINISTRATIVE_RECORD);
 

@@ -382,6 +382,12 @@ enum bundle_routing_priority {
 	BUNDLE_RPRIO_MAX
 };
 
+enum bundle_adu_type {
+	BUNDLE_ADU_NORMAL = 0,
+	BUNDLE_ADU_BPDU = 1,
+	BUNDLE_ADU_STATUS_REPORT = 2,
+};
+
 /**
  * A structure that can be leveraged to represent a bundle ADU for exchange
  * with connected bundle applications. The most important feature is that an
@@ -398,6 +404,7 @@ struct bundle_adu {
 	uint64_t bundle_creation_timestamp_ms;
 	uint64_t bundle_sequence_number;
 	bool bdm_auth_validated;
+	enum bundle_adu_type type;
 };
 
 

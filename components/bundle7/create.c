@@ -14,7 +14,7 @@
 
 struct bundle *bundle7_create_local(
 	void *payload, size_t payload_length,
-	const char *source, const char *destination,
+	const char *source, const char *destination, const char *report_to,
 	uint64_t creation_time_ms, uint64_t sequence_number,
 	uint64_t lifetime_ms, enum bundle_proc_flags proc_flags)
 {
@@ -53,7 +53,10 @@ struct bundle *bundle7_create_local(
 	if (bundle->destination == NULL)
 		goto fail; // bundle_free takes care of source
 
-	bundle->report_to = strdup("dtn:none");
+	if (report_to)
+		bundle->report_to = strdup(report_to);
+	else
+		bundle->report_to = strdup("dtn:none");
 	if (bundle->report_to == NULL)
 		goto fail; // bundle_free takes care of source and destination
 

@@ -1308,10 +1308,12 @@ static void bundle_attempt_reassembly(
 
 static void bundle_deliver_adu(const struct bp_context *const ctx, struct bundle_adu adu)
 {
-	struct bundle_administrative_record *record;
+	const char *agent_id = NULL;
 
 	if (HAS_FLAG(adu.proc_flags, BUNDLE_FLAG_ADMINISTRATIVE_RECORD)) {
-		record = parse_administrative_record(
+
+		bool forward_to_agent = false;
+		struct bundle_administrative_record *record = parse_administrative_record(
 			adu.protocol_version,
 			adu.payload,
 			adu.length
@@ -1345,19 +1347,26 @@ static void bundle_deliver_adu(const struct bp_context *const ctx, struct bundle
 			);
 			adu.proc_flags = BUNDLE_FLAG_ADMINISTRATIVE_RECORD;
 
-			const char *agent_id = (
+			agent_id = (
 				get_eid_scheme(ctx->local_eid) == EID_SCHEME_DTN
 				? "bibe"
 				: "2925"
 			);
 
-			ASSERT(agent_id != NULL);
 			LOGF_DEBUG(
 				"BundleProcessor: Received BIBE bundle -> \"%s\"; len(PL) = %d B",
 				agent_id,
 				adu.length
 			);
-			agent_forward(ctx->agent_manager, agent_id, adu, ctx);
+			adu.type = BUNDLE_ADU_BPDU;
+			forward_to_agent = true;
+		} else if (record != NULL &&
+			   record->type == BUNDLE_AR_STATUS_REPORT) {
+			LOG_DEBUG("BundleProcessor: Received valid local status report, attempting delivery to agent.");
+			// NOTE: This *may* return NULL if not registered.
+			agent_id = get_agent_id(ctx, adu.destination);
+			adu.type = BUNDLE_ADU_STATUS_REPORT;
+			forward_to_agent = true;
 		} else if (record != NULL) {
 			LOGF_DEBUG(
 				"BundleProcessor: Received administrative record of unknown type %u, discarding.",
@@ -1370,12 +1379,22 @@ static void bundle_deliver_adu(const struct bp_context *const ctx, struct bundle
 		}
 
 		free_administrative_record(record);
+		if (!forward_to_agent)
+			return;
+	} else {
+		agent_id = get_agent_id(ctx, adu.destination);
+	}
+
+	if (agent_id == NULL) {
+		LOGF_DEBUG(
+			"BundleProcessor: Received ADU not destined for any registered EID (from = %s, to = %s), dropping.",
+			adu.source,
+			adu.destination
+		);
+		bundle_adu_free_members(adu);
 		return;
 	}
 
-	const char *agent_id = get_agent_id(ctx, adu.destination);
-
-	ASSERT(agent_id != NULL);
 	LOGF_DEBUG(
 		"BundleProcessor: Received local bundle -> \"%s\"; len(PL) = %d B",
 		agent_id,

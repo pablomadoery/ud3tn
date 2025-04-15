@@ -246,7 +246,7 @@ struct bundle *bundle7_generate_status_report(
 	}
 
 	return bundle7_create_local(
-		compress, written, source, bundle->report_to,
+		compress, written, source, bundle->report_to, NULL,
 		timestamp_ms, 1,
 		exp_time_ms - timestamp_ms, BUNDLE_FLAG_ADMINISTRATIVE_RECORD);
 }

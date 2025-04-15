@@ -47,12 +47,12 @@ struct bundle *agent_create_bundle(const uint8_t bp_version,
 
 	if (bp_version == 6)
 		result = bundle6_create_local(
-			payload, payload_length, source_eid, destination,
+			payload, payload_length, source_eid, destination, NULL,
 			creation_timestamp_ms, sequence_number,
 			lifetime_ms, flags);
 	else
 		result = bundle7_create_local(
-			payload, payload_length, source_eid, destination,
+			payload, payload_length, source_eid, destination, NULL,
 			creation_timestamp_ms, sequence_number,
 			lifetime_ms, flags);
 
