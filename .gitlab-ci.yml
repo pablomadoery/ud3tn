@@ -5,7 +5,7 @@ stages:
     - code_quality_test
     - publish
 
-image: buildpack-deps:bookworm
+image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.9-bookworm
 
 variables:
   GIT_SUBMODULE_STRATEGY: recursive
@@ -25,14 +25,12 @@ build-posix-release:
 build-clang-posix-debug:
     stage: builds
     when: always
-    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.9-bookworm
     script:
         - make werror=yes verbose=yes TOOLCHAIN=clang
 
 build-clang-posix-release:
     stage: builds
     when: always
-    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.9-bookworm
     script:
         - make type=release optimize=yes werror=yes verbose=yes TOOLCHAIN=clang
 
@@ -109,7 +107,6 @@ build-freebsd:
 build-library:
     stage: functional_test
     when: always
-    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.9-bookworm
     script:
         - bash test/dockerfiles/prepare_for_test.sh . /ud3tn_build
         - cd /ud3tn_build
@@ -128,7 +125,6 @@ build-library:
 unit-test-posix-debug:
     stage: functional_test
     when: always
-    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.9-bookworm
     script:
         - bash test/dockerfiles/prepare_for_test.sh . /ud3tn_build TOOLCHAIN=clang sanitize-strict=yes unittest-posix
         - cd /ud3tn_build
@@ -137,7 +133,6 @@ unit-test-posix-debug:
 unit-test-posix-release:
     stage: functional_test
     when: always
-    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.9-bookworm
     script:
         - bash test/dockerfiles/prepare_for_test.sh . /ud3tn_build type=release sanitize-strict=yes unittest-posix
         - cd /ud3tn_build
@@ -185,7 +180,6 @@ unit-test-posix-freebsd:
 
 integration-test-posix-python-3.9:
     extends: .integration-test-posix
-    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.9-bookworm
 
 integration-test-posix-python-3.13:
     extends: .integration-test-posix
@@ -194,7 +188,6 @@ integration-test-posix-python-3.13:
 integration-test-posix-thread-sanitizer:
     stage: functional_test
     when: always
-    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.9-bookworm
     script:
         - bash test/dockerfiles/prepare_for_test.sh . /ud3tn_build TOOLCHAIN=clang sanitize=thread sanitize-strict=yes
         - cd /ud3tn_build
@@ -213,7 +206,6 @@ integration-test-posix-thread-sanitizer:
 integration-test-posix-extdispatch:
     stage: functional_test
     when: always
-    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.9-bookworm
     script:
         - bash test/dockerfiles/prepare_for_test.sh . /ud3tn_build TOOLCHAIN=clang sanitize-strict=yes
         - cd /ud3tn_build
@@ -235,7 +227,6 @@ integration-test-posix-extdispatch:
 integration-test-posix-release:
     stage: functional_test
     when: always
-    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.9-bookworm
     script:
         - bash test/dockerfiles/prepare_for_test.sh . /ud3tn_build type=release optimize=yes
         - cd /ud3tn_build
@@ -278,7 +269,6 @@ integration-test-posix-macos:
 aap-test:
     stage: functional_test
     when: always
-    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.9-bookworm
     script:
         - bash test/dockerfiles/prepare_for_test.sh . /ud3tn_build sanitize-strict=yes
         - cd /ud3tn_build
@@ -302,7 +292,6 @@ aap-test:
 aap2-test:
     stage: functional_test
     when: always
-    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.9-bookworm
     script:
         - bash test/dockerfiles/prepare_for_test.sh . /ud3tn_build sanitize-strict=yes
         - cd /ud3tn_build
@@ -400,7 +389,6 @@ dtn7-interoperability-test:
 mtcp-test:
     stage: functional_test
     when: always
-    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.9-bookworm
     script:
         - bash test/dockerfiles/prepare_for_test.sh . /ud3tn_build sanitize-strict=yes
         - cd /ud3tn_build
@@ -421,7 +409,6 @@ mtcp-test:
 fragment-reassembly-test:
     stage: functional_test
     when: always
-    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.9-bookworm
     script:
         - bash test/dockerfiles/prepare_for_test.sh . /ud3tn_build sanitize-strict=yes
         - cd /ud3tn_build
@@ -448,7 +435,6 @@ fragment-reassembly-test:
 fragment-mbs-test:
     stage: functional_test
     when: always
-    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.9-bookworm
     script:
         - bash test/dockerfiles/prepare_for_test.sh . /ud3tn_build sanitize-strict=yes
         - cd /ud3tn_build
@@ -472,7 +458,6 @@ fragment-mbs-test:
 ipv6-compatibility-test:
     stage: functional_test
     when: always
-    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.9-bookworm
     script:
         - bash test/dockerfiles/prepare_for_test.sh . /ud3tn_build sanitize-strict=yes
         - cd /ud3tn_build
@@ -505,7 +490,6 @@ ipv6-compatibility-test:
 storage-test:
     stage: functional_test
     when: always
-    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.9-bookworm
     script:
         - bash test/dockerfiles/prepare_for_test.sh . /ud3tn_build sanitize-strict=yes
         - cd /ud3tn_build
@@ -519,7 +503,6 @@ storage-test:
 bibe-internal-forwarding-test:
     stage: functional_test
     when: always
-    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.9-bookworm
     script:
         - bash test/dockerfiles/prepare_for_test.sh . /ud3tn_build sanitize-strict=yes
         - cd /ud3tn_build
@@ -559,7 +542,6 @@ data-decoder-test:
 unit-test-valgrind:
     stage: functional_test
     when: always
-    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.9-bookworm
     script:
         - make unittest-posix
         - valgrind --leak-check=no --error-exitcode=1 build/posix/testud3tn
@@ -567,7 +549,6 @@ unit-test-valgrind:
 integration-test-valgrind-memory-check:
     stage: functional_test
     when: always
-    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.9-bookworm
     script:
         - bash test/dockerfiles/prepare_for_test.sh . /ud3tn_build
         - cd /ud3tn_build
@@ -586,7 +567,6 @@ integration-test-valgrind-memory-check:
 python-unittests:
     stage: functional_test
     when: always
-    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.9-bookworm
     script:
         - source /ud3tn_venv/bin/activate
         - pip install -e "pyd3tn"
@@ -611,7 +591,6 @@ stylecheck:
 python-stylecheck:
     stage: code_quality_test
     when: always
-    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.9-bookworm
     script:
         - source /ud3tn_venv/bin/activate
         - pip install -e "pyd3tn"
@@ -621,7 +600,6 @@ python-stylecheck:
 coverage-test:
     stage: code_quality_test
     when: always
-    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.9-bookworm
     script:
         - project_dir="$(pwd)"
         - bash test/dockerfiles/prepare_for_test.sh . /ud3tn_build coverage=yes
@@ -663,7 +641,6 @@ coverage-test:
 clang-tidy-posix-debug:
     stage: code_quality_test
     when: always
-    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.9-bookworm
     script:
         - make ccmds-posix -j4
         - bash ./tools/analysis/clang-check.sh "clang-tidy-13 --use-color" "posix"
@@ -671,7 +648,6 @@ clang-tidy-posix-debug:
 clang-tidy-posix-release:
     stage: code_quality_test
     when: always
-    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.9-bookworm
     script:
         - make ccmds-posix -j4 type=release
         - bash ./tools/analysis/clang-check.sh "clang-tidy-13 --use-color" "posix"
@@ -679,14 +655,12 @@ clang-tidy-posix-release:
 cppcheck-static-analyzer:
     stage: code_quality_test
     when: always
-    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.9-bookworm
     script:
         - cppcheck --enable=warning --error-exitcode=2 --inline-suppr -I include -I external/tinycbor/src -I external/util/include components
 
 cppcheck-stylecheck:
     stage: code_quality_test
     when: always
-    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.9-bookworm
     script:
         # NOTE: When updating cppcheck, add the following arguments: --check-level=exhaustive --suppress=constParameterCallback
         - cppcheck --enable=style --error-exitcode=2 --inline-suppr --suppress=knownConditionTrueFalse -I include -I external/tinycbor/src -I external/util/include components
