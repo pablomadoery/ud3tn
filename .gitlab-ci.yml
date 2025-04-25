@@ -178,7 +178,7 @@ unit-test-posix-freebsd:
         - while ! [ -r ./ud3tn.socket ]; do sleep 0.1; done
         - while ! [ -r ./ud3tn.aap2.socket ]; do sleep 0.1; done
         - pytest test/integration
-        - CLA=tcpspp pytest test/integration
+        - CLA=tcpspp TEST_JSON_CONFIG=1 pytest test/integration
         - kill -TERM $UD3TN_PID
         - echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
         - wait $UD3TN_PID
