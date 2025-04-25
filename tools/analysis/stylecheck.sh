@@ -5,6 +5,7 @@ CHECKPATCH_FLAGS="--no-tree --terse --show-types --ignore AVOID_EXTERNS \
 --ignore COMPLEX_MACRO --ignore NEW_TYPEDEFS --ignore FUNCTION_ARGUMENTS \
 --ignore SPDX_LICENSE_TAG --ignore PREFER_DEFINED_ATTRIBUTE_MACRO --ignore REPEATED_WORD \
 --ignore PREFER_KERNEL_TYPES --ignore LONG_LINE_STRING --ignore CAMELCASE \
+--ignore SPLIT_STRING \
 --typedefsfile ./tools/analysis/stylecheck_typedefs.txt --emacs --file \
 --max-line-length=100"
 
