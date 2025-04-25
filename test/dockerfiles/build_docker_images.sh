@@ -14,27 +14,27 @@ fi
 docker build . \
     --file test/dockerfiles/ion-interop \
     --build-arg ARCHIVE_URL="https://sourceforge.net/projects/ion-dtn/files/ion-open-source-3.7.4.tar.gz/download?use_mirror=netcologne&ts=$(date +%s)" \
-    --tag ud3tn-ion-interop:3.7.4
+    --tag ud3tn-ion-interop:3.7.4-1
 
 docker build . \
     --file test/dockerfiles/ion-interop \
-    --build-arg ARCHIVE_URL="https://github.com/nasa-jpl/ION-DTN/archive/refs/tags/ion-open-source-4.1.3.tar.gz" \
-    --tag ud3tn-ion-interop:4.1.3
+    --build-arg ARCHIVE_URL="https://github.com/nasa-jpl/ION-DTN/archive/refs/tags/ion-open-source-4.1.3s.tar.gz" \
+    --tag ud3tn-ion-interop:4.1.3s
 
 docker build . \
     --file test/dockerfiles/ione-interop \
     --build-arg ARCHIVE_URL="https://sourceforge.net/projects/ione/files/ione-1.1.0.tar.gz/download?use_mirror=netcologne&ts=$(date +%s)" \
-    --tag ud3tn-ione-interop:1.1.0
+    --tag ud3tn-ione-interop:1.1.0-1
 
 docker build . \
     --file test/dockerfiles/hdtn-interop \
     --build-arg GIT_REF="v1.3.1" \
-    --tag ud3tn-hdtn-interop:1.3.1
+    --tag ud3tn-hdtn-interop:1.3.1-1
 
 docker build . \
     --file test/dockerfiles/dtn7-interop \
     --build-arg GIT_REF="b3a6065" \
-    --tag ud3tn-dtn7-interop:0.21.0-b3a6065
+    --tag ud3tn-dtn7-interop:0.21.0-b3a6065-1
 
 docker build . \
     --file test/dockerfiles/ci-python-clang \
