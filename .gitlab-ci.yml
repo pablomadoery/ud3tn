@@ -159,7 +159,7 @@ unit-test-posix-freebsd:
         - gmake unittest-posix sanitize-strict=yes
         - ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1 timeout 60 build/posix/testud3tn
 
-.integration-test-posix:
+integration-test-posix:
     stage: functional_test
     when: always
     script:
@@ -178,11 +178,8 @@ unit-test-posix-freebsd:
         - echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
         - wait $UD3TN_PID
 
-integration-test-posix-python-3.9:
-    extends: .integration-test-posix
-
 integration-test-posix-python-3.13:
-    extends: .integration-test-posix
+    extends: integration-test-posix
     image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.13-bookworm
 
 integration-test-posix-thread-sanitizer:
@@ -245,7 +242,7 @@ integration-test-posix-release:
         - pytest test/integration
 
 integration-test-posix-arm64:
-    extends: .integration-test-posix
+    extends: integration-test-posix
     tags: ["arm64"]
     image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.9-bookworm-arm64
 
