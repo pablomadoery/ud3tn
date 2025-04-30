@@ -19,8 +19,8 @@ pkgs.mkShell rec {
   buildInputs = with pkgs.python3Packages; [ python venvShellHook ];
   postVenvCreation = ''
     unset SOURCE_DATE_EPOCH
-    pip install -e ./python-ud3tn-utils
     pip install -e ./pyd3tn
+    pip install -e ./python-ud3tn-utils
   '';
   postShellHook = "unset SOURCE_DATE_EPOCH";
 
