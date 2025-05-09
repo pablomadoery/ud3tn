@@ -16,6 +16,7 @@ from ud3tn_utils.aap2 import (
 from ud3tn_utils.config import ConfigMessage, make_contact
 from ud3tn_utils.aap2.bin.helpers import (
     add_common_parser_arguments,
+    argparse_non_empty_str,
     get_config_eid,
     get_secret_from_args,
     initialize_logger,
@@ -34,15 +35,18 @@ def main():
     add_common_parser_arguments(parser)
     parser.add_argument(
         "--dest_eid",
+        type=argparse_non_empty_str,
         default=None,
         help="the EID of the node to which the configuration belongs",
     )
     parser.add_argument(
         "eid",
+        type=argparse_non_empty_str,
         help="the EID of the node to which the contact exists",
     )
     parser.add_argument(
         "cla_address",
+        type=argparse_non_empty_str,
         help="the CLA address of the node",
     )
     parser.add_argument(
@@ -56,7 +60,7 @@ def main():
     )
     parser.add_argument(
         "-r", "--reaches",
-        type=str,
+        type=argparse_non_empty_str,
         action="append",
         default=[],
         help="specify an EID reachable via the node",

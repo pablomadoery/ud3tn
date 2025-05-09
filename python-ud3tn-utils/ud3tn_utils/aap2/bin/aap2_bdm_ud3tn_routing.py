@@ -48,6 +48,7 @@ from ud3tn_utils.storage_agent import (
 from ud3tn_utils.aap2.bin.helpers import (
     add_common_parser_arguments,
     add_keepalive_parser_argument,
+    argparse_non_empty_str,
     get_secret_from_args,
     initialize_logger,
     DEFAULT_CONFIG_AGENT_ID_DTN,
@@ -1153,11 +1154,13 @@ def main():
     add_keepalive_parser_argument(parser)
     parser.add_argument(
         "--storage-agent-eid",
+        type=argparse_non_empty_str,
         default=None,
         help="the (full) EID of the bundle storage agent (default: <auto>)",
     )
     parser.add_argument(
         "--storage-node-id",
+        type=argparse_non_empty_str,
         default="dtn:storage",
         help="the next-hop node ID of the bundle storage system",
     )

@@ -17,6 +17,7 @@ from ud3tn_utils.aap2 import (
 )
 from ud3tn_utils.aap2.bin.helpers import (
     add_common_parser_arguments,
+    argparse_non_empty_str,
     get_secret_from_args,
     initialize_logger,
 )
@@ -69,6 +70,7 @@ def main():
     add_common_parser_arguments(parser)
     parser.add_argument(
         "dest_eid",
+        type=argparse_non_empty_str,
         help="the destination EID of the created bundle",
     )
     parser.add_argument(
@@ -85,11 +87,13 @@ def main():
     parser.add_argument(
         "--bibe-source",
         default=None,
+        type=argparse_non_empty_str,
         help=("if set, the payload will be encapsulated twice using BIBE, "
               "with the source of the inner bundle set to the given EID"))
     parser.add_argument(
         "--bibe-destination",
         default=None,
+        type=argparse_non_empty_str,
         help=("if set, the payload will be encapsulated twice using BIBE, "
               "with the inner bundle addressed to the given EID"))
     args = parser.parse_args()

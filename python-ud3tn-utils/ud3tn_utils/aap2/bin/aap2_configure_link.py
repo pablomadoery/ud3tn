@@ -18,6 +18,7 @@ from ud3tn_utils.aap2 import (
 )
 from ud3tn_utils.aap2.bin.helpers import (
     add_common_parser_arguments,
+    argparse_non_empty_str,
     get_secret_from_args,
     initialize_logger,
 )
@@ -33,10 +34,12 @@ def main():
     add_common_parser_arguments(parser)
     parser.add_argument(
         "NODE_ID",
+        type=argparse_non_empty_str,
         help="the next-hop node ID to be configured",
     )
     parser.add_argument(
         "CLA_ADDR",
+        type=argparse_non_empty_str,
         help="the CLA address used to reach the next hop",
     )
     parser.add_argument(
