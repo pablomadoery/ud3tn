@@ -24,6 +24,7 @@ from ud3tn_utils.aap2 import (
 from ud3tn_utils.aap2.bin.helpers import (
     add_common_parser_arguments,
     add_keepalive_parser_argument,
+    argparse_non_empty_str,
     get_secret_from_args,
     initialize_logger,
 )
@@ -99,6 +100,7 @@ def main():
     add_keepalive_parser_argument(parser)
     parser.add_argument(
         "routing_table_file",
+        type=argparse_non_empty_str,
         help="the JSON file to determine the next hop for a given bundle",
     )
 

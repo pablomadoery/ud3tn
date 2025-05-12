@@ -18,6 +18,7 @@ from ud3tn_utils.aap2 import (
 )
 from ud3tn_utils.aap2.bin.helpers import (
     add_common_parser_arguments,
+    argparse_non_empty_str,
     get_secret_from_args,
     initialize_logger,
 )
@@ -36,7 +37,7 @@ def _init_parser():
 
     parser.add_argument(
         "--storage-agent-eid",
-        type=str,
+        type=argparse_non_empty_str,
         default="dtn://ud3tn.dtn/sqlite",
         help="destination EID (dtn or ipn URI) of the StorageAgent",
     )
@@ -46,7 +47,7 @@ def _init_parser():
     delete_parser = subparser.add_parser("delete")
     delete_parser.add_argument(
         "--dest-eid-glob",
-        type=str,
+        type=argparse_non_empty_str,
         help="delete bundles that match the specified destination EID glob"
     )
     delete_parser.add_argument(
@@ -67,7 +68,7 @@ def _init_parser():
     push_parser = subparser.add_parser("push")
     push_parser.add_argument(
         "--dest-eid-glob",
-        type=str,
+        type=argparse_non_empty_str,
         help="push bundles that match the specified destination EID glob"
     )
     push_parser.add_argument(

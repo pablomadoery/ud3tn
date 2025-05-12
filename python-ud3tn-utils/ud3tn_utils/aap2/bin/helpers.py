@@ -23,6 +23,13 @@ def initialize_logger(verbosity: int):
     return logging.getLogger(sys.argv[0])
 
 
+def argparse_non_empty_str(value):
+    """An argparse type validation function to exclude the empty string."""
+    if value is None or value.strip() == "":
+        raise argparse.ArgumentTypeError("must not be empty")
+    return value
+
+
 def add_common_parser_arguments(parser):
     add_agentid_parser_argument(parser)
     add_secret_parser_argument(parser)
@@ -34,6 +41,7 @@ def add_agentid_parser_argument(parser):
     parser.add_argument(
         "-a", "--agentid",
         default=None,
+        type=argparse_non_empty_str,
         help="the agent id to register with uD3TN (default: random UUID)",
     )
 
@@ -71,6 +79,7 @@ def add_secret_parser_argument(parser):
     parser.add_argument(
         "--secret-var",
         default=None,
+        type=argparse_non_empty_str,
         help=(
             "an environment variable containing the AAP secret to "
             "authenticate the endpoint (default: generate)"
@@ -84,7 +93,7 @@ def add_socket_group_parser_arguments(parser):
         "--socket",
         metavar="PATH",
         default="ud3tn.aap2.socket",
-        type=str,
+        type=argparse_non_empty_str,
         help=(
             "AAP 2.0 UNIX domain socket to connect to "
             "(default: ud3tn.aap2.socket)"
@@ -94,7 +103,7 @@ def add_socket_group_parser_arguments(parser):
         "--tcp",
         nargs=2,
         metavar=("IP", "PORT"),
-        type=str,
+        type=argparse_non_empty_str,
         help="AAP 2.0 TCP socket to connect to",
     )
 

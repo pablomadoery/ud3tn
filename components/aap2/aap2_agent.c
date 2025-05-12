@@ -761,8 +761,14 @@ static aap2_ResponseStatus process_adu_msg(
 		adu_flags.bpdu ? "BIBE BPDU" : "bundle",
 		adu_flags.with_bdm_auth ? " with BDM auth." : "",
 		msg->payload_length,
-		msg->dst_eid
+		msg->dst_eid ? msg->dst_eid : "(null)"
 	);
+
+	if (!msg->dst_eid || msg->dst_eid[0] == '\0') {
+		LOG_WARN("AAP2Agent: Empty destination EIDs are unsupported!");
+		free(payload_data);
+		return aap2_ResponseStatus_RESPONSE_STATUS_INVALID_REQUEST;
+	}
 
 	if (msg->creation_timestamp_ms != 0 || msg->sequence_number != 0) {
 		LOG_WARN("AAP2Agent: User-defined creation timestamps are unsupported!");
@@ -884,9 +890,14 @@ static aap2_ResponseStatus process_link_msg(
 	LOGF_DEBUG(
 		"AAP2Agent: Received FIB update request wih LinkStatus %d for peer: node_id = \"%s\", cla_addr = \"%s\".",
 		msg->status,
-		msg->peer_node_id,
-		msg->peer_cla_addr
+		msg->peer_node_id ? msg->peer_node_id : "(null)",
+		msg->peer_cla_addr ? msg->peer_cla_addr : "(null)"
 	);
+
+	if (!msg->peer_node_id || !msg->peer_cla_addr) {
+		LOG_WARN("AAP2Agent: Invalid node ID or CLA address!");
+		return aap2_ResponseStatus_RESPONSE_STATUS_INVALID_REQUEST;
+	}
 
 	struct fib_request *req = malloc(sizeof(struct fib_request));
 

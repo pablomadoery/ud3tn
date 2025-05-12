@@ -16,6 +16,9 @@ struct bundle *bundle6_create_local(
 	uint64_t creation_time_ms, uint64_t sequence_number,
 	uint64_t lifetime_ms, enum bundle_proc_flags proc_flags)
 {
+	if (!payload || !source || !destination)
+		return NULL;
+
 	struct bundle *bundle = bundle_init();
 
 	if (bundle == NULL) {
