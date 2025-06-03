@@ -158,9 +158,9 @@ extra:
   social:
     - icon: material/web
       link: https://d3tn.com/ud3tn.html
-    - icon: simple/youtube
+    - icon: material/youtube
       link: https://www.youtube.com/@d3tn
-    - icon: simple/linkedin
+    - icon: material/linkedin
       link: https://www.linkedin.com/company/d3tn/
 
 extra_css:
