@@ -513,7 +513,7 @@ class CBORBlock(CanonicalBlock):
 
 class AdministrativeRecord(PayloadBlock):
 
-    def __init__(self, bundle, record_type_code, record_data):
+    def __init__(self, record_type_code, record_data):
         super().__init__(data=cbor2.dumps([
             record_type_code,
             record_data
@@ -524,7 +524,8 @@ class AdministrativeRecord(PayloadBlock):
 
 class BundleStatusReport(AdministrativeRecord):
 
-    def __init__(self, infos, reason, bundle, time=None):
+    def __init__(self, infos, reason, source, creation_time,
+                 fragment_offset=None, total_payload_length=None, time=None):
         status_info = [
             [infos & StatusCode.RECEIVED_BUNDLE != 0],
             [infos & StatusCode.FORWARDED_BUNDLE != 0],
@@ -532,9 +533,7 @@ class BundleStatusReport(AdministrativeRecord):
             [infos & StatusCode.DELETED_BUNDLE != 0],
         ]
 
-        if bundle.primary_block.has_flag(BundleProcFlag.REPORT_STATUS_TIME):
-            if not time:
-                time = datetime.now(timezone.utc)
+        if time is not None:
             for info in status_info:
                 if info[0]:
                     info.append(int(round((time - DTN_EPOCH).total_seconds())))
@@ -542,18 +541,17 @@ class BundleStatusReport(AdministrativeRecord):
         record_data = [
             status_info,
             reason,
-            bundle.primary_block.source,
-            bundle.primary_block.creation_time,
+            source,
+            creation_time,
         ]
 
-        if bundle.is_fragmented:
+        if fragment_offset is not None and total_payload_length is not None:
             record_data.extend([
-                bundle.primary_block.fragment_offset,
-                bundle.primary_block.total_payload_length
+                fragment_offset,
+                total_payload_length
             ])
 
         super().__init__(
-            bundle,
             record_type_code=RecordType.BUNDLE_STATUS_REPORT,
             record_data=record_data
         )
@@ -561,6 +559,29 @@ class BundleStatusReport(AdministrativeRecord):
     @property
     def status_info(self):
         return self.data[1][0]
+
+    @classmethod
+    def from_bundle(cls, infos, reason, bundle, time=None):
+        return cls(
+            infos,
+            reason,
+            bundle.primary_block.source,
+            bundle.primary_block.creation_time,
+            (
+                bundle.primary_block.fragment_offset
+                if bundle.is_fragmented else None
+            ),
+            (
+                bundle.primary_block.total_payload_length
+                if bundle.is_fragmented else None
+            ),
+            time=(
+                (time or datetime.now(timezone.utc))
+                if bundle.primary_block.has_flag(
+                    BundleProcFlag.REPORT_STATUS_TIME
+                ) else None
+            ),
+        )
 
     def __repr__(self):
         return "<BundleStatusReport {!r}>".format(self.status_info)
@@ -586,9 +607,9 @@ class BibeProtocolDataUnit(AdministrativeRecord):
         typecode = RecordType.BIBE_PROTOCOL_DATA_UNIT if not compatibility \
             else RecordType.BIBE_PROTOCOL_DATA_UNIT_COMPAT
         super().__init__(
-            bundle,
             record_type_code=typecode,
-            record_data=record_data)
+            record_data=record_data,
+        )
 
     @staticmethod
     def parse_bibe_pdu(data):
