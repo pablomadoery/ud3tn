@@ -78,6 +78,8 @@ static bool send_fib_to_agent(
 
 static enum ud3tn_result bundle_dispatch(
 	struct bp_context *const ctx, struct bundle *bundle);
+static enum ud3tn_result bundle_dispatch_no_reassembly(
+	const struct bp_context *const ctx, struct bundle *bundle);
 static bool bundle_endpoint_is_local(
 	const struct bp_context *const ctx, const struct bundle *bundle);
 static enum ud3tn_result bundle_forward(
@@ -99,6 +101,8 @@ static enum bundle_handling_result handle_unknown_block_flags(
 	const struct bundle *bundle, enum bundle_block_flags flags);
 static void bundle_deliver_local(
 	struct bp_context *const ctx, struct bundle *bundle);
+static void bundle_deliver_local_direct(
+	const struct bp_context *const ctx, struct bundle *bundle);
 static void bundle_attempt_reassembly(
 	struct bp_context *const ctx, struct bundle *bundle);
 static void bundle_deliver_adu(
@@ -783,6 +787,24 @@ static enum ud3tn_result bundle_dispatch(
 	return bundle_forward(ctx, bundle);
 }
 
+static enum ud3tn_result bundle_dispatch_no_reassembly(
+	const struct bp_context *const ctx, struct bundle *bundle)
+{
+	LOGF_DEBUG(
+		"BundleProcessor: Dispatching bundle %p (from = %s, to = %s)",
+		bundle,
+		bundle->source,
+		bundle->destination
+	);
+	/* 5.3-1 */
+	if (bundle_endpoint_is_local(ctx, bundle)) {
+		bundle_deliver_local_direct(ctx, bundle);
+		return UD3TN_OK;
+	}
+	/* 5.3-2 */
+	return bundle_forward(ctx, bundle);
+}
+
 enum ud3tn_result bundle_processor_bundle_dispatch(
 	void *bp_context, struct bundle *bundle)
 {
@@ -1117,6 +1139,34 @@ static void bundle_deliver_local(
 		bundle_discard(bundle);
 		bundle_deliver_adu(ctx, adu);
 	}
+}
+static void bundle_deliver_local_direct(
+	const struct bp_context *const ctx, struct bundle *bundle)
+{
+	bundle_rem_rc(bundle, BUNDLE_RET_CONSTRAINT_DISPATCH_PENDING, 0);
+
+	// This function is for internal use and does not support fragments.
+	ASSERT(!HAS_FLAG(bundle->proc_flags, BUNDLE_FLAG_IS_FRAGMENT));
+
+	if (get_agent_id(ctx, bundle->destination) == NULL) {
+		// If we have no agent to deliver it to, drop it.
+		LOGF_DEBUG(
+			"BundleProcessor: Received bundle not destined for any registered EID (from = %s, to = %s), dropping.",
+			bundle->source,
+			bundle->destination
+		);
+		bundle_delete(
+			ctx,
+			bundle,
+			BUNDLE_SR_REASON_DEST_EID_UNINTELLIGIBLE
+		);
+		return;
+	}
+
+	struct bundle_adu adu = bundle_to_adu(bundle);
+
+	bundle_discard(bundle);
+	bundle_deliver_adu(ctx, adu);
 }
 
 static bool may_reassemble(const struct bundle *b1, const struct bundle *b2)
@@ -1473,11 +1523,10 @@ static void send_status_report(
 		return;
 	}
 
-	/* If the report-to EID is the null endpoint or uD3TN itself we do */
+	/* If the report-to EID is the null endpoint we do */
 	/* not need to create a status report */
 	if (bundle->report_to == NULL ||
-	    strcmp(bundle->report_to, "dtn:none") == 0 ||
-	    endpoint_is_local(ctx, bundle->report_to))
+	    strcmp(bundle->report_to, "dtn:none") == 0)
 		return;
 
 	struct bundle_status_report report = {
@@ -1492,7 +1541,7 @@ static void send_status_report(
 
 	if (b != NULL) {
 		bundle_add_rc(b, BUNDLE_RET_CONSTRAINT_DISPATCH_PENDING);
-		if (bundle_forward(ctx, b) != UD3TN_OK)
+		if (bundle_dispatch_no_reassembly(ctx, b) != UD3TN_OK)
 			LOGF_DEBUG(
 				"BundleProcessor: Failed sending status report for bundle %p.",
 				bundle
