@@ -558,7 +558,131 @@ class BundleStatusReport(AdministrativeRecord):
 
     @property
     def status_info(self):
-        return self.data[1][0]
+        """Get an array with the status info flags and timestamps."""
+        return self.record_data[0]
+
+    @property
+    def reason_code(self):
+        """Get the status report reason code."""
+        return self.record_data[1]
+
+    @property
+    def subject_source_eid(self):
+        """Get the source EID of the subject bundle."""
+        return self.record_data[2]
+
+    @property
+    def subject_creation_timestamp(self):
+        """Get the creation timestamp of the subject bundle."""
+        return self.record_data[3]
+
+    @property
+    def subject_fragment_offset(self):
+        """Get the fragment offset of the subject bundle (if fragmented)."""
+        return self.record_data[4] if len(self.record_data) > 4 else None
+
+    @property
+    def subject_total_payload_length(self):
+        """Get the total length of the subject bundle (if fragmented)."""
+        return self.record_data[5] if len(self.record_data) > 5 else None
+
+    @property
+    def is_received(self):
+        """Check if the subject bundle was received."""
+        return self.status_info[0][0]
+
+    @property
+    def is_forwarded(self):
+        """Check if the subject bundle was forwarded."""
+        return self.status_info[1][0]
+
+    @property
+    def is_delivered(self):
+        """Check if the subject bundle was delivered."""
+        return self.status_info[2][0]
+
+    @property
+    def is_deleted(self):
+        """Check if the subject bundle was deleted."""
+        return self.status_info[3][0]
+
+    @property
+    def received_time(self):
+        """Get the time when the bundle was received (if available)."""
+        return self.status_info[0][1] if len(self.status_info[0]) > 1 else None
+
+    @property
+    def forwarded_time(self):
+        """Get the time when the bundle was forwarded (if available)."""
+        return self.status_info[1][1] if len(self.status_info[1]) > 1 else None
+
+    @property
+    def delivered_time(self):
+        """Get the time when the bundle was delivered (if available)."""
+        return self.status_info[2][1] if len(self.status_info[2]) > 1 else None
+
+    @property
+    def deleted_time(self):
+        """Get the time when the bundle was deleted (if available)."""
+        return self.status_info[3][1] if len(self.status_info[3]) > 1 else None
+
+    @classmethod
+    def from_cbor(cls, admin_record):
+        """
+        Parse a BPv7 bundle status report from CBOR data.
+
+        Args:
+            admin_record (list): CBOR-decoded administrative record containing
+                                 a bundle status report.
+
+        Returns:
+            BundleStatusReport: A parsed bundle status report instance.
+
+        Raises:
+            ValueError: If the CBOR data is not a valid bundle status report.
+
+        """
+        # Validate it's a list with at least 2 elements
+        if not isinstance(admin_record, list) or len(admin_record) < 2:
+            raise ValueError("Invalid administrative record format")
+
+        record_type_code = admin_record[0]
+        record_data = admin_record[1]
+
+        # Validate it's a bundle status report
+        if record_type_code != RecordType.BUNDLE_STATUS_REPORT:
+            raise ValueError(
+                f"Expected bundle status report (type "
+                f"{RecordType.BUNDLE_STATUS_REPORT}), "
+                f"got type {record_type_code}"
+            )
+
+        # Validate record_data structure
+        if not isinstance(record_data, list) or len(record_data) < 4:
+            raise ValueError("Invalid status report data format")
+
+        # Validate status_info structure
+        status_info = record_data[0]
+        if not isinstance(status_info, list) or len(status_info) != 4:
+            raise ValueError("Invalid status_info format")
+        for i, info in enumerate(status_info):
+            if not isinstance(info, list) or len(info) < 1:
+                raise ValueError(f"Invalid status info format at index {i}")
+            if not isinstance(info[0], bool):
+                raise ValueError(f"Status flag at index {i} should be boolean")
+
+        # Parse EID
+        record_data[2] = EID.from_cbor(record_data[2])
+
+        # Directly initialize via parent constructor -- we do not want the
+        # special handling of parameters performed by `__init__`.
+        instance = cls.__new__(cls)
+        AdministrativeRecord.__init__(
+            instance,
+            record_type_code=RecordType.BUNDLE_STATUS_REPORT,
+            record_data=record_data
+        )
+        return instance
 
     @classmethod
     def from_bundle(cls, infos, reason, bundle, time=None):
@@ -834,7 +958,11 @@ class Bundle(object, metaclass=BundleMeta):
         record_type = record_data[0]
 
         if record_type == RecordType.BUNDLE_STATUS_REPORT:
-            pass
+            sr = BundleStatusReport.from_cbor(record_data)
+            return {
+                "record_type": record_type,
+                "record_data": sr.record_data,
+            }
         elif (record_type == RecordType.BIBE_PROTOCOL_DATA_UNIT or
               record_type == RecordType.BIBE_PROTOCOL_DATA_UNIT_COMPAT):
             bpdu = BibeProtocolDataUnit.parse_bibe_pdu(record_data[1])
