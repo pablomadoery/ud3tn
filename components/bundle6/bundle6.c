@@ -10,6 +10,52 @@
 #include <stdlib.h>
 #include <string.h>
 
+bool bundle6_is_valid(const struct bundle *bundle)
+{
+	if (bundle->protocol_version != 6)
+		return false;
+
+	// We do not allow NULL pointers there.
+	if (!bundle->source || !bundle->destination)
+		return false;
+
+	const bool is_admin_record = !!(bundle->proc_flags & BUNDLE_FLAG_ADMINISTRATIVE_RECORD);
+	const bool has_null_source = strcmp(bundle->source, "dtn:none") == 0;
+
+	/**
+	 * From RFC 5050, 4.2:
+	 * > If the bundle processing control flags indicate that the bundle's
+	 * > application data unit is an administrative record, then the custody
+	 * > transfer requested flag must be zero and all status report request
+	 * > flags must be zero.
+	 */
+	if (is_admin_record) {
+		if (bundle->proc_flags & BUNDLE_V6_FLAG_CUSTODY_TRANSFER_REQUESTED)
+			return false;
+		if (bundle->proc_flags & BUNDLE_FLAG_REPORT_ANY)
+			return false;
+	}
+
+	/**
+	 * From RFC 5050, 4.2:
+	 * > If the bundle's source endpoint ID is "dtn:none" (see
+	 * > below), then the bundle is not uniquely identifiable and all bundle
+	 * > protocol features that rely on bundle identity must therefore be
+	 * > disabled: the bundle's custody transfer requested flag must be zero,
+	 * > the "Bundle must not be fragmented" flag must be 1, and all status
+	 * > report request flags must be zero.
+	 */
+	if (has_null_source) {
+		if (bundle->proc_flags & BUNDLE_V6_FLAG_CUSTODY_TRANSFER_REQUESTED)
+			return false;
+		if (!(bundle->proc_flags & BUNDLE_FLAG_MUST_NOT_BE_FRAGMENTED))
+			return false;
+		if (bundle->proc_flags & BUNDLE_FLAG_REPORT_ANY)
+			return false;
+	}
+
+	return true;
+}
 
 static size_t write_scheme(char *dst, const char *eid)
 {

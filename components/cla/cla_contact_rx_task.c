@@ -44,6 +44,16 @@ static void bundle_send(struct bundle *bundle, void *param)
 		bundle->destination,
 		config->vtable->cla_name_get()
 	);
+
+	if (!bundle_is_valid(bundle)) {
+		LOGF_DEBUG(
+			"CLA: Validation of bundle %p failed, discarding silently.",
+			bundle
+		);
+		bundle_free(bundle);
+		return;
+	}
+
 	bundle_processor_inform(
 		config->bundle_agent_interface->bundle_signaling_queue,
 		(struct bundle_processor_signal){

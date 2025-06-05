@@ -23,6 +23,48 @@ const uint32_t BUNDLE_V7_FLAG_MASK = BUNDLE_FLAG_IS_FRAGMENT
 	| BUNDLE_FLAG_REPORT_DELETION;
 
 
+bool bundle7_is_valid(const struct bundle *bundle)
+{
+	if (bundle->protocol_version != 7)
+		return false;
+
+	// We do not allow NULL pointers there.
+	if (!bundle->source || !bundle->destination)
+		return false;
+
+	const bool is_admin_record = !!(bundle->proc_flags & BUNDLE_FLAG_ADMINISTRATIVE_RECORD);
+	const bool has_null_source = (strcmp(bundle->source, "dtn:none") == 0);
+
+	/**
+	 * From RFC 9171, 4.2.3:
+	 * > If the bundle processing control flags indicate that the bundle's ADU is an
+	 * > administrative record, then all status report request flag values MUST be zero.
+	 */
+	if (is_admin_record) {
+		if (bundle->proc_flags & BUNDLE_FLAG_REPORT_ANY)
+			return false;
+	}
+
+	/**
+	 * From RFC 9171, 4.2.3:
+	 * > If the bundle's source node is omitted (i.e., the source node ID is the ID of the null
+	 * > endpoint, which has no members as discussed below; this option enables anonymous
+	 * > bundle transmission), then the bundle is not uniquely identifiable and all Bundle
+	 * > Protocol features that rely on bundle identity must therefore be disabled: the
+	 * > "Bundle must not be fragmented" flag value MUST be 1, and all status report request
+	 * > flag values MUST be zero.
+	 */
+	if (has_null_source) {
+		if (!(bundle->proc_flags & BUNDLE_FLAG_MUST_NOT_BE_FRAGMENTED))
+			return false;
+		if (bundle->proc_flags & BUNDLE_FLAG_REPORT_ANY)
+			return false;
+	}
+
+	return true;
+}
+
+
 size_t bundle7_cbor_uint_sizeof(uint64_t num)
 {
 	// Binary search

@@ -185,17 +185,13 @@ static char *bundle6_create_eid_cbhe(const struct bundle6_eid_reference ref)
 	return eid;
 }
 
-static bool bundle_is_valid(const struct bundle *const bundle)
-{
-	return bundle->payload_block != NULL;
-}
-
 static inline void bundle6_parser_send_bundle(struct bundle6_parser *state)
 {
 	struct bundle *ptr = state->bundle;
 
 	state->bundle = NULL;
-	if (state->send_callback == NULL || !bundle_is_valid(ptr))
+	if (state->send_callback == NULL ||
+	    ptr->payload_block == NULL) // "empty" bundle == a parsing error we can only detect here
 		bundle_free(ptr);
 	else
 		state->send_callback(ptr, state->send_param);

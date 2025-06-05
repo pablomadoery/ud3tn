@@ -113,6 +113,73 @@ TEST(bundle, bundle_drop)
 	bundle_drop(bundle3);
 }
 
+TEST(bundle, bundle_is_valid)
+{
+	struct bundle *bundle = bundle_init();
+	char *src1 = strdup("dtn:node1"), *src_null = strdup("dtn:none");
+
+	// NULL EIDs
+	TEST_ASSERT_FALSE(bundle_is_valid(bundle));
+	bundle->protocol_version = 7;
+	TEST_ASSERT_FALSE(bundle_is_valid(bundle));
+
+	// v7
+
+	bundle->source = src1;
+	bundle->destination = strdup("dtn:node2");
+
+	TEST_ASSERT_TRUE(bundle_is_valid(bundle));
+	// It is v7.
+	TEST_ASSERT_FALSE(bundle6_is_valid(bundle));
+
+	bundle->proc_flags = BUNDLE_FLAG_ADMINISTRATIVE_RECORD;
+	TEST_ASSERT_TRUE(bundle_is_valid(bundle));
+	bundle->proc_flags |= BUNDLE_FLAG_REPORT_DELETION; // not allowed
+	TEST_ASSERT_FALSE(bundle_is_valid(bundle));
+
+	bundle->source = src_null;
+	bundle->proc_flags = BUNDLE_FLAG_NONE;
+	// BUNDLE_FLAG_MUST_NOT_BE_FRAGMENTED must be set
+	TEST_ASSERT_FALSE(bundle_is_valid(bundle));
+	bundle->proc_flags = BUNDLE_FLAG_MUST_NOT_BE_FRAGMENTED;
+	TEST_ASSERT_TRUE(bundle_is_valid(bundle));
+	bundle->proc_flags |= BUNDLE_FLAG_REPORT_RECEPTION; // not allowed
+	TEST_ASSERT_FALSE(bundle_is_valid(bundle));
+
+	// Switch version -> v6
+
+	bundle->source = src1;
+	bundle->protocol_version = 6;
+	TEST_ASSERT_FALSE(bundle7_is_valid(bundle));
+	TEST_ASSERT_TRUE(bundle6_is_valid(bundle));
+
+	bundle->proc_flags = BUNDLE_FLAG_ADMINISTRATIVE_RECORD;
+	TEST_ASSERT_TRUE(bundle_is_valid(bundle));
+	bundle->proc_flags |= BUNDLE_V6_FLAG_CUSTODY_TRANSFER_REQUESTED; // not allowed
+	TEST_ASSERT_FALSE(bundle_is_valid(bundle));
+	bundle->proc_flags = BUNDLE_FLAG_ADMINISTRATIVE_RECORD;
+	bundle->proc_flags |= BUNDLE_FLAG_REPORT_DELIVERY; // not allowed
+	TEST_ASSERT_FALSE(bundle_is_valid(bundle));
+
+	bundle->source = src_null;
+	bundle->proc_flags = BUNDLE_FLAG_NONE;
+	// BUNDLE_FLAG_MUST_NOT_BE_FRAGMENTED must be set
+	TEST_ASSERT_FALSE(bundle_is_valid(bundle));
+	bundle->proc_flags = BUNDLE_FLAG_MUST_NOT_BE_FRAGMENTED;
+	TEST_ASSERT_TRUE(bundle_is_valid(bundle));
+	bundle->proc_flags |= BUNDLE_V6_FLAG_CUSTODY_TRANSFER_REQUESTED; // not allowed
+	TEST_ASSERT_FALSE(bundle_is_valid(bundle));
+	bundle->proc_flags = BUNDLE_FLAG_MUST_NOT_BE_FRAGMENTED;
+	bundle->proc_flags |= BUNDLE_V6_FLAG_REPORT_CUSTODY_ACCEPTANCE; // not allowed
+	TEST_ASSERT_FALSE(bundle_is_valid(bundle));
+	bundle->proc_flags = BUNDLE_FLAG_MUST_NOT_BE_FRAGMENTED;
+	bundle->proc_flags |= BUNDLE_FLAG_REPORT_DELIVERY; // not allowed
+	TEST_ASSERT_FALSE(bundle_is_valid(bundle));
+
+	free(src1);
+	bundle_free(bundle);
+}
+
 TEST(bundle, bundle_copy_headers)
 {
 	struct bundle *to = malloc(sizeof(struct bundle));
@@ -125,6 +192,8 @@ TEST(bundle, bundle_copy_headers)
 	from->destination = strdup("dtn:GS4");
 
 	bundle_copy_headers(to, from);
+
+	TEST_ASSERT_TRUE(bundle_is_valid(to));
 
 	TEST_ASSERT_EQUAL_STRING(to->destination, from->destination);
 	TEST_ASSERT_EQUAL_STRING(to->source, from->source);
@@ -255,8 +324,11 @@ TEST(bundle, bundle_dup)
 
 	TEST_ASSERT_NOT_NULL(bundle->blocks);
 	TEST_ASSERT_NOT_NULL(bundle->payload_block);
+	TEST_ASSERT_TRUE(bundle_is_valid(bundle));
 
 	struct bundle *bundle_duplication = bundle_dup(bundle);
+
+	TEST_ASSERT_TRUE(bundle_is_valid(bundle_duplication));
 
 	TEST_ASSERT_EQUAL(bundle->protocol_version, bundle_duplication->protocol_version);
 	TEST_ASSERT_EQUAL(bundle->proc_flags, bundle_duplication->proc_flags);
@@ -905,6 +977,7 @@ TEST_GROUP_RUNNER(bundle)
 	RUN_TEST_CASE(bundle, bundle_reset);
 	RUN_TEST_CASE(bundle, bundle_free);
 	RUN_TEST_CASE(bundle, bundle_drop);
+	RUN_TEST_CASE(bundle, bundle_is_valid);
 	RUN_TEST_CASE(bundle, bundle_copy_headers);
 	RUN_TEST_CASE(bundle, bundle_recalculate_header_length);
 	RUN_TEST_CASE(bundle, bundle_dup);

@@ -62,6 +62,13 @@ enum bundle_proc_flags {
 		| BUNDLE_FLAG_REPORT_DELIVERY \
 		| BUNDLE_FLAG_REPORT_DELETION)
 
+// Any of the status report flags provided in the primary block
+#define BUNDLE_FLAG_REPORT_ANY (BUNDLE_FLAG_REPORT_RECEPTION \
+	| BUNDLE_FLAG_REPORT_FORWARDING \
+	| BUNDLE_FLAG_REPORT_DELIVERY \
+	| BUNDLE_FLAG_REPORT_DELETION \
+	| BUNDLE_V6_FLAG_REPORT_CUSTODY_ACCEPTANCE)
+
 enum bundle_crc_type {
 	BUNDLE_CRC_TYPE_NONE = 0,
 	BUNDLE_CRC_TYPE_16   = 1,
@@ -428,6 +435,15 @@ void bundle_free_dynamic_parts(struct bundle *bundle);
 void bundle_reset(struct bundle *bundle);
 void bundle_free(struct bundle *bundle);
 void bundle_drop(struct bundle *bundle);
+
+/**
+ * Perform basic validation of the provided bundle.
+ *
+ * This function asserts basic properties that are specified as mandatory by RFC 9171 (BPv7) or
+ * RFC 5050 (BPv6)and are not already asserted by the parsers or bundle-creation functions.
+ * Further processing may assume and depend on conformance to this.
+ */
+bool bundle_is_valid(const struct bundle *bundle);
 
 /**
  * Copy bundle's primary block

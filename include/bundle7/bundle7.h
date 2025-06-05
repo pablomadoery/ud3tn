@@ -1,17 +1,26 @@
 // SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
-#ifndef BUNDLE_V7_PARSER_H_INCLUDED
-#define BUNDLE_V7_PARSER_H_INCLUDED
+#ifndef BUNDLE_V7_BUNDLE7_H_INCLUDED
+#define BUNDLE_V7_BUNDLE7_H_INCLUDED
 
 #include "ud3tn/bundle.h"
 #include "ud3tn/result.h"
 
 #include <inttypes.h>
+#include <stdbool.h>
 #include <stddef.h>
 
 // Default CRC type, see enum bundle_crc_type in bundle.h.
 #ifndef DEFAULT_BPV7_CRC_TYPE
 #define DEFAULT_BPV7_CRC_TYPE BUNDLE_CRC_TYPE_16
 #endif // DEFAULT_CRC_TYPE
+
+/**
+ * Perform basic validation of the provided bundle.
+ *
+ * This function asserts basic properties that are specified as mandatory by RFC 9171 and are
+ * not already asserted by the parser or bundle-creation functions provided in this component.
+ */
+bool bundle7_is_valid(const struct bundle *bundle);
 
 /**
  * Returns the number of bytes that will be required for the CBORepresentation
@@ -72,4 +81,4 @@ size_t bundle7_get_first_fragment_min_size(struct bundle *bundle);
  */
 size_t bundle7_get_last_fragment_min_size(struct bundle *bundle);
 
-#endif // BUNDLE_V7_PARSER_H_INCLUDED
+#endif // BUNDLE_V7_BUNDLE7_H_INCLUDED
