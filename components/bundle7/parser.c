@@ -147,7 +147,12 @@ CborError protocol_version(struct bundle7_parser *state, CborValue *it)
 		return CborErrorIllegalType;
 
 	cbor_value_get_uint64(it, &version);
-	state->bundle->protocol_version = version;
+
+	// Validate that it is indeed BPv7. This parser can only handle RFC9171-conformant bundles.
+	if (version != 7)
+		return CborErrorImproperValue;
+
+	state->bundle->protocol_version = 7;
 
 	state->next = primary_proc_flags;
 	return cbor_value_advance_fixed(it);
