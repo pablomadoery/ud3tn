@@ -38,8 +38,8 @@ docker build . \
 
 docker build . \
     --file test/dockerfiles/ci-python-clang \
-    --build-arg IMAGE=python:3.8-bookworm \
-    --tag ci-python-clang:3.8-bookworm
+    --build-arg IMAGE=python:3.9-bookworm \
+    --tag ci-python-clang:3.9-bookworm
 
 docker build . \
     --file test/dockerfiles/ci-python-clang \
