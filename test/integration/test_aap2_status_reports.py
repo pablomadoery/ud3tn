@@ -122,8 +122,8 @@ async def test_aap2_status_reports():
               f"{status_report_adu.payload_length}")
 
         # Verify status report metadata
-        assert BundleADUFlags.BUNDLE_ADU_STATUS_REPORT in \
-            status_report_adu.adu_flags
+        assert (BundleADUFlags.BUNDLE_ADU_STATUS_REPORT in
+                status_report_adu.adu_flags)
         # Report sent to report-to EID
         assert status_report_adu.dst_eid == rpc_client.eid
         # Status report from local node
@@ -144,8 +144,8 @@ async def test_aap2_status_reports():
         # Validate the parsed status report
         assert sr.record_type_code == RecordType.BUNDLE_STATUS_REPORT
         assert str(sr.subject_source_eid) == rpc_client.eid
-        assert sr.subject_creation_timestamp[0] == \
-            original_bundle.creation_timestamp_ms
+        assert (sr.subject_creation_timestamp[0] ==
+                original_bundle.creation_timestamp_ms)
         assert sr.is_deleted
         assert not sr.is_forwarded
         assert not sr.is_delivered
