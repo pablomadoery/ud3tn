@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
-#ifndef BUNDLE_V7_PARSER_H_INCLUDED
-#define BUNDLE_V7_PARSER_H_INCLUDED
+#ifndef BUNDLE_V7_BUNDLE7_H_INCLUDED
+#define BUNDLE_V7_BUNDLE7_H_INCLUDED
 
 #include "ud3tn/bundle.h"
 #include "ud3tn/result.h"
@@ -72,4 +72,4 @@ size_t bundle7_get_first_fragment_min_size(struct bundle *bundle);
  */
 size_t bundle7_get_last_fragment_min_size(struct bundle *bundle);
 
-#endif // BUNDLE_V7_PARSER_H_INCLUDED
+#endif // BUNDLE_V7_BUNDLE7_H_INCLUDED
