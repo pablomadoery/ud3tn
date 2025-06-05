@@ -4,8 +4,21 @@
 
 #include "ud3tn/bundle.h"
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+
+/**
+ * Perform basic validation of the provided bundle.
+ *
+ * This function asserts basic properties that are specified as mandatory by RFC 5050 and are
+ * not already asserted by the parser or bundle-creation functions provided in this component.
+ */
+bool bundle6_is_valid(const struct bundle *bundle);
+
+// ---------------------
+// Serialization helpers
+// ---------------------
 
 struct bundle6_eid_reference {
 	uint64_t scheme_offset;

@@ -1439,6 +1439,21 @@ static void send_status_report(
 	if (!ctx->status_reporting)
 		return;
 
+	/*
+	 * If the bundle's source endpoint ID is "dtn:none", it is not uniquely identifiable.
+	 * If the bundle is an administrative record, SR must not be requested for it.
+	 * The status report request means that the bundle is actually invalid if strictly
+	 * applying the specification, but we handle this gracefully.
+	 */
+	if (strcmp(bundle->source, "dtn:none") == 0 ||
+	    (bundle->proc_flags & BUNDLE_FLAG_ADMINISTRATIVE_RECORD)) {
+		LOGF_DEBUG(
+			"BundleProcessor: Validation issue for bundle %p: status report requested",
+			bundle
+		);
+		return;
+	}
+
 	/* If the report-to EID is the null endpoint or uD3TN itself we do */
 	/* not need to create a status report */
 	if (bundle->report_to == NULL ||

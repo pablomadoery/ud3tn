@@ -4,6 +4,9 @@
 #include "spp/spp_parser.h"
 #include "aap/aap_parser.h"
 
+#include "bundle7/bundle7.h"
+#include "bundle6/bundle6.h"
+
 #include "cla/cla.h"
 #include "cla/cla_contact_rx_task.h"
 
@@ -288,9 +291,15 @@ static int parse_bpv7(FILE *const fp)
 	}
 
 	print_bundle(result);
+
+	const bool validation_ok = bundle7_is_valid(result);
+
+	if (!validation_ok)
+		fprintf(stderr, "WARNING: Validation of BPv7 bundle failed.\n");
+
 	bundle_free(result);
 
-	return 0;
+	return validation_ok ? 0 : RC_VALIDATION_ERROR;
 }
 
 // BPv6
@@ -343,9 +352,15 @@ static int parse_bpv6(FILE *const fp)
 	}
 
 	print_bundle(result);
+
+	const bool validation_ok = bundle6_is_valid(result);
+
+	if (!validation_ok)
+		fprintf(stderr, "WARNING: Validation of BPv6 bundle failed.\n");
+
 	bundle_free(result);
 
-	return 0;
+	return validation_ok ? 0 : RC_VALIDATION_ERROR;
 }
 
 // SPP

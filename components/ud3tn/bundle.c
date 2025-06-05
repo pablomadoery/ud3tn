@@ -12,6 +12,7 @@
 #include "bundle7/eid.h"
 #include "bundle7/serializer.h"
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -91,6 +92,20 @@ void bundle_drop(struct bundle *bundle)
 {
 	ASSERT(bundle->ret_constraints == BUNDLE_RET_CONSTRAINT_NONE);
 	bundle_free(bundle);
+}
+
+bool bundle_is_valid(const struct bundle *bundle)
+{
+	switch (bundle->protocol_version) {
+	// RFC 5050
+	case 6:
+		return bundle6_is_valid(bundle);
+	// BPv7
+	case 7:
+		return bundle7_is_valid(bundle);
+	default:
+		return false;
+	}
 }
 
 void bundle_copy_headers(struct bundle *to, const struct bundle *from)

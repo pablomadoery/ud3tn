@@ -6,12 +6,21 @@
 #include "ud3tn/result.h"
 
 #include <inttypes.h>
+#include <stdbool.h>
 #include <stddef.h>
 
 // Default CRC type, see enum bundle_crc_type in bundle.h.
 #ifndef DEFAULT_BPV7_CRC_TYPE
 #define DEFAULT_BPV7_CRC_TYPE BUNDLE_CRC_TYPE_16
 #endif // DEFAULT_CRC_TYPE
+
+/**
+ * Perform basic validation of the provided bundle.
+ *
+ * This function asserts basic properties that are specified as mandatory by RFC 9171 and are
+ * not already asserted by the parser or bundle-creation functions provided in this component.
+ */
+bool bundle7_is_valid(const struct bundle *bundle);
 
 /**
  * Returns the number of bytes that will be required for the CBORepresentation
