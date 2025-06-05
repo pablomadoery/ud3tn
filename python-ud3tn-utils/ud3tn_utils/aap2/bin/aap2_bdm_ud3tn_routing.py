@@ -39,6 +39,7 @@ from ud3tn_utils.aap2 import (
 )
 from ud3tn_utils.config import (
     ConfigMessage,
+    RouterCommand,
     UNIX_TO_DTN_OFFSET,
 )
 from ud3tn_utils.storage_agent import (
@@ -1003,7 +1004,7 @@ async def _process_config(
         operation,
         nh_node_id,
     )
-    if operation == 4:  # QUERY
+    if operation == RouterCommand.QUERY:  # QUERY
         await _send_contacts(
             aap2_rpc_client,
             adu.src_eid,

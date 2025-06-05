@@ -107,8 +107,9 @@ class Contact:
     )
 
     def __repr__(self):
-        return "<Contact start={}, end={}, bitrate={}>".format(
-            self.start, self.end, self.bitrate
+        return (
+            f"<Contact start={self.start}, end={self.end}, "
+            f"bitrate={self.bitrate}>"
         )
 
     def __str__(self):
@@ -116,22 +117,16 @@ class Contact:
             eid_list = "[" + ",".join(
                 "(" + eid + ")" for eid in self.reachable_eids
             ) + "]"
-            return "{{{},{},{},{}}}".format(
-                self.start,
-                self.end,
-                self.bitrate,
-                eid_list,
-            )
+            return f"{{{self.start},{self.end},{self.bitrate},{eid_list}}}"
         else:
-            return "{{{},{},{}}}".format(
-                self.start,
-                self.end,
-                self.bitrate,
-            )
+            return f"{{{self.start},{self.end},{self.bitrate}}}"
 
 
 def make_contact(start_offset, duration, bitrate, reachable_eids=None):
     """Create a :class:`Contact` tuple relative to the current time
+
+    NOTE: The parameters of this function are also compatible with float-typed
+          input arguments.
 
     Args:
         start_offset (int): Start point of the contact in seconds from now
@@ -168,9 +163,9 @@ class ConfigMessage(object):
         eid (Optional[str]): The endpoint identifier of a contact
         cla_address (Optional[str]): The Convergency Layer Adapter (CLA)
             address for the contact's EID
-        reachable_eids (Set[str], optional): List of reachable EIDs via this
-            contact
-        contacts (Set[Contact], optional): List of contacts with the node
+        reachable_eids (Iterable[str], optional): List of reachable EIDs via
+            this contact
+        contacts (Iterable[Contact], optional): List of contacts with the node
         type (RouterCommand, optional): Type of the configuration message (add,
             remove, ...)
     """
@@ -189,7 +184,8 @@ class ConfigMessage(object):
         )
 
     @staticmethod
-    def parse(config_str: str, schema_validate: bool = True):
+    def parse(config_str: str, schema_validate: bool = True
+              ) -> "LegacyConfigMessage":
         """Parse the provided configuration string representation,
         automatically decising whether it is a JSON or legacy representation.
 
@@ -261,7 +257,8 @@ class JSONConfigMessage(ConfigMessage):
         )
 
     @staticmethod
-    def parse(config_str: str, schema_validate: bool = True):
+    def parse(config_str: str, schema_validate: bool = True
+              ) -> "JSONConfigMessage":
         """Parse the provided JSON configuration string representation.
 
         Args:
@@ -372,7 +369,7 @@ class LegacyConfigMessage(ConfigMessage):
             A LegacyConfigMessage instance representing the data parsed from
             config_str.
         """
-        type, node_id, cla_addr, reachable_eids, contacts = _parse_config(
+        cmd_type, node_id, cla_addr, reachable_eids, contacts = _parse_config(
             config_str,
         )
         return LegacyConfigMessage(
@@ -380,7 +377,7 @@ class LegacyConfigMessage(ConfigMessage):
             cla_addr,
             reachable_eids,
             contacts,
-            type=RouterCommand(type),
+            type=RouterCommand(cmd_type),
         )
 
 
@@ -434,9 +431,9 @@ def _parse_config(config_str: str) -> Tuple[int, str, Set[str], Set[Contact]]:
     match_obj = CONFIG_PARSE_REGEX.match(config_str)
     if match_obj is None:
         raise ValueError("invalid config string")
-    cmd_type = int(match_obj.group("cmd"))
+    cmd_type = RouterCommand(int(match_obj.group("cmd")))
     node_id = match_obj.group("nodeid")
-    if node_id is None and cmd_type != 4:
+    if node_id is None and cmd_type != RouterCommand.QUERY:
         raise ValueError("an empty node ID is only valid for QUERY commands")
     return (
         cmd_type,
