@@ -70,16 +70,15 @@ ionstart -I test/ion_interoperability/bibe_forwarding_test/ionstart.rc
 trap exit_handler EXIT
 
 # Configure contacts
-sleep 3.5
+sleep 1
 HOST="$(hostname)"
 aap-config --tcp localhost 4243 --dest_eid dtn://upper1.dtn/ --schedule 1 3600 100000 dtn://upper2.dtn/ "bibe:localhost:4242#dtn://$HOST/"
-sleep 1.5
 aap-config --tcp localhost 4242 --schedule 1 3600 10000 --reaches "dtn://$HOST/" dtn://ion.dtn/ tcpclv3:127.0.0.1:4556
-sleep 1.5
 aap-config --tcp localhost 4244 --dest_eid dtn://lower2.dtn/ --schedule 1 3600 10000 dtn://ion.dtn/ tcpclv3:127.0.0.1:4556
-sleep 1.5
 aap-config --tcp localhost 4245 --dest_eid dtn://upper2.dtn/ --schedule 1 3600 100000 dtn://upper2.dtn/ bibe:localhost:4244
+# Ensure contacts have started
 sleep 1.5
+
 # Send a BIBE bundle to lower1
 PAYLOAD="THISISTHEBUNDLEPAYLOAD"
 (sleep 0.5 && python "$UD3TN_DIR/tools/cla/bibe_over_mtcp_test.py" -l localhost -p 4224 --payload "$PAYLOAD" -i "dtn://upper2.dtn/bundlesink" -o "dtn://lower1.dtn/" --compatibility) &
