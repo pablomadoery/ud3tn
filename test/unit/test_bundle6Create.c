@@ -32,7 +32,7 @@ TEST(bundle6Create, create_bundle)
 
 	struct bundle *b = bundle6_create_local(
 		payload, sizeof(test_payload),
-		"dtn:sourceeid", "dtn:desteid",
+		"dtn:sourceeid", "dtn:desteid", NULL,
 		creation_timestamp_ms, 1, 42000,
 		BUNDLE_FLAG_REPORT_DELIVERY);
 
@@ -77,12 +77,12 @@ TEST(bundle6Create, fail_bundle_creation)
 	// NOTE that bundle6_create_local takes over freeing the payload!
 	TEST_ASSERT_NULL(bundle6_create_local(
 		malloc(1), 1,
-		"dtnsource", "dtn:dest",
+		"dtnsource", "dtn:dest", NULL,
 		hal_time_get_timestamp_ms(), 1, 42, 0
 	));
 	TEST_ASSERT_NULL(bundle6_create_local(
 		malloc(1), 1,
-		"dtn:source", "dtndest",
+		"dtn:source", "dtndest", NULL,
 		hal_time_get_timestamp_ms(), 1, 42, 0
 	));
 }

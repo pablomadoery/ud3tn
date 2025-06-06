@@ -37,7 +37,9 @@ typedef enum _aap2_BundleADUFlags {
  ADU, it has been ensured by µD3TN that the sender has been authenticated
  appropriately. This can be used to securely implement clients that perform
  administrative actions (e.g., configuring contacts in a BDM). */
-    aap2_BundleADUFlags_BUNDLE_ADU_WITH_BDM_AUTH = 2
+    aap2_BundleADUFlags_BUNDLE_ADU_WITH_BDM_AUTH = 2,
+    /* The (incoming) bundle ADU is a bundle status report. */
+    aap2_BundleADUFlags_BUNDLE_ADU_STATUS_REPORT = 3
 } aap2_BundleADUFlags;
 
 /* The reason why a DispatchEvent was triggered. */
@@ -166,6 +168,9 @@ typedef struct _aap2_BundleADU {
     /* Flags defining specific behavior for the bundle ADU, e.g., for BIBE. */
     pb_size_t adu_flags_count;
     aap2_BundleADUFlags adu_flags[2];
+    /* The report-to EID. NOTE: Only supported when sending bundles.
+ If this field is set, µD3TN automatically requests all status reports. */
+    char *report_to_eid;
 } aap2_BundleADU;
 
 /* Message informing a BDM Client about a received or newly-created
@@ -346,8 +351,8 @@ extern "C" {
 #define _aap2_AuthType_ARRAYSIZE ((aap2_AuthType)(aap2_AuthType_AUTH_TYPE_FIB_AND_DISPATCH+1))
 
 #define _aap2_BundleADUFlags_MIN aap2_BundleADUFlags_BUNDLE_ADU_NORMAL
-#define _aap2_BundleADUFlags_MAX aap2_BundleADUFlags_BUNDLE_ADU_WITH_BDM_AUTH
-#define _aap2_BundleADUFlags_ARRAYSIZE ((aap2_BundleADUFlags)(aap2_BundleADUFlags_BUNDLE_ADU_WITH_BDM_AUTH+1))
+#define _aap2_BundleADUFlags_MAX aap2_BundleADUFlags_BUNDLE_ADU_STATUS_REPORT
+#define _aap2_BundleADUFlags_ARRAYSIZE ((aap2_BundleADUFlags)(aap2_BundleADUFlags_BUNDLE_ADU_STATUS_REPORT+1))
 
 #define _aap2_DispatchReason_MIN aap2_DispatchReason_DISPATCH_REASON_UNSPECIFIED
 #define _aap2_DispatchReason_MAX aap2_DispatchReason_DISPATCH_REASON_TX_SUCCEEDED
@@ -388,7 +393,7 @@ extern "C" {
 #define aap2_AAPMessage_init_default             {0, {aap2_Welcome_init_default}}
 #define aap2_Welcome_init_default                {NULL}
 #define aap2_ConnectionConfig_init_default       {0, _aap2_AuthType_MIN, NULL, NULL, 0}
-#define aap2_BundleADU_init_default              {NULL, NULL, 0, 0, 0, 0, {_aap2_BundleADUFlags_MIN, _aap2_BundleADUFlags_MIN}}
+#define aap2_BundleADU_init_default              {NULL, NULL, 0, 0, 0, 0, {_aap2_BundleADUFlags_MIN, _aap2_BundleADUFlags_MIN}, NULL}
 #define aap2_Bundle_init_default                 {NULL, NULL, 0, 0, 0, 0, 0, 0}
 #define aap2_BundleDispatchInfo_init_default     {0, 0, 0, 0, 0, NULL, NULL, 0}
 #define aap2_DispatchEvent_init_default          {false, aap2_Bundle_init_default, _aap2_DispatchReason_MIN, false, aap2_BundleDispatchInfo_init_default}
@@ -400,7 +405,7 @@ extern "C" {
 #define aap2_AAPMessage_init_zero                {0, {aap2_Welcome_init_zero}}
 #define aap2_Welcome_init_zero                   {NULL}
 #define aap2_ConnectionConfig_init_zero          {0, _aap2_AuthType_MIN, NULL, NULL, 0}
-#define aap2_BundleADU_init_zero                 {NULL, NULL, 0, 0, 0, 0, {_aap2_BundleADUFlags_MIN, _aap2_BundleADUFlags_MIN}}
+#define aap2_BundleADU_init_zero                 {NULL, NULL, 0, 0, 0, 0, {_aap2_BundleADUFlags_MIN, _aap2_BundleADUFlags_MIN}, NULL}
 #define aap2_Bundle_init_zero                    {NULL, NULL, 0, 0, 0, 0, 0, 0}
 #define aap2_BundleDispatchInfo_init_zero        {0, 0, 0, 0, 0, NULL, NULL, 0}
 #define aap2_DispatchEvent_init_zero             {false, aap2_Bundle_init_zero, _aap2_DispatchReason_MIN, false, aap2_BundleDispatchInfo_init_zero}
@@ -423,6 +428,7 @@ extern "C" {
 #define aap2_BundleADU_sequence_number_tag       4
 #define aap2_BundleADU_payload_length_tag        5
 #define aap2_BundleADU_adu_flags_tag             6
+#define aap2_BundleADU_report_to_eid_tag         7
 #define aap2_Bundle_src_eid_tag                  1
 #define aap2_Bundle_dst_eid_tag                  2
 #define aap2_Bundle_creation_timestamp_ms_tag    3
@@ -497,7 +503,8 @@ X(a, POINTER,  SINGULAR, STRING,   dst_eid,           2) \
 X(a, STATIC,   SINGULAR, UINT64,   creation_timestamp_ms,   3) \
 X(a, STATIC,   SINGULAR, UINT64,   sequence_number,   4) \
 X(a, STATIC,   SINGULAR, UINT64,   payload_length,    5) \
-X(a, STATIC,   REPEATED, UENUM,    adu_flags,         6)
+X(a, STATIC,   REPEATED, UENUM,    adu_flags,         6) \
+X(a, POINTER,  SINGULAR, STRING,   report_to_eid,     7)
 #define aap2_BundleADU_CALLBACK NULL
 #define aap2_BundleADU_DEFAULT NULL
 

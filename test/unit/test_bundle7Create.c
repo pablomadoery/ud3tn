@@ -34,7 +34,7 @@ TEST(bundle7Create, create_bundle)
 
 	struct bundle *b = bundle7_create_local(
 		payload, sizeof(test_payload),
-		"dtn:sourceeid", "dtn:desteid",
+		"dtn:sourceeid", "dtn:desteid", NULL,
 		creation_timestamp_ms, 1, 42000,
 		BUNDLE_FLAG_REPORT_DELIVERY);
 

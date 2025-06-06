@@ -79,8 +79,12 @@ Start µD3TN in a dedicated terminal:
 
 ```sh
 make posix
-build/posix/ud3tn -R
+build/posix/ud3tn -R -r
 ```
+
+!!! note
+
+    µD3TN needs to be started with the flags `-R`, `--allow-remote-config` and `-r`, `--status-reports` as both features are needed by the integration tests.
 
 Start the integration tests in a separate terminal:
 

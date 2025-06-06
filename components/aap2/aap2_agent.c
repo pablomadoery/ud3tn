@@ -126,6 +126,7 @@ struct aap2_agent_command {
 struct bundle_adu_flags {
 	bool bpdu;
 	bool with_bdm_auth;
+	bool status_report;
 };
 
 // forward declaration
@@ -816,6 +817,16 @@ static aap2_ResponseStatus process_adu_msg(
 		flags |= BUNDLE_FLAG_ADMINISTRATIVE_RECORD;
 	}
 
+	// If status reporting is requested, we request everything by default.
+	if (msg->report_to_eid)
+		flags |= (
+			BUNDLE_FLAG_REPORT_DELETION |
+			BUNDLE_FLAG_REPORT_DELIVERY |
+			BUNDLE_FLAG_REPORT_FORWARDING |
+			BUNDLE_FLAG_REPORT_RECEPTION |
+			BUNDLE_FLAG_REPORT_STATUS_TIME
+		);
+
 	const uint64_t time_ms = hal_time_get_timestamp_ms();
 	const uint64_t seqnum = allocate_sequence_number(
 		config,
@@ -830,6 +841,7 @@ static aap2_ResponseStatus process_adu_msg(
 			payload_length,
 			config->registered_eid,
 			msg->dst_eid,
+			msg->report_to_eid,
 			time_ms, seqnum,
 			config->parent->lifetime_ms,
 			flags
@@ -840,6 +852,7 @@ static aap2_ResponseStatus process_adu_msg(
 			payload_length,
 			config->registered_eid,
 			msg->dst_eid,
+			msg->report_to_eid,
 			time_ms,
 			seqnum,
 			config->parent->lifetime_ms,
@@ -1048,6 +1061,10 @@ static size_t set_adu_flags(
 		flags_field[count++] = (
 			aap2_BundleADUFlags_BUNDLE_ADU_WITH_BDM_AUTH
 		);
+	if (flags.status_report)
+		flags_field[count++] = (
+			aap2_BundleADUFlags_BUNDLE_ADU_STATUS_REPORT
+		);
 
 	return count;
 }
@@ -1056,14 +1073,16 @@ static int send_bundle_from_queue(struct aap2_agent_comm_config *const config,
 				  struct bundle_adu data)
 {
 	struct bundle_adu_flags flags = {
-		.bpdu = (data.proc_flags == BUNDLE_FLAG_ADMINISTRATIVE_RECORD),
+		.bpdu = data.type == BUNDLE_ADU_BPDU,
 		.with_bdm_auth = data.bdm_auth_validated,
+		.status_report = data.type == BUNDLE_ADU_STATUS_REPORT,
 	};
 	aap2_AAPMessage msg = aap2_AAPMessage_init_default;
 
 	msg.which_msg = aap2_AAPMessage_adu_tag;
 	msg.msg.adu.dst_eid = data.destination;
 	msg.msg.adu.src_eid = data.source;
+	msg.msg.adu.report_to_eid = "";
 	msg.msg.adu.payload_length = data.length;
 	msg.msg.adu.creation_timestamp_ms = data.bundle_creation_timestamp_ms;
 	msg.msg.adu.sequence_number = data.bundle_sequence_number;

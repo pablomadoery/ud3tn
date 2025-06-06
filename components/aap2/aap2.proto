@@ -143,6 +143,9 @@ enum BundleADUFlags {
   // appropriately. This can be used to securely implement clients that perform
   // administrative actions (e.g., configuring contacts in a BDM).
   BUNDLE_ADU_WITH_BDM_AUTH = 2;
+
+  // The (incoming) bundle ADU is a bundle status report.
+  BUNDLE_ADU_STATUS_REPORT = 3;
 }
 
 // Message transmitting a bundle ADU into either direction.
@@ -154,6 +157,9 @@ message BundleADU {
   string src_eid = 1;
   // The bundle destination EID.
   string dst_eid = 2;
+  // The report-to EID. NOTE: Only supported when sending bundles.
+  // If this field is set, µD3TN automatically requests all status reports.
+  string report_to_eid = 7;
 
   // The bundle creation time in milliseconds since the DTN epoch as defined
   // in RFC 9171. Optional when sending bundles (will be assigned by µD3TN).

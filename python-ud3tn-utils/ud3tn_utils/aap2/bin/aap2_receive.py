@@ -60,6 +60,7 @@ def run_aap_recv(aap2_client, max_count, output, verify_pl, newline):
 
         enc = False
         err = False
+        sr = False
 
         if BundleADUFlags.BUNDLE_ADU_BPDU in adu_msg.adu_flags:
             payload = cbor2.loads(bundle_data)
@@ -68,12 +69,13 @@ def run_aap_recv(aap2_client, max_count, output, verify_pl, newline):
             enc = True
         else:
             payload = bundle_data
+            sr = BundleADUFlags.BUNDLE_ADU_STATUS_REPORT in adu_msg.adu_flags
 
         if not err:
-            enc = " encapsulated" if enc else ""
             logger.info(
-                "Received%s bundle from '%s', payload len = %d",
-                enc,
+                "Received%s %s from '%s', payload len = %d",
+                " encapsulated" if enc else "",
+                "Status Report" if sr else "Bundle",
                 msg.adu.src_eid,
                 len(payload),
             )

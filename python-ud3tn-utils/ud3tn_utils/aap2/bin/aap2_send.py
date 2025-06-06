@@ -80,6 +80,11 @@ def main():
         help="the payload of the created bundle, (default: read from STDIN)",
     )
     parser.add_argument(
+        "-r", "--report-to",
+        default=None,
+        help="the report-to EID of the created bundle; enables status reports",
+    )
+    parser.add_argument(
         "--bdm-auth",
         action="store_true",
         help=("request the BUNDLE_ADU_WITH_BDM_AUTH flag to be set, e.g., to "
@@ -144,6 +149,7 @@ def main():
         aap2_client.send_adu(
             BundleADU(
                 dst_eid=args.dest_eid,
+                report_to_eid=args.report_to,
                 payload_length=len(payload),
                 adu_flags=flags,
             ),

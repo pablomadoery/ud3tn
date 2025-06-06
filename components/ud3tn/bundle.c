@@ -571,6 +571,9 @@ struct bundle_adu bundle_adu_init(const struct bundle *bundle)
 	bundle_adu.bundle_creation_timestamp_ms = bundle->creation_timestamp_ms;
 	bundle_adu.bundle_sequence_number = bundle->sequence_number;
 	bundle_adu.bdm_auth_validated = bundle->bdm_auth_validated;
+	// NOTE: NORMAL is always assumed, also for admin. records. Otherwise,
+	// we would need to parse them here.
+	bundle_adu.type = BUNDLE_ADU_NORMAL;
 
 	return bundle_adu;
 }

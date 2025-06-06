@@ -117,7 +117,7 @@ build-library:
         - make posix-lib
         - gcc -I include/ -c components/daemon/main.c
         - gcc -o ud3tn -L. main.o -l:build/posix/libud3tn.so
-        - ./ud3tn -L 4 --allow-remote-config &
+        - ./ud3tn -L 4 --allow-remote-config --status-reports &
         - source /ud3tn_venv/bin/activate
         - pip install -e "pyd3tn"
         - pip install -e "python-ud3tn-utils"
@@ -171,7 +171,9 @@ unit-test-posix-freebsd:
         - bash test/dockerfiles/prepare_for_test.sh . /ud3tn_build TOOLCHAIN=clang sanitize-strict=yes
         - cd /ud3tn_build
         - rm -f ./ud3tn.socket ./ud3tn.aap2.socket
-        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -L 4 -c "sqlite:file::memory:?cache=shared;tcpclv3:*,4556;tcpspp:*,4223,false,1;smtcp:*,4222,false;mtcp:*,4224" --allow-remote-config & UD3TN_PID=$!
+        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -L 4
+            -c "sqlite:file::memory:?cache=shared;tcpclv3:*,4556;tcpspp:*,4223,false,1;smtcp:*,4222,false;mtcp:*,4224"
+            --allow-remote-config --status-reports & UD3TN_PID=$!
         - source /ud3tn_venv/bin/activate
         - pip install -e "pyd3tn"
         - pip install -e "python-ud3tn-utils"
@@ -199,7 +201,7 @@ integration-test-posix-thread-sanitizer:
         - bash test/dockerfiles/prepare_for_test.sh . /ud3tn_build TOOLCHAIN=clang sanitize=thread sanitize-strict=yes
         - cd /ud3tn_build
         - rm -f ./ud3tn.socket ./ud3tn.aap2.socket
-        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -L 4 --allow-remote-config & UD3TN_PID=$!
+        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -L 4 --allow-remote-config --status-reports & UD3TN_PID=$!
         - source /ud3tn_venv/bin/activate
         - pip install -e "pyd3tn"
         - pip install -e "python-ud3tn-utils"
@@ -218,7 +220,9 @@ integration-test-posix-extdispatch:
         - bash test/dockerfiles/prepare_for_test.sh . /ud3tn_build TOOLCHAIN=clang sanitize-strict=yes
         - cd /ud3tn_build
         - rm -f ./ud3tn.socket ./ud3tn.aap2.socket
-        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -L 4 -c "sqlite:file::memory:?cache=shared;tcpclv3:*,4556;tcpspp:*,4223,false,1;smtcp:*,4222,false;mtcp:*,4224" --allow-remote-config --external-dispatch & UD3TN_PID=$!
+        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -L 4
+            -c "sqlite:file::memory:?cache=shared;tcpclv3:*,4556;tcpspp:*,4223,false,1;smtcp:*,4222,false;mtcp:*,4224"
+            --allow-remote-config --external-dispatch --status-reports & UD3TN_PID=$!
         - source /ud3tn_venv/bin/activate
         - pip install -e "pyd3tn"
         - pip install -e "python-ud3tn-utils"
@@ -243,7 +247,7 @@ integration-test-posix-release:
         # NOTE: Here we use the external dispatcher to test also the AAPv2 secret handling
         # NOTE: TEST_AAP2_BDM_SECRET is also recognized by the integration test
         - export TEST_AAP2_BDM_SECRET=very_secure_secret
-        - build/posix/ud3tn -L 3 --bdm-secret-var TEST_AAP2_BDM_SECRET --allow-remote-config --external-dispatch &
+        - build/posix/ud3tn -L 3 --bdm-secret-var TEST_AAP2_BDM_SECRET --allow-remote-config --external-dispatch --status-reports &
         - source /ud3tn_venv/bin/activate
         - pip install -e "pyd3tn"
         - pip install -e "python-ud3tn-utils"
@@ -265,7 +269,7 @@ integration-test-posix-macos:
     script:
         - make posix -j4 sanitize-strict=yes optimize=yes
         - rm -f ./ud3tn.socket ./ud3tn.aap2.socket
-        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -L 4 --allow-remote-config & UD3TN_PID=$!
+        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -L 4 --allow-remote-config --status-reports & UD3TN_PID=$!
         - make virtualenv
         - source .venv/bin/activate
         - while ! [ -r ./ud3tn.socket ]; do sleep 0.1; done
@@ -322,9 +326,11 @@ aap2-test:
         - while ! nc -z localhost 4243; do sleep 0.1; done
         - aap2-ping dtn://ud3tn.dtn/echo --tcp '::1' 4243 -t 1 -c 1
         - aap2-ping dtn://ud3tn.dtn/1 --tcp '::1' 4243 -a 1 -t 1 -c 1
-        - (sleep 1 && aap2-send --tcp '::1' 4243 -a 2 --secret secret dtn://ud3tn.dtn/2 hello) & timeout -v 3 aap2-receive --tcp '::1' 4243 -a 2 --secret secret -c 1 --verify-pl hello
+        - (sleep 1 && aap2-send --tcp '::1' 4243 -a 2 --secret secret dtn://ud3tn.dtn/2 hello)
+            & timeout -v 3 aap2-receive --tcp '::1' 4243 -a 2 --secret secret -c 1 --verify-pl hello
         # ensure that re-execution (with re-registration under the same agent ids but with different secrets) works
-        - (sleep 1 && aap2-send --tcp '::1' 4243 -a 2 --secret secret2 dtn://ud3tn.dtn/2 hello) & timeout -v 3 aap2-receive --tcp '::1' 4243 -a 2 --secret secret2 -c 1 --verify-pl hello
+        - (sleep 1 && aap2-send --tcp '::1' 4243 -a 2 --secret secret2 dtn://ud3tn.dtn/2 hello)
+            & timeout -v 3 aap2-receive --tcp '::1' 4243 -a 2 --secret secret2 -c 1 --verify-pl hello
         - kill -TERM $UD3TN2_PID
         - echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
         - wait $UD3TN2_PID
@@ -427,8 +433,12 @@ fragment-reassembly-test:
         - cd /ud3tn_build
         - rm -f ./ud3tn1.socket
         - rm -f ./ud3tn2.socket
-        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -R -L 4 -c "sqlite:ud3tn1.sqlite;mtcp:*,4222" -e "dtn://ud3tn1.dtn/" -s ud3tn1.socket -S ud3tn1.aap2.socket & UD3TN1_PID=$!
-        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -R -L 4 -c "sqlite:ud3tn2.sqlite;mtcp:*,4223" -e "dtn://ud3tn2.dtn/" -s ud3tn2.socket -S ud3tn2.aap2.socket & UD3TN2_PID=$!
+        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -R -L 4
+            -c "sqlite:ud3tn1.sqlite;mtcp:*,4222" -e "dtn://ud3tn1.dtn/" -s ud3tn1.socket -S ud3tn1.aap2.socket
+            & UD3TN1_PID=$!
+        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -R -L 4
+            -c "sqlite:ud3tn2.sqlite;mtcp:*,4223" -e "dtn://ud3tn2.dtn/" -s ud3tn2.socket -S ud3tn2.aap2.socket
+            & UD3TN2_PID=$!
         - source /ud3tn_venv/bin/activate
         - pip install -e "pyd3tn"
         - pip install -e "python-ud3tn-utils"
@@ -438,7 +448,8 @@ fragment-reassembly-test:
         - while ! [ -r ./ud3tn2.socket ]; do sleep 0.1; done
         - aap2-config --socket ud3tn1.aap2.socket --schedule 2 1 140 --schedule 4 1 140 dtn://ud3tn2.dtn/ mtcp:localhost:4223
         - aap-send --socket ud3tn1.socket dtn://ud3tn2.dtn/sink THISISAVERYLONGBUNDLEPAYLOADWHICHWILLBEFRAGMENTED -v
-        - timeout -v 5 aap-receive --socket ud3tn2.socket --agentid sink --count 1 --verify-pl THISISAVERYLONGBUNDLEPAYLOADWHICHWILLBEFRAGMENTED --newline -vv
+        - timeout -v 5 aap-receive --socket ud3tn2.socket --agentid sink --count 1
+            --verify-pl THISISAVERYLONGBUNDLEPAYLOADWHICHWILLBEFRAGMENTED --newline -vv
         - kill -TERM $UD3TN1_PID
         - kill -TERM $UD3TN2_PID
         - echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
@@ -477,9 +488,13 @@ ipv6-compatibility-test:
         - bash test/dockerfiles/prepare_for_test.sh . /ud3tn_build sanitize-strict=yes
         - cd /ud3tn_build
         # IPv6 and IPv4
-        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -R -L 4 -c "sqlite:ud3tn1.sqlite;mtcp:::,4222" -e "dtn://ud3tn1.dtn/" -a '::' -p 4242 -S ud3tn1.aap2.socket & UD3TN1_PID=$!
+        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -R -L 4
+            -c "sqlite:ud3tn1.sqlite;mtcp:::,4222" -e "dtn://ud3tn1.dtn/" -a '::' -p 4242 -S ud3tn1.aap2.socket
+            & UD3TN1_PID=$!
         # IPv4-only
-        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -R -L 4 -c "sqlite:ud3tn2.sqlite;mtcp:::,4223" -e "dtn://ud3tn2.dtn/" -a '127.0.0.1' -p 4243 -S ud3tn2.aap2.socket & UD3TN2_PID=$!
+        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -R -L 4
+            -c "sqlite:ud3tn2.sqlite;mtcp:::,4223" -e "dtn://ud3tn2.dtn/" -a '127.0.0.1' -p 4243 -S ud3tn2.aap2.socket
+            & UD3TN2_PID=$!
         # Create venv and wait for uD3TN ports to be open
         - source /ud3tn_venv/bin/activate
         - pip install -e "pyd3tn"
@@ -572,7 +587,8 @@ integration-test-valgrind-memory-check:
         - bash test/dockerfiles/prepare_for_test.sh . /ud3tn_build
         - cd /ud3tn_build
         - rm -f ./ud3tn.socket ./ud3tn.aap2.socket
-        - UBSAN_OPTIONS=print_stacktrace=1 valgrind --leak-check=yes --error-exitcode=1 --errors-for-leak-kinds=definite build/posix/ud3tn -L 4 --allow-remote-config & UD3TN_PID=$!
+        - UBSAN_OPTIONS=print_stacktrace=1 valgrind --leak-check=yes --error-exitcode=1 --errors-for-leak-kinds=definite
+            build/posix/ud3tn -L 4 --allow-remote-config --status-reports & UD3TN_PID=$!
         - source /ud3tn_venv/bin/activate
         - pip install -e "pyd3tn"
         - pip install -e "python-ud3tn-utils"
@@ -628,7 +644,7 @@ coverage-test:
         - rm -f ./ud3tn.socket ./ud3tn.aap2.socket
         - make unittest-posix coverage=yes
         - timeout 60 build/posix/testud3tn
-        - build/posix/ud3tn --allow-remote-config --external-dispatch & UD3TN_PID=$!
+        - build/posix/ud3tn --allow-remote-config --external-dispatch --status-reports & UD3TN_PID=$!
         - source /ud3tn_venv/bin/activate
         - while ! [ -r ./ud3tn.socket ]; do sleep 0.1; done
         - while ! [ -r ./ud3tn.aap2.socket ]; do sleep 0.1; done
@@ -640,7 +656,7 @@ coverage-test:
         - echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
         - wait $UD3TN_PID
         - rm -f ./ud3tn.socket ./ud3tn.aap2.socket
-        - build/posix/ud3tn --allow-remote-config & UD3TN_PID=$!
+        - build/posix/ud3tn --allow-remote-config --status-reports & UD3TN_PID=$!
         - source /ud3tn_venv/bin/activate
         - while ! [ -r ./ud3tn.socket ]; do sleep 0.1; done
         - while ! [ -r ./ud3tn.aap2.socket ]; do sleep 0.1; done
@@ -688,7 +704,8 @@ cppcheck-stylecheck:
     image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.9-bookworm
     script:
         # NOTE: When updating cppcheck, add the following arguments: --check-level=exhaustive --suppress=constParameterCallback
-        - cppcheck --enable=style --error-exitcode=2 --inline-suppr --suppress=knownConditionTrueFalse -I include -I external/tinycbor/src -I external/util/include components
+        - cppcheck --enable=style --error-exitcode=2 --inline-suppr --suppress=knownConditionTrueFalse
+            -I include -I external/tinycbor/src -I external/util/include components
 
 publish-docker-image:
     stage: publish
