@@ -4,7 +4,10 @@ import time
 
 import cbor2
 
-from ud3tn_utils.config import ConfigMessage, make_contact
+from ud3tn_utils.config import (
+    LegacyConfigMessage as ConfigMessage,
+    make_contact,
+)
 from pyd3tn.bundle7 import serialize_bundle7, create_bundle7, BlockType
 from pyd3tn.mtcp import MTCPConnection
 

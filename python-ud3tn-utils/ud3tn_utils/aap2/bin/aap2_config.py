@@ -13,7 +13,11 @@ from ud3tn_utils.aap2 import (
     BundleADUFlags,
     ResponseStatus,
 )
-from ud3tn_utils.config import ConfigMessage, make_contact
+from ud3tn_utils.config import (
+    LegacyConfigMessage as ConfigMessage,
+    make_contact,
+    RouterCommand,
+)
 from ud3tn_utils.aap2.bin.helpers import (
     add_common_parser_arguments,
     argparse_non_empty_str,
@@ -42,11 +46,15 @@ def main():
     parser.add_argument(
         "eid",
         type=argparse_non_empty_str,
+        nargs="?",
+        default=None,
         help="the EID of the node to which the contact exists",
     )
     parser.add_argument(
         "cla_address",
         type=argparse_non_empty_str,
+        nargs="?",
+        default=None,
         help="the CLA address of the node",
     )
     parser.add_argument(
@@ -65,12 +73,33 @@ def main():
         default=[],
         help="specify an EID reachable via the node",
     )
+    parser.add_argument(
+        "-d", "--delete",
+        action="store_true",
+        help="perform a DELETE instead of an ADD operation",
+    )
+    parser.add_argument(
+        "-q", "--query",
+        action="store_true",
+        help="perform a QUERY instead of an ADD operation",
+    )
     args = parser.parse_args()
     global logger
     logger = initialize_logger(args.verbosity)
 
-    if not args.schedule:
-        logger.fatal("At least one -s/--schedule argument must be given!")
+    if not args.query and not args.delete:
+        if not args.schedule:
+            logger.fatal("At least one -s/--schedule argument must be given!")
+            sys.exit(1)
+        if not args.cla_address:
+            logger.fatal("A CLA address must be given!")
+            sys.exit(1)
+    else:
+        if args.query and args.delete:
+            logger.fatal("--query and --delete are mutually exclusive!")
+            sys.exit(1)
+    if not args.query and not args.eid:
+        logger.fatal("An EID must be given!")
         sys.exit(1)
 
     msg = bytes(ConfigMessage(
@@ -81,6 +110,13 @@ def main():
             for contact in args.schedule
         ],
         reachable_eids=args.reaches,
+        type=(
+            RouterCommand.DELETE if args.delete
+            else (
+                RouterCommand.QUERY if args.query
+                else RouterCommand.ADD
+            )
+        ),
     ))
 
     logger.debug("> %s", msg)

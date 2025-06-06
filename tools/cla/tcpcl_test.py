@@ -6,7 +6,10 @@ import time
 import socket
 import argparse
 
-from ud3tn_utils.config import ConfigMessage, make_contact
+from ud3tn_utils.config import (
+    LegacyConfigMessage as ConfigMessage,
+    make_contact,
+)
 
 from pyd3tn.tcpcl import (
     serialize_tcpcl_contact_header,

@@ -20,6 +20,7 @@
 
     - Install GNU `make`, `gcc` and `binutils`.
     - Install the `sqlite` development package (including `sqlite3.h` and `libsqlite3.so`).
+    - Install the `jansson` development package (including `jansson.h` and `libjansson.so`).
     - For building with Clang, additionally install a recent version of `clang` and `llvm`.
 
 2. Configure the local build toolchain in `config.mk` (**optional for most systems**)

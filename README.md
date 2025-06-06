@@ -35,7 +35,7 @@ The build process and runtime options of µD3TN are outlined on a dedicated [**d
 **Dependencies:**
 
 - GNU `make`, `gcc`, `binutils`
-- the `sqlite` development package
+- the `sqlite` and `jansson` development packages
 
 **Obtain the code:**
 

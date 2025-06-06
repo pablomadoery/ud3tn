@@ -77,7 +77,7 @@ aap2-config --socket $UD3TN_DIR/ud3tn1.aap2.socket --schedule 1 3600 10000 --rea
 
 # Send a bundle to uD3TN1, addressed to uD3TN2
 PAYLOAD="THISISTHEBUNDLEPAYLOAD"
-aap-send --socket $UD3TN_DIR/ud3tn1.socket --agentid "$SOURCE_AGENTID" "$SINK_EID" "$PAYLOAD" &
+(sleep 0.5 && aap-send --socket $UD3TN_DIR/ud3tn1.socket --agentid "$SOURCE_AGENTID" "$SINK_EID" "$PAYLOAD") &
 
 timeout -v 10 stdbuf -oL aap-receive --socket $UD3TN_DIR/ud3tn2.socket --agentid "$SINK_AGENTID" --count 1 --verify-pl "$PAYLOAD" --newline -vv
 

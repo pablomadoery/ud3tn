@@ -21,6 +21,7 @@ rec {
     ];
 
     buildInputs = [
+      pkgs.jansson
       pkgs.sqlite
     ];
 
@@ -49,7 +50,7 @@ rec {
     src = ../python-ud3tn-utils;
     format = "pyproject";
     nativeBuildInputs = [ setuptools ];
-    propagatedBuildInputs = [ cbor2 protobuf pyd3tn ];
+    propagatedBuildInputs = [ cbor2 jsonschema protobuf pyd3tn ];
   };
 
   mkdocs-html = pkgs.stdenv.mkDerivation {

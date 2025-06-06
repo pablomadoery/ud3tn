@@ -6,7 +6,8 @@ import math
 import pytest
 
 from ud3tn_utils.config import (
-    ConfigMessage, make_contact, serialize_set_time_cmd
+    LegacyConfigMessage as ConfigMessage,
+    make_contact,
 )
 
 from pyd3tn.bundle7 import serialize_bundle7
@@ -18,7 +19,6 @@ from pyd3tn.tcpcl import TCPCLConnection
 from .helpers import (
     TESTED_CLAS,
     UD3TN_CONFIG_EP,
-    UD3TN_MANAGEMENT_EP,
     UD3TN_HOST,
     TCPSPP_PORT,
     TCPCL_PORT,
@@ -50,19 +50,11 @@ def _wait_for_even_timestamp():
     return int(next_second)
 
 
-def perform_basic_test(connection_obj, serialize_func, validate_func, cla_str,
-                       sync_time=False):
+def perform_basic_test(connection_obj, serialize_func, validate_func,
+                       cla_str):
     with connection_obj as conn:
         outgoing_eid, outgoing_claaddr = SENDING_GS_DEF
         incoming_eid, incoming_claaddr = RECEIVING_GS_DEF
-        # Configure current time if requested
-        if sync_time:
-            ts = _wait_for_even_timestamp()
-            conn.send_bundle(serialize_func(
-                outgoing_eid,
-                UD3TN_MANAGEMENT_EP,
-                serialize_set_time_cmd(ts),
-            ))
         # Configure contact during which we send a bundle
         conn.send_bundle(serialize_func(
             outgoing_eid,

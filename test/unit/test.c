@@ -29,6 +29,9 @@ void testud3tn(void)
 	RUN_TEST_GROUP(bundle);
 	RUN_TEST_GROUP(node);
 	RUN_TEST_GROUP(routingTable);
+#ifndef DISABLE_JSON
+	RUN_TEST_GROUP(json_config);
+#endif // DISABLE_JSON
 #ifdef PLATFORM_POSIX
 	RUN_TEST_GROUP(simple_queue);
 #endif // PLATFORM_POSIX

@@ -12,8 +12,13 @@
 
 // Default options string provided to the CLA subsystem.
 #ifndef DEFAULT_CLA_OPTIONS
+#ifndef DISABLE_SQLITE_STORAGE
 #define DEFAULT_CLA_OPTIONS \
 	"sqlite:file::memory:?cache=shared;tcpclv3:*,4556;smtcp:*,4222,false;mtcp:*,4224"
+#else // DISABLE_SQLITE_STORAGE
+#define DEFAULT_CLA_OPTIONS \
+	"tcpclv3:*,4556;smtcp:*,4222,false;mtcp:*,4224"
+#endif // DISABLE_SQLITE_STORAGE
 #endif // DEFAULT_CLA_OPTIONS
 
 // Default TCP IP/port used for the application agent interface.

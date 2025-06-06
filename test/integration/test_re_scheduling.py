@@ -5,7 +5,7 @@ import time
 import pytest
 
 from ud3tn_utils.config import (
-    ConfigMessage,
+    LegacyConfigMessage as ConfigMessage,
     make_contact,
     RouterCommand,
 )
@@ -93,7 +93,7 @@ def test_re_schedule_smtcp_bundle7():
         c2 = make_contact(*RECEIVING_CONTACT_2)
         _setup_contacts(conn, serialize_func, c1, c2)
         try:
-            # Wait until first contact starts and send bundle
+            # Wait until sending contact starts and send bundle
             time.sleep(SENDING_CONTACT[0])
             payload_data = os.urandom(BUNDLE_SIZE)
             conn.send_bundle(serialize_func(
@@ -101,10 +101,10 @@ def test_re_schedule_smtcp_bundle7():
                 incoming_eid,
                 payload_data,
             ))
-            # Wait 1s (between ct), then, drop 1st contact -> re-scheduling
+            # Wait 1s (between ct), then, drop `c1` -> re-scheduling
             time.sleep(1)
             _drop_contact(conn, serialize_func, c1)
-            # Wait until 2nd contact
+            # Wait until `c2` starts
             time.sleep(RECEIVING_CONTACT_2[0] - SENDING_CONTACT[0] - 1)
             bdl = conn.recv_bundle()
             validate_func(bdl, payload_data)

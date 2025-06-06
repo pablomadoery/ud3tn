@@ -2,7 +2,7 @@
 import os
 import time
 
-from ud3tn_utils.config import ConfigMessage, RouterCommand
+from ud3tn_utils.config import LegacyConfigMessage, RouterCommand
 from pyd3tn.bundle7 import Bundle, CRCType
 
 USER_SELECTED_CLA = os.environ.get("CLA", None)
@@ -35,9 +35,11 @@ TEST_AAP2 = os.environ.get("TEST_AAP2", "1") == "1"
 TEST_AAP2_ASYNC = TEST_AAP2 and os.environ.get("TEST_AAP2_ASYNC", "1") == "1"
 AAP2_BDM_SECRET = os.environ.get("TEST_AAP2_BDM_SECRET", None)
 
+TEST_JSON_CONFIG = os.environ.get("TEST_JSON_CONFIG", "0") == "1"
+TEST_QUERY = os.environ.get("TEST_QUERY", "0") == "1"
+
 UD3TN_EID = "dtn://ud3tn.dtn/"
 UD3TN_CONFIG_EP = UD3TN_EID + "config"
-UD3TN_MANAGEMENT_EP = UD3TN_EID + "management"
 
 TEST_SCRIPT_EID = "dtn://manager.dtn/"
 
@@ -87,7 +89,7 @@ def send_delete_gs(conn, serialize_func, gs_iterable):
         conn.send_bundle(serialize_func(
             TEST_SCRIPT_EID,
             UD3TN_CONFIG_EP,
-            bytes(ConfigMessage(
+            bytes(LegacyConfigMessage(
                 eid,
                 "NULL",
                 type=RouterCommand.DELETE,

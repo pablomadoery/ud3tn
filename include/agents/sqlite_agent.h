@@ -8,8 +8,6 @@
 
 #include <stdint.h>
 
-#include <sqlite3.h>
-
 // Default Agent IDs.
 #ifndef AGENT_ID_SQLITE_DTN
 #define AGENT_ID_SQLITE_DTN "sqlite"
@@ -21,7 +19,7 @@
 struct sqlite_agent_params {
 	char *sink_identifier;
 	agent_no_t registered_agent_no;
-	sqlite3 *db;
+	struct sqlite3 *db;
 	QueueIdentifier_t cla_queue;
 };
 

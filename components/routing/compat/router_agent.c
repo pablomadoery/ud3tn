@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
 #include "routing/compat/config_parser.h"
 #include "routing/compat/contact_manager.h"
+#include "routing/compat/json_config.h"
 #include "routing/compat/router_agent.h"
 
 #include "ud3tn/agent_manager.h"
@@ -199,26 +200,46 @@ static void rx_callback(
 		return;
 	}
 
-	config_parser_read(
-		&parser,
-		data.payload,
-		data.length
-	);
+	struct router_command *cmd = NULL;
 
-	if (parser.basedata->status != PARSER_STATUS_DONE) {
-		LOGF_DEBUG(
-			"RouterAgent: Dropped invalid config message from \"%s\"",
-			data.source
+#ifndef DISABLE_JSON
+	if (data.length > 1 && data.payload[0] == '{') {
+		// NOTE: We expect the null terminator at the end of the payload.
+		cmd = parse_json_command((char *)data.payload, data.length);
+
+		if (!cmd) {
+			LOGF_DEBUG(
+				"RouterAgent: Dropped invalid JSON config message from \"%s\"",
+				data.source
+			);
+			bundle_adu_free_members(data);
+			return;
+		}
+	} else {
+#endif // DISABLE_JSON
+		config_parser_read(
+			&parser,
+			data.payload,
+			data.length
 		);
+
+		if (parser.basedata->status != PARSER_STATUS_DONE) {
+			LOGF_DEBUG(
+				"RouterAgent: Dropped invalid config message from \"%s\"",
+				data.source
+			);
+			config_parser_reset(&parser);
+			bundle_adu_free_members(data);
+			return;
+		}
+
+		cmd = parser.router_command;
+		parser.router_command = NULL;
 		config_parser_reset(&parser);
-		bundle_adu_free_members(data);
-		return;
+#ifndef DISABLE_JSON
 	}
+#endif // DISABLE_JSON
 
-	struct router_command *const cmd = parser.router_command;
-
-	parser.router_command = NULL;
-	config_parser_reset(&parser);
 	bundle_adu_free_members(data);
 
 	hal_semaphore_take_blocking(ra_param->cm_param.semaphore);

@@ -1,6 +1,6 @@
 FROM alpine
 RUN apk update
-RUN apk add make gcc libc-dev sqlite-dev
+RUN apk add make gcc libc-dev sqlite-dev jansson-dev
 ADD . /ud3tn/
 RUN cd /ud3tn && ARCH=x86-64 make posix
 

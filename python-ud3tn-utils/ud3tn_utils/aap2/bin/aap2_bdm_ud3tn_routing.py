@@ -7,8 +7,8 @@
 import argparse
 import asyncio
 import dataclasses
+import json
 import logging
-import re
 import sys
 import time
 
@@ -38,6 +38,8 @@ from ud3tn_utils.aap2 import (
     ResponseStatus,
 )
 from ud3tn_utils.config import (
+    ConfigMessage,
+    RouterCommand,
     UNIX_TO_DTN_OFFSET,
 )
 from ud3tn_utils.storage_agent import (
@@ -53,20 +55,6 @@ from ud3tn_utils.aap2.bin.helpers import (
     initialize_logger,
     DEFAULT_CONFIG_AGENT_ID_DTN,
     DEFAULT_CONFIG_AGENT_ID_IPN,
-)
-
-CONFIG_PARSE_REGEX = re.compile(
-    r"^(?P<cmd>[1-3])\((?P<nodeid>[^\)]+)\)(\:(\((?P<claaddr>[^\)]+)\))?"
-    r"(\:(?P<eidlist>\[(\(([^\)]+)\),?)*\])?"
-    r"(\:(?P<contactlist>\[(\{[0-9]+,[0-9]+,[0-9]+(,\[(\([^\)]+\),?)+\])?\}"
-    r",?)*\])?)?)?)?;$"
-)
-EID_LIST_PARSE_REGEX = re.compile(
-    r"^[\[,]\((?P<eid>[^\)]+)\)(?P<remainder>,\(.+\))?\]?$"
-)
-CONTACT_LIST_PARSE_REGEX = re.compile(
-    r"^[\[,]\{(?P<start>[0-9]+),(?P<end>[0-9]+),(?P<datarate>[0-9]+)"
-    r"(,(?P<eidlist>\[(\([^\)]+\),?)+\]))?\}(?P<remainder>,\{.+\})?\]?$"
 )
 
 # uD3TN config protocol operations
@@ -93,6 +81,15 @@ class ContactDefinition:
     data_rate: int
     # All following fields are not part of the ID
     reachable_eids: Set[str] = dataclasses.field(compare=False)
+
+
+class ContactDefinitionJSONEncoder(json.JSONEncoder):
+    def default(self, obj):
+        if isinstance(obj, set):
+            return list(obj)
+        if isinstance(obj, ContactDefinition):
+            return dataclasses.asdict(obj)
+        return super().default(obj)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -170,69 +167,25 @@ class FIBLinkStatusManager:
         await ev.wait()
 
 
-def _parse_eid_list(eid_list: str) -> Set[str]:
-    if eid_list is None:
-        return set()
-    match_obj = EID_LIST_PARSE_REGEX.match(eid_list)
-    if match_obj is None:
-        return set()
-    if match_obj.group(2) is None:
-        return {match_obj.group(1)}
-    return {match_obj.group(1)} | _parse_eid_list(match_obj.group(2))
-
-
-def _parse_contact_list(
-    contact_list: str,
-    next_hop_node_id: str,
-    next_hop_cla_addr: str,
-    reachable_eids_at_node: Set[str]
-) -> Set[ContactDefinition]:
-    if contact_list is None:
-        return set()
-    match_obj = CONTACT_LIST_PARSE_REGEX.match(contact_list)
-    if match_obj is None:
-        return set()
-    contact = ContactDefinition(
-        start=int(match_obj.group("start")),
-        end=int(match_obj.group("end")),
-        next_hop_node_id=next_hop_node_id,
-        next_hop_cla_addr=next_hop_cla_addr,
-        data_rate=int(match_obj.group("datarate")),
-        reachable_eids=(
-            reachable_eids_at_node
-            if match_obj.group("eidlist") is None
-            else (
-                reachable_eids_at_node |
-                _parse_eid_list(match_obj.group("eidlist"))
-            )
-        )
-    )
-    if match_obj.group("remainder") is None:
-        return {contact}
-    return {contact} | _parse_contact_list(
-        match_obj.group("remainder"),
-        next_hop_node_id,
-        next_hop_cla_addr,
-        reachable_eids_at_node,
-    )
-
-
-def _parse_config(config_str: str) -> Tuple[int, str, Set[ContactDefinition]]:
-    match_obj = CONFIG_PARSE_REGEX.match(config_str)
-    if match_obj is None:
-        raise ValueError("invalid config string")
+def _parse_config(config_str: str):
+    cmsg = ConfigMessage.parse(config_str)
     return (
-        int(match_obj.group("cmd")),
-        match_obj.group("nodeid"),
-        _parse_contact_list(
-            match_obj.group("contactlist"),
-            match_obj.group("nodeid"),
-            match_obj.group("claaddr"),
-            (
-                {match_obj.group("nodeid")} |
-                _parse_eid_list(match_obj.group("eidlist"))
-            ),
-        ),
+        int(cmsg.type),
+        cmsg.eid,
+        set(
+            ContactDefinition(
+                c.start,
+                c.end,
+                cmsg.eid,
+                cmsg.cla_address,
+                c.bitrate,
+                (
+                    {cmsg.eid} |
+                    (cmsg.reachable_eids or set()) |
+                    (c.reachable_eids or set())
+                )
+            ) for c in cmsg.contacts
+        ) if cmsg.contacts else set(),
     )
 
 
@@ -255,21 +208,18 @@ def _adjust_existing_contacts(
         # the existing contact is with the same next hop as the ones to add
         if contact.next_hop_node_id == next_hop_node_id:
             for contact2 in contact_set_to_add:
-                if contact != contact2 and _contact_overlaps(contact,
-                                                             contact2):
+                if _contact_overlaps(contact, contact2):
                     contacts_to_remove.add(contact)
                     contact2.reachable_eids.update(contact.reachable_eids)
     return contacts_to_remove
 
 
-def _decode_cfg_msg(
+def _apply_cfg(
     global_contact_set: Set[ContactDefinition],
-    adu_msg: BundleADU,
-    payload: bytes,
+    operation: int,
+    nh_node_id: str,
+    contact_set: Set[ContactDefinition],
 ) -> Tuple[Set[ContactDefinition], Set[ContactDefinition]]:
-    operation, nh_node_id, contact_set = _parse_config(
-        payload.decode("utf-8")
-    )
     contacts_to_add = set()
     contacts_to_remove = set()
     if operation == OP_ADD:
@@ -319,6 +269,34 @@ def _rebuild_fwd_dict(
     return fwd_dict
 
 
+async def _send_contacts(
+    aap2_rpc_client: AAP2AsyncClient,
+    dst_eid: str,
+    contact_set: Set[ContactDefinition],
+    eid_filter: Optional[str] = None,
+) -> None:
+    if eid_filter is not None:
+        payload = json.dumps(
+            [c for c in contact_set if eid_filter == c.next_hop_node_id],
+            cls=ContactDefinitionJSONEncoder,
+        )
+    else:
+        payload = json.dumps(
+            contact_set,
+            cls=ContactDefinitionJSONEncoder,
+        )
+    assert (
+        (await aap2_rpc_client.send_adu_rpc(
+            BundleADU(
+                dst_eid=dst_eid,
+                payload_length=len(payload),
+            ),
+            payload.encode("utf-8"),
+        )).response_status ==
+        ResponseStatus.RESPONSE_STATUS_SUCCESS
+    )
+
+
 def _loop_time_to_contact_time(lt: float) -> int:
     return round(lt - UNIX_TO_DTN_OFFSET)
 
@@ -357,6 +335,8 @@ def _calc_bundle_schedule(
     # allow to override the following for re-scheduling
     fragment_offset: int = 0,
     fragment_length: int = 0,
+    # allow to ignore the dropped contact for re-scheduling
+    ignored_contact: Optional[ContactDefinition] = None,
 ) -> FragmentDispatchSetType:
     # Main dispatch logic for a new bundle
     try:
@@ -367,85 +347,40 @@ def _calc_bundle_schedule(
     if not next_hop_contacts:
         raise ScheduleException("no next hops found")
     # Try to schedule
-    bundle_first_fragment_min_size_bytes = bid.min_frag_size_first
-    bundle_last_fragment_min_size_bytes = bid.min_frag_size_last
     frag_remaining_payload = (
         bid.payload_length if fragment_length == 0 else fragment_length
     )
     if fragment_offset == 0:
         fragment_offset = bid.fragment_offset
     logger.debug(
-        "Bundle fragmentation parameters: first_frag_min = %d, "
-        "last_frag_min = %d, pl_sz = %d",
-        bundle_first_fragment_min_size_bytes,
-        bundle_last_fragment_min_size_bytes,
+        "Calculating new next hop for Bundle %s with fragmentation parameters:"
+        "first_frag_min = %d, last_frag_min = %d, pl_sz = %d",
+        bid,
+        bid.min_frag_size_first,
+        bid.min_frag_size_last,
         frag_remaining_payload,
     )
+    cur_time = time.time()
     fragment_results: List[FragmentDispatchTupleType] = []
     for contact in sorted(next_hop_contacts, key=lambda c: c.start):
-        cur_time = time.time()
-        # Determine max. bundle size for this contact
-        contact_crcap_bytes: int = _get_cur_remaining_contact_capacity(
-            contact,
-            cur_time,
-            capmap,
-        )
-        if mbs_bytes:
-            contact_mbs_bytes = min(contact_crcap_bytes, mbs_bytes)
-        else:
-            contact_mbs_bytes = contact_crcap_bytes
-        if bundle_last_fragment_min_size_bytes == 0:
-            # "Must not fragment" bit is set
-            bundle_max_bytes: int = bundle_first_fragment_min_size_bytes
-            bundle_header_size: int = 0
-            bundle_min_size: int = bundle_first_fragment_min_size_bytes
-        else:
-            bundle_fragment_min_size_bytes = (
-                bundle_first_fragment_min_size_bytes
-                if not fragment_results
-                else bundle_last_fragment_min_size_bytes
-            )
-            bundle_max_bytes = (
-                bundle_fragment_min_size_bytes + frag_remaining_payload
-            )
-            bundle_header_size = bundle_fragment_min_size_bytes
-            # At least the headers + one byte of the payload must be
-            # transferred, except if the bundle must not be fragmented.
-            bundle_min_size = bundle_fragment_min_size_bytes + 1
-        logger.debug(
-            "Considering contact: %s (cap = %d, bms = %d, mbs = %d, now = %d)",
-            contact,
-            contact_crcap_bytes,
-            bundle_min_size,
-            contact_mbs_bytes,
-            _loop_time_to_contact_time(cur_time),
-        )
-        if contact_mbs_bytes < bundle_min_size:
+        if ignored_contact is not None and contact == ignored_contact:
+            logger.debug("Ignoring contact %s for scheduling", contact)
             continue
-        fragment_size: int = min(bundle_max_bytes, contact_mbs_bytes)
-        fragment_payload_size = (
-            fragment_size - bundle_header_size
-        )
-        logger.debug(
-            "Assigning fragment of size = %d (pl_sz = %d)",
-            fragment_size,
-            fragment_payload_size,
-        )
-        if fragment_payload_size == bid.payload_length:
-            # push the complete bundle
-            fragment_results.append((
+        try:
+            fragment_result, fragment_payload_size = _consider_contact(
                 contact,
-                bid.fragment_offset,
-                bid.payload_length,
-                fragment_size,
-            ))
-        else:
-            fragment_results.append((
-                contact,
+                cur_time,
+                capmap,
+                bid,
+                mbs_bytes,
                 fragment_offset,
-                fragment_payload_size,
-                fragment_size,
-            ))
+                fragment_length,
+                not fragment_results,
+                frag_remaining_payload,
+            )
+        except ScheduleException:
+            continue
+        fragment_results.append(fragment_result)
         fragment_offset += fragment_payload_size
         frag_remaining_payload -= fragment_payload_size
         if frag_remaining_payload <= 0:
@@ -453,6 +388,84 @@ def _calc_bundle_schedule(
     if frag_remaining_payload > 0:
         raise ScheduleException("insufficient contact volume available")
     return set(fragment_results)
+
+
+def _consider_contact(
+    contact: ContactDefinition,
+    timestamp: float,
+    capmap: Dict[ContactDefinition, Dict[BundleIDType, int]],
+    bid: BundleIDType,
+    mbs_bytes: int,
+    fragment_offset: int,
+    fragment_length: int,
+    first_fragment: bool,
+    frag_remaining_payload: int,
+) -> Tuple[FragmentDispatchTupleType, int]:
+    # Determine max. bundle size for this contact
+    contact_crcap_bytes: int = _get_cur_remaining_contact_capacity(
+        contact,
+        timestamp,
+        capmap,
+    )
+    if mbs_bytes:
+        contact_mbs_bytes = min(contact_crcap_bytes, mbs_bytes)
+    else:
+        contact_mbs_bytes = contact_crcap_bytes
+    bundle_first_fragment_min_size_bytes = bid.min_frag_size_first
+    bundle_last_fragment_min_size_bytes = bid.min_frag_size_last
+    if bundle_last_fragment_min_size_bytes == 0:
+        # "Must not fragment" bit is set
+        bundle_max_bytes: int = bundle_first_fragment_min_size_bytes
+        bundle_header_size: int = 0
+        bundle_min_size: int = bundle_first_fragment_min_size_bytes
+    else:
+        bundle_fragment_min_size_bytes = (
+            bundle_first_fragment_min_size_bytes
+            if first_fragment
+            else bundle_last_fragment_min_size_bytes
+        )
+        bundle_max_bytes = (
+            bundle_fragment_min_size_bytes + frag_remaining_payload
+        )
+        bundle_header_size = bundle_fragment_min_size_bytes
+        # At least the headers + one byte of the payload must be
+        # transferred, except if the bundle must not be fragmented.
+        bundle_min_size = bundle_fragment_min_size_bytes + 1
+    logger.debug(
+        "Considering contact: %s (cap = %d, bms = %d, mbs = %d, now = %d)",
+        contact,
+        contact_crcap_bytes,
+        bundle_min_size,
+        contact_mbs_bytes,
+        _loop_time_to_contact_time(timestamp),
+    )
+    if contact_mbs_bytes < bundle_min_size:
+        raise ScheduleException("contact not suitable")
+    fragment_size: int = min(bundle_max_bytes, contact_mbs_bytes)
+    fragment_payload_size = (
+        fragment_size - bundle_header_size
+    )
+    logger.debug(
+        "Assigning fragment of size = %d (pl_sz = %d)",
+        fragment_size,
+        fragment_payload_size,
+    )
+    if fragment_payload_size == bid.payload_length:
+        # push the complete bundle
+        frag_result = (
+            contact,
+            bid.fragment_offset,
+            bid.payload_length,
+            fragment_size,
+        )
+    else:
+        frag_result = (
+            contact,
+            fragment_offset,
+            fragment_payload_size,
+            fragment_size,
+        )
+    return frag_result, fragment_payload_size
 
 
 def _bundle_id(bdl: Bundle, bdl_disp_info: BundleDispatchInfo):
@@ -602,6 +615,11 @@ async def _reschedule_bundles(
     except asyncio.QueueEmpty:
         pass
     # 2. attempt to schedule each bid again
+    logger.debug(
+        "Re-scheduling %d bundle(s) for contact %s",
+        len(bid_set),
+        contact,
+    )
     for bid in bid_set:
         fo, fps, fs = sched_set[bid]
         try:
@@ -613,6 +631,7 @@ async def _reschedule_bundles(
                 # from sched_set, as ID is for the whole/as-received bundle!
                 fo,
                 fps,
+                ignored_contact=contact,
             )
             if len(fragment_results) == 0:
                 raise ScheduleException("no route found")
@@ -678,8 +697,11 @@ async def _schedule_contact(
             ResponseStatus.RESPONSE_STATUS_SUCCESS
         )
         # Wait for link to become active if it is not already...
-        await flsm.wait_until_active(contact.next_hop_cla_addr)
         try:
+            await asyncio.wait_for(
+                flsm.wait_until_active(contact.next_hop_cla_addr),
+                timeout=(end_time_loop - time.time()),
+            )
             await asyncio.wait_for(
                 _bundle_transmission(
                     aap2_rpc_client,
@@ -691,6 +713,12 @@ async def _schedule_contact(
             )
         except asyncio.TimeoutError:
             pass
+        except asyncio.CancelledError:
+            logger.debug(
+                "Bundle transmission cancelled for contact: %s",
+                contact,
+            )
+            raise
         except Exception as e:
             logger.warning(
                 "Bundle transmission failed for contact: %s; %s: %s",
@@ -705,8 +733,6 @@ async def _schedule_contact(
                 contact,
             )
             await sleep_until(end_time_loop)
-    except asyncio.CancelledError:
-        pass
     finally:
         logger.debug("Contact ended or terminated: %s", contact)
         await _reschedule_bundles(
@@ -729,6 +755,9 @@ async def _schedule_contact(
         )
         try:
             active_contacts.remove(contact)
+        except KeyError:
+            pass
+        try:
             del sched_db[contact]
         except KeyError:
             pass
@@ -944,7 +973,7 @@ async def _process_dispatch_event(
     return None
 
 
-def _process_config(
+async def _process_config(
     aap2_rpc_client: AAP2AsyncClient,
     adu: BundleADU,
     payload: bytes,
@@ -958,10 +987,6 @@ def _process_config(
     storage_agent_eid: str,
     insecure_config: bool,
 ) -> Dict[str, Set[ContactDefinition]]:
-    logger.debug(
-        "Processing new configuration message from %s",
-        adu.src_eid,
-    )
     if (BundleADUFlags.BUNDLE_ADU_WITH_BDM_AUTH not in adu.adu_flags
             and not insecure_config):
         logger.warning(
@@ -970,10 +995,28 @@ def _process_config(
             "dropping message as we cannot validate it is secure"
         )
         return fwd_dict
-    add_set, rm_set = _decode_cfg_msg(
+    operation, nh_node_id, cfg_contact_set = _parse_config(
+        payload.decode("utf-8"),
+    )
+    logger.debug(
+        "Processing new configuration message from %s: OP = %d, NODE = \"%s\"",
+        adu.src_eid,
+        operation,
+        nh_node_id,
+    )
+    if operation == RouterCommand.QUERY:  # QUERY
+        await _send_contacts(
+            aap2_rpc_client,
+            adu.src_eid,
+            contact_set,
+            nh_node_id,
+        )
+        return fwd_dict
+    add_set, rm_set = _apply_cfg(
         contact_set,
-        adu,
-        payload,
+        operation,
+        nh_node_id,
+        cfg_contact_set,
     )
     contact_set.difference_update(rm_set)
     for contact in rm_set:
@@ -985,8 +1028,16 @@ def _process_config(
         task.cancel()
         # Will delete itself!
         # del sched_db[contact]
-    contact_set.update(add_set)
+        try:
+            await task  # wait for task to cancel
+        except asyncio.CancelledError:
+            pass
+    skipped = set()
     for contact in add_set:
+        if contact in sched_db:
+            skipped.add(contact)
+            logger.debug("Skipping ongoing contact: %s", contact)
+            continue
         logger.debug("Adding contact: %s", contact)
         contact_queue: asyncio.Queue[BundleIDType] = asyncio.Queue()
         task = asyncio.create_task(_schedule_contact(
@@ -1002,8 +1053,9 @@ def _process_config(
             scheduled_bundles,
             sched_db,
         ))
-        assert contact not in sched_db
         sched_db[contact] = (contact_queue, {}, task)
+    add_set -= skipped
+    contact_set.update(add_set)
     return _rebuild_fwd_dict(contact_set)
 
 
@@ -1065,7 +1117,7 @@ async def run_compat_bdm(
             )
         elif msg.WhichOneof("msg") == "adu":
             _, payload = await aap2_sub_client.receive_adu(msg.adu)
-            fwd_dict_new = _process_config(
+            fwd_dict_new = await _process_config(
                 aap2_rpc_client,
                 msg.adu,
                 payload,
@@ -1251,10 +1303,10 @@ def test_parse_config():
                 data_rate=1200,
                 next_hop_node_id="dtn://ud3tn2.dtn/",
                 next_hop_cla_addr=None,
-                reachable_eids=[
+                reachable_eids={
                     "dtn://18471/",
                     "dtn://81491/",
-                ],
+                },
             ),
         },
     )
