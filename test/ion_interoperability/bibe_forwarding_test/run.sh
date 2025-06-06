@@ -82,6 +82,6 @@ aap-config --tcp localhost 4245 --dest_eid dtn://upper2.dtn/ --schedule 1 3600 1
 sleep 1.5
 # Send a BIBE bundle to lower1
 PAYLOAD="THISISTHEBUNDLEPAYLOAD"
-python "$UD3TN_DIR/tools/cla/bibe_over_mtcp_test.py" -l localhost -p 4224 --payload "$PAYLOAD" -i "dtn://upper2.dtn/bundlesink" -o "dtn://lower1.dtn/" --compatibility &
+(sleep 0.5 && python "$UD3TN_DIR/tools/cla/bibe_over_mtcp_test.py" -l localhost -p 4224 --payload "$PAYLOAD" -i "dtn://upper2.dtn/bundlesink" -o "dtn://lower1.dtn/" --compatibility) &
 
 timeout -v 10 stdbuf -oL aap-receive --tcp localhost 4245 -a bundlesink --count 1 --verify-pl "$PAYLOAD" --newline -vv
