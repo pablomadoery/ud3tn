@@ -30,6 +30,7 @@ pkgs.mkShell rec {
     jansson
     llvmPackages.libcxxClang
     nixpkgs-fmt
+    pandoc
     protobuf
     protoc-gen-doc
     python3Packages.flake8
