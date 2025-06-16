@@ -117,7 +117,7 @@ nav:
     - pyd3tn API Reference: 'references/pyd3tn.md'
     - Protobuf: 'references/protobuf/index.md'
     # - Configurations:
-    # - Manpages:
+    - Manpages: 'references/manpage.md'
     - Research Papers: 'references/papers.md'
     # - Projects:
 

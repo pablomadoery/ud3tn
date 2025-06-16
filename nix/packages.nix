@@ -68,6 +68,7 @@ rec {
 
     nativeBuildInputs = with pkgs; [
       doxygen
+      pandoc
       protobuf
       protoc-gen-doc
     ] ++ (with python3Packages; [
@@ -84,7 +85,12 @@ rec {
         --doc_opt=doc/references/protobuf/protoc-gen-doc-markdown.tmpl,index.md \
         components/aap2/*.proto \
         components/agents/storage/storage_agent.proto
-
+      pandoc \
+        --from man \
+        --to gfm+definition_lists \
+        --shift-heading-level-by=1 \
+        --output doc/references/manpage.md \
+        doc/ud3tn.1
       mkdocs build --site-dir $out
     '';
   };

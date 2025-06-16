@@ -8,6 +8,7 @@ An HTML version of the μD3TN documentation is created via [MkDocs](https://www.
 
 - w/o nix
 
+  - Install [pandoc](https://pandoc.org/installing.html)
   - Install [protoc](https://grpc.io/docs/protoc-installation/)
   - Install [protoc-gen-doc](https://github.com/pseudomuto/protoc-gen-doc) via your package manager, `go install` or another preferred method
 
@@ -34,6 +35,13 @@ An HTML version of the μD3TN documentation is created via [MkDocs](https://www.
 ### Develop
 
 ```sh
+# create markdown docs from manpage
+pandoc \
+  --from man \
+  --to gfm+definition_lists \
+  --shift-heading-level-by 1 \
+  --output doc/references/manpage.md \
+  doc/ud3tn.1
 # Create markdown docs from protobuf
 protoc \
   --doc_out=doc/references/protobuf \

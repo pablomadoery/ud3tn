@@ -52,12 +52,16 @@ storage-agent-proto-headers:
 # Docs
 ###############################################################################
 
+.PHONY: pandoc-gen-doc
+pandoc-gen-doc:
+	pandoc --from man --to gfm+definition_lists --shift-heading-level-by 1 --output doc/references/manpage.md doc/ud3tn.1
+
 .PHONY: protoc-gen-doc
 protoc-gen-doc:
 	protoc --doc_out=doc/references/protobuf --doc_opt=doc/references/protobuf/protoc-gen-doc-markdown.tmpl,index.md components/aap2/aap2.proto components/agents/storage/storage_agent.proto
 
 .PHONY: doc
-doc: protoc-gen-doc
+doc: pandoc-gen-doc protoc-gen-doc
 	mkdocs build --site-dir result/
 
 ###############################################################################
