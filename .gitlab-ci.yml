@@ -287,6 +287,7 @@ aap-test:
         - kill -TERM $UD3TN1_PID
         - echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
         - wait $UD3TN1_PID
+        # now test IPv6
         - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -e "dtn://ud3tn2.dtn/" -a '::1' -p 4242 -S ud3tn2.aap2.socket -L 4 & UD3TN2_PID=$!
         - while ! nc -z localhost 4242; do sleep 0.1; done
         - python test/functional/aap_test.py --tcp '::1' 4242
@@ -316,6 +317,7 @@ aap2-test:
         - kill -TERM $UD3TN1_PID
         - echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
         - wait $UD3TN1_PID
+        # now test IPv6
         - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -L 4 -A '::1' -P 4243 & UD3TN2_PID=$!
         - while ! nc -z localhost 4243; do sleep 0.1; done
         - aap2-ping dtn://ud3tn.dtn/echo --tcp '::1' 4243 -t 1 -c 1
@@ -332,6 +334,31 @@ aap2-test:
         - kill -TERM $UD3TN2_PID
         - echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
         - wait $UD3TN2_PID
+        # now test ipn EIDs
+        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -L 4 -e ipn:1.0 & UD3TN3_PID=$!
+        - while ! [ -r ./ud3tn.aap2.socket ]; do sleep 0.1; done
+        - aap2-ping ipn:1.9002 -t 1 -c 1
+        - aap2-ping ipn:1.1 -a 1 -t 1 -c 1
+        - aap2-ping ipn:0.1.1 -a 1 -t 1 -c 1
+        - (sleep 1 && aap2-send -a 2 --secret secret ipn:1.2 hello) & timeout -v 3 aap2-receive -a 2 --secret secret -c 1 --verify-pl hello
+        - kill -TERM $UD3TN3_PID
+        - echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
+        - wait $UD3TN3_PID
+        # now test ipn EIDs with allocator
+        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -L 4 -e ipn:55555.1.0 & UD3TN4_PID=$!
+        - while ! [ -r ./ud3tn.aap2.socket ]; do sleep 0.1; done
+        - aap2-ping ipn:55555.1.9002 -t 1 -c 1
+        - aap2-ping ipn:55555.1.1 -a 1 -t 1 -c 1
+        # FQNN for 55555.1
+        - aap2-ping ipn:238606908129281.1 -a 1 -t 1 -c 1
+        # special node number for local EIDs: 0xFFFFFFFF
+        - aap2-ping ipn:4294967295.1 -a 1 -t 1 -c 1
+        - aap2-ping 'ipn:!.2' -a 2 -t 1 -c 1
+        - (sleep 1 && aap2-send -a 3 --secret secret ipn:55555.1.3 hello) & timeout -v 3 aap2-receive -a 3 --secret secret -c 1 --verify-pl hello
+        - (sleep 1 && aap2-send -a 4 --secret secret 'ipn:!.4' hello2) & timeout -v 3 aap2-receive -a 4 --secret secret -c 1 --verify-pl hello2
+        - kill -TERM $UD3TN4_PID
+        - echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
+        - wait $UD3TN4_PID
 
 aap2-c-api-test:
     stage: functional_test
