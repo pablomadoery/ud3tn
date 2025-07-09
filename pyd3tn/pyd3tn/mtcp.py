@@ -62,7 +62,10 @@ class MTCPSocket(object):
         # Receive first byte of CBOR byte string header
         length_type_raw = sock_recv_raw(self.sock, 1, self.timeout)
         additional_information = length_type_raw[0] & ((1 << 5) - 1)
-        assert additional_information <= 27
+        if additional_information > 27:
+            raise ValueError(
+                f"Invalid CBOR additional info: {additional_information}"
+            )
         # Determine the count of following bytes
         if additional_information >= 24:
             additional_bytes = (1 << (additional_information - 24))

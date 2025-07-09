@@ -60,7 +60,10 @@ class AAPClient(abc.ABC):
         instance in `self.node_eid`.
         """
         msg_welcome = self.receive()
-        assert msg_welcome.msg_type == AAPMessageType.WELCOME
+        if msg_welcome.msg_type != AAPMessageType.WELCOME:
+            raise RuntimeError(
+                f"Expected WELCOME message, got {msg_welcome.msg_type}"
+            )
         logger.debug(f"WELCOME message received! ~ EID = {msg_welcome.eid}")
         self.node_eid = msg_welcome.eid
         return msg_welcome
@@ -97,7 +100,8 @@ class AAPClient(abc.ABC):
         msg_ack = self.send(
             AAPMessage(AAPMessageType.REGISTER, self.agent_id)
         )
-        assert msg_ack.msg_type == AAPMessageType.ACK
+        if msg_ack.msg_type != AAPMessageType.ACK:
+            raise RuntimeError(f"Expected ACK message, got {msg_ack.msg_type}")
         logger.debug("ACK message received!")
 
     def ping(self):
@@ -105,7 +109,8 @@ class AAPClient(abc.ABC):
         keepalive purposes).
         """
         msg_ack = self.send(AAPMessage(AAPMessageType.PING))
-        assert msg_ack.msg_type == AAPMessageType.ACK
+        if msg_ack.msg_type != AAPMessageType.ACK:
+            raise RuntimeError(f"Expected ACK message, got {msg_ack.msg_type}")
         return msg_ack
 
     def receive(self):
@@ -148,7 +153,11 @@ class AAPClient(abc.ABC):
             msg_sendconfirm = self.send(AAPMessage(
                 AAPMessageType.SENDBUNDLE, dest_eid, bundle_data
             ))
-            assert msg_sendconfirm.msg_type == AAPMessageType.SENDCONFIRM
+            if msg_sendconfirm.msg_type != AAPMessageType.SENDCONFIRM:
+                raise RuntimeError(
+                    f"Expected SENDCONFIRM message, "
+                    f"got {msg_sendconfirm.msg_type}"
+                )
             try:
                 bundle_id = msg_sendconfirm.decode_bundle_id()
             except ValueError:
@@ -162,7 +171,11 @@ class AAPClient(abc.ABC):
             msg_sendconfirm = self.send(AAPMessage(
                 AAPMessageType.SENDBIBE, dest_eid, bundle_data
             ))
-            assert msg_sendconfirm.msg_type == AAPMessageType.SENDCONFIRM
+            if msg_sendconfirm.msg_type != AAPMessageType.SENDCONFIRM:
+                raise RuntimeError(
+                    f"Expected SENDCONFIRM message, "
+                    f"got {msg_sendconfirm.msg_type}"
+                )
             try:
                 bundle_id = msg_sendconfirm.decode_bundle_id()
             except ValueError:

@@ -69,10 +69,13 @@ def _send_pings(
             ),
             payload,
         )
-        assert (
-            aap2_client.receive_response().response_status ==
-            ResponseStatus.RESPONSE_STATUS_SUCCESS
-        )
+        response = aap2_client.receive_response()
+        if response.response_status != ResponseStatus.RESPONSE_STATUS_SUCCESS:
+            logger.warning(
+                "µD3TN responded with unexpected status: %s (%d)",
+                aap2_client.response_status_name(response.response_status),
+                response.response_status,
+            )
 
         # We could use time.sleep() here, but this would not allow to properly
         # stop this thread. Thus, we rather wait until the stop Event occurs.

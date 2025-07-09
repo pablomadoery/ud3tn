@@ -285,16 +285,17 @@ async def _send_contacts(
             contact_set,
             cls=ContactDefinitionJSONEncoder,
         )
-    assert (
-        (await aap2_rpc_client.send_adu_rpc(
-            BundleADU(
-                dst_eid=dst_eid,
-                payload_length=len(payload),
-            ),
-            payload.encode("utf-8"),
-        )).response_status ==
-        ResponseStatus.RESPONSE_STATUS_SUCCESS
+    response = await aap2_rpc_client.send_adu_rpc(
+        BundleADU(
+            dst_eid=dst_eid,
+            payload_length=len(payload),
+        ),
+        payload.encode("utf-8"),
     )
+    if response.response_status != ResponseStatus.RESPONSE_STATUS_SUCCESS:
+        raise RuntimeError(
+            f"Failed to send contacts: {response.response_status}"
+        )
 
 
 def _loop_time_to_contact_time(lt: float) -> int:
@@ -512,17 +513,18 @@ async def _send_storage_call(
         op,
         bid,
     )
-    assert (
-        (await aap2_rpc_client.send_adu_rpc(
-            BundleADU(
-                dst_eid=storage_agent_eid,
-                payload_length=len(payload),
-                adu_flags=[BundleADUFlags.BUNDLE_ADU_WITH_BDM_AUTH],
-            ),
-            payload,
-        )).response_status ==
-        ResponseStatus.RESPONSE_STATUS_SUCCESS
+    response = await aap2_rpc_client.send_adu_rpc(
+        BundleADU(
+            dst_eid=storage_agent_eid,
+            payload_length=len(payload),
+            adu_flags=[BundleADUFlags.BUNDLE_ADU_WITH_BDM_AUTH],
+        ),
+        payload,
     )
+    if response.response_status != ResponseStatus.RESPONSE_STATUS_SUCCESS:
+        raise RuntimeError(
+            f"Failed to send storage call: {response.response_status}"
+        )
 
 
 async def _push_bundle_from_storage(
@@ -688,14 +690,15 @@ async def _schedule_contact(
         logger.debug("Contact started: %s", contact)
         active_contacts.add(contact)
         # initiate link via CLA
-        assert (
-            (await aap2_rpc_client.send_rpc(AAPMessage(link=Link(
-                status=LinkStatus.LINK_STATUS_UP,
-                peer_node_id=contact.next_hop_node_id,
-                peer_cla_addr=contact.next_hop_cla_addr,
-            )))).response_status ==
-            ResponseStatus.RESPONSE_STATUS_SUCCESS
-        )
+        response = await aap2_rpc_client.send_rpc(AAPMessage(link=Link(
+            status=LinkStatus.LINK_STATUS_UP,
+            peer_node_id=contact.next_hop_node_id,
+            peer_cla_addr=contact.next_hop_cla_addr,
+        )))
+        if response.response_status != ResponseStatus.RESPONSE_STATUS_SUCCESS:
+            raise RuntimeError(
+                f"Failed to configure link as UP: {response.response_status}"
+            )
         # Wait for link to become active if it is not already...
         try:
             await asyncio.wait_for(
@@ -745,14 +748,15 @@ async def _schedule_contact(
             contact,
         )
         # in any case, attempt to tear down the CLA link
-        assert (
-            (await aap2_rpc_client.send_rpc(AAPMessage(link=Link(
-                status=LinkStatus.LINK_STATUS_DOWN,
-                peer_node_id=contact.next_hop_node_id,
-                peer_cla_addr=contact.next_hop_cla_addr,
-            )))).response_status ==
-            ResponseStatus.RESPONSE_STATUS_SUCCESS
-        )
+        response = await aap2_rpc_client.send_rpc(AAPMessage(link=Link(
+            status=LinkStatus.LINK_STATUS_DOWN,
+            peer_node_id=contact.next_hop_node_id,
+            peer_cla_addr=contact.next_hop_cla_addr,
+        )))
+        if response.response_status != ResponseStatus.RESPONSE_STATUS_SUCCESS:
+            logger.warning(
+                f"Failed to configure link as DOWN: {response.response_status}"
+            )
         try:
             active_contacts.remove(contact)
         except KeyError:

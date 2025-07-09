@@ -37,16 +37,20 @@ def serialize_tcpcl_contact_header(source_eid,
 
 
 def decode_tcpcl_contact_header(header):
-    assert header[0:4] == b"dtn!", "header magic not found"
-    assert header[4] == 0x03, "only TCPCL v3 is supported"
-    assert len(header) >= 9, "corrupt (too short) TCPCL header"
+    if header[0:4] != b"dtn!":
+        raise ValueError("TCPCL header magic not found")
+    if header[4] != 0x03:
+        raise ValueError("Only TCPCL v3 is supported")
+    if len(header) < 9:
+        raise ValueError("Corrupt (too short) TCPCL header")
     result = {
         "version": header[4],
         "flags": header[5],
         "keepalive_interval": struct.unpack('!H', header[6:8])[0],
     }
     eid_len, end_offset = sdnv_decode(header[8:])
-    assert len(header) == 8 + end_offset + eid_len, "wrong header length"
+    if len(header) != 8 + end_offset + eid_len:
+        raise ValueError("Wrong TCPCL header length")
     result["eid"] = header[8 + end_offset:].decode("ascii")
     return result
 
@@ -65,8 +69,10 @@ def serialize_tcpcl_single_bundle_segment(bundle_data):
 def decode_tcpcl_bundle_segment_header(bindata):
     message_type = (bindata[0] & 0xF0) >> 4
     message_flags = bindata[0] & 0x0F
-    assert message_type == 0x1, "only DATA_SEGMENT messages are supported"
-    assert message_flags == 0x3, "only unsegmented bundles are supported"
+    if message_type != 0x1:
+        raise ValueError("Only DATA_SEGMENT messages are supported")
+    if message_flags != 0x3:
+        raise ValueError("Only unsegmented bundles are supported")
     length, _ = sdnv_decode(bindata[1:])
     return message_type, message_flags, length
 
@@ -166,9 +172,8 @@ class TCPCLConnection(object):
         while (hdr_raw[-1] & 0x80) != 0 and c < 10:
             hdr_raw += sock_recv_raw(self.sock, 1, self.timeout)
             c += 1
-        assert (hdr_raw[-1] & 0x80) == 0, (
-            "invalid header or SDNV longer than 10 bytes"
-        )
+        if (hdr_raw[-1] & 0x80) != 0:
+            raise ValueError("Invalid header or SDNV longer than 10 bytes")
         type_, flags, length = decode_tcpcl_bundle_segment_header(hdr_raw)
         data = sock_recv_raw(
             self.sock,
