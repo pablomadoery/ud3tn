@@ -453,6 +453,11 @@ CborError block_number(struct bundle7_parser *state, CborValue *it)
 		return CborErrorIllegalType;
 
 	cbor_value_get_uint64(it, &number);
+
+	// We do not support larger block numbers atm.!
+	if (number > UINT8_MAX)
+		return CborErrorImproperValue;
+
 	BLOCK(state)->number = number;
 
 	state->next = block_proc_flags;

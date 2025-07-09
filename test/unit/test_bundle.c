@@ -117,6 +117,14 @@ TEST(bundle, bundle_is_valid)
 {
 	struct bundle *bundle = bundle_init();
 	char *src1 = strdup("dtn:node1"), *src_null = strdup("dtn:none");
+	struct bundle_block_list *bundle_block_list = malloc(sizeof(struct bundle_block_list));
+
+	bundle_block_list->data = bundle_block_create(BUNDLE_BLOCK_TYPE_PAYLOAD);
+	bundle_block_list->next = NULL;
+
+	bundle->blocks = bundle_block_list;
+	bundle->payload_block = bundle_block_list->data;
+	bundle->creation_timestamp_ms = 42;
 
 	// NULL EIDs
 	TEST_ASSERT_FALSE(bundle_is_valid(bundle));

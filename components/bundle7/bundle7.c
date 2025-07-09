@@ -10,6 +10,9 @@
 #include <string.h>
 #include <stdio.h>
 #include <inttypes.h>
+#include <limits.h>
+
+#define MAX_VALIDATED_BLOCK_NUMBER UINT8_MAX
 
 
 const uint32_t BUNDLE_V7_FLAG_MASK = BUNDLE_FLAG_IS_FRAGMENT
@@ -60,6 +63,66 @@ bool bundle7_is_valid(const struct bundle *bundle)
 		if (bundle->proc_flags & BUNDLE_FLAG_REPORT_ANY)
 			return false;
 	}
+
+	struct bundle_block_list *cur = bundle->blocks;
+	bool has_payload_block = false;
+	bool has_previous_node_block = false;
+	bool has_bundle_age_block = false;
+	bool has_hop_count_block = false;
+	bool taken_block_numbers[MAX_VALIDATED_BLOCK_NUMBER] = {false};
+
+	while (cur) {
+		if (cur->data->type == BUNDLE_BLOCK_TYPE_PAYLOAD) {
+			// From RFC 9171, 4.1: The last such block MUST be a payload block
+			if (cur->next)
+				return false;
+			// From RFC 9171, 4.1: the bundle MUST have exactly one payload block.
+			if (has_payload_block)
+				return false;
+			has_payload_block = true;
+			// From RFC 9171, 4.1: The block number of the payload block is always 1.
+			if (cur->data->number != 1)
+				return false;
+		} else if (cur->data->type == BUNDLE_BLOCK_TYPE_PREVIOUS_NODE) {
+			// From RFC 9171, 4.4.1: the bundle SHOULD contain one (1) occurrence of
+			// this type of block and MUST NOT contain more than one.
+			if (has_previous_node_block)
+				return false;
+			has_previous_node_block = true;
+		} else if (cur->data->type == BUNDLE_BLOCK_TYPE_BUNDLE_AGE) {
+			// From RFC 9171, 4.4.2: A bundle MUST NOT contain multiple occurrences
+			// of the Bundle Age Block
+			if (has_bundle_age_block)
+				return false;
+			has_bundle_age_block = true;
+		} else if (cur->data->type == BUNDLE_BLOCK_TYPE_HOP_COUNT) {
+			// From RFC 9171, 4.4.3: A bundle MAY contain one occurrence of this type
+			// of block but MUST NOT contain more than one.
+			if (has_hop_count_block)
+				return false;
+			has_hop_count_block = true;
+		}
+		// Reserved for primary block that is not part of the block list
+		if (cur->data->number == 0)
+			return false;
+		if (cur->data->number < MAX_VALIDATED_BLOCK_NUMBER) {
+			// Duplicate?
+			// From RFC 9171, 4.1: The block number uniquely identifies the block
+			// within the bundle
+			if (taken_block_numbers[cur->data->number - 1])
+				return false;
+			taken_block_numbers[cur->data->number - 1] = true;
+		}
+		cur = cur->next;
+	}
+
+	// From RFC 9171, 4.1: the bundle MUST have exactly one payload block.
+	if (!has_payload_block)
+		return false;
+	// From RFC 9171, 4.4.2: If the bundle's creation time is zero, then the bundle MUST
+	// contain exactly one (1) occurrence of this type of block
+	if (bundle->creation_timestamp_ms == 0 && !has_bundle_age_block)
+		return false;
 
 	return true;
 }
