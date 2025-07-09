@@ -166,7 +166,8 @@ class EID(tuple):
 
     @staticmethod
     def from_cbor(cbor_data):
-        assert len(cbor_data) == 2
+        if len(cbor_data) != 2:
+            raise ValueError("Input array must have exactly two elements")
         return EID((cbor_data[0], cbor_data[1]))
 
 
@@ -219,7 +220,8 @@ class CreationTimestamp(tuple):
 
     @staticmethod
     def from_cbor(cbor_data):
-        assert len(cbor_data) == 2
+        if len(cbor_data) != 2:
+            raise ValueError("Input array must have exactly two elements")
         return CreationTimestamp(
             cbor_data[0] / 1000 + UNIX_TO_DTN_OFFSET, cbor_data[1]
         )
@@ -355,7 +357,8 @@ class PrimaryBlock(object):
     @staticmethod
     def from_cbor(cbor_data):
         version = cbor_data[0]
-        assert version == 7, "This class can only decode BPv7 bundles."
+        if version != 7:
+            raise ValueError(f"Invalid BP version: {version}")
         bundle_proc_flags = BundleProcFlag(cbor_data[1])
         crc_type = CRCType(cbor_data[2])
 
@@ -472,15 +475,18 @@ class CanonicalBlock(object):
         crc = None
         crc_type = CRCType(cbor_data[3])
         if crc_type == CRCType.NONE:
-            assert len(cbor_data) == 5
+            if len(cbor_data) != 5:
+                raise ValueError("Input array must have exactly 5 elements")
         elif crc_type == CRCType.CRC32:
-            assert len(cbor_data) == 6
+            if len(cbor_data) != 6:
+                raise ValueError("Input array must have exactly 6 elements")
             crc = struct.unpack('!I', cbor_data[5])[0]
         elif crc_type == CRCType.CRC16:
-            assert len(cbor_data) == 6
+            if len(cbor_data) != 6:
+                raise ValueError("Input array must have exactly 6 elements")
             crc = struct.unpack('!H', cbor_data[5])[0]
         else:
-            assert False
+            raise ValueError(f"Invalid CRC type: {crc_type}")
 
         return CanonicalBlock(
             block_type=BlockType(cbor_data[0]),
@@ -738,7 +744,8 @@ class BibeProtocolDataUnit(AdministrativeRecord):
     @staticmethod
     def parse_bibe_pdu(data):
         # BIBE PDU has 3 fields
-        assert len(data) == 3
+        if len(data) != 3:
+            raise ValueError("Input array must have exactly 3 elements")
 
         # Return types:
         # transmission_id:      int
@@ -846,11 +853,12 @@ class Bundle(object, metaclass=BundleMeta):
                 assert isinstance(block, PrimaryBlock)
     """
     def __init__(self, primary_block, payload_block, blocks=None):
-        assert (
-            primary_block.creation_time.time or
-            blocks and
-            any(b.block_type == BlockType.BUNDLE_AGE for b in blocks)
-        ), "There must be a 'Bundle Age' block if the creation time is 0"
+        if not primary_block.creation_time.time and (
+                not blocks or
+                not any(b.block_type == BlockType.BUNDLE_AGE for b in blocks)):
+            raise ValueError(
+                "There must be a 'Bundle Age' block if the creation time is 0"
+            )
 
         self.primary_block = primary_block
         self.payload_block = payload_block
@@ -868,11 +876,10 @@ class Bundle(object, metaclass=BundleMeta):
         num = 1
 
         for block in self.blocks:
-            message = "Block {} number already assigned".format(
-                block.block_number
-            )
-
-            assert block.block_number != new_block.block_number, message
+            if block.block_number == new_block.block_number:
+                raise ValueError(
+                    f"Block number {block.block_number} already assigned"
+                )
 
             # Search for a new block number if the block does not already
             # contain a block number
@@ -937,7 +944,8 @@ class Bundle(object, metaclass=BundleMeta):
     def parse(data):
         cbor_data = cbor2.loads(data)
         # At least a primary and a payload block are required
-        assert len(cbor_data) >= 2
+        if len(cbor_data) < 2:
+            raise ValueError("CBOR array must have at least two elements")
         primary_block = PrimaryBlock.from_cbor(cbor_data[0])
         payload_block = PayloadBlock.from_cbor(cbor_data[-1])
         blocks = [CanonicalBlock.from_cbor(e) for e in cbor_data[1:-1]]

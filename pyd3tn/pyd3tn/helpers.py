@@ -32,7 +32,7 @@ def sock_recv_raw(sock, count, timeout=None):
 
     Args:
         sock: socket object
-        count (int): number of bytes to be received
+        count (int): non-zero number of bytes to be received
         timeout (float): maximum time to wait, in s (None for infinite timeout)
     Returns:
         bytes: Received raw data

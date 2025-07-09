@@ -101,13 +101,19 @@ class SPPTimecode(object):
 
     @staticmethod
     def parse(data, has_preamble=True):
-        assert has_preamble
+        if not has_preamble:
+            raise NotImplementedError(
+                "Only SPP packets with preamble are supported"
+            )
 
         preamble = data[0]
         timecode_type = (preamble & 0b0_111_00_00) >> 4
         base_unit_octets = ((preamble & 0b0_000_11_00) >> 2) + 1
         fractional_octets = (preamble & 0b0_000_00_11)
-        assert timecode_type == SPPTimecodeType.UnsegmentedCCSDSEpoch
+        if timecode_type != SPPTimecodeType.UnsegmentedCCSDSEpoch:
+            raise NotImplementedError(
+                "Only UnsegmentedCCSDSEpoch timecode type is supported"
+            )
 
         fractional_offset = 1 + base_unit_octets
         fractional_end = fractional_offset + fractional_octets
@@ -178,10 +184,12 @@ class SPPPacketHeader(object):
         return 1
 
     def __bytes__(self):
-        assert self.payload_length >= self.minimum_payload_length()
+        if self.payload_length < self.minimum_payload_length():
+            raise RuntimeError("Payload length smaller than minimum length")
 
         data_length = self.data_length()
-        assert data_length <= SPP_MAX_DATA_LENGTH
+        if data_length > SPP_MAX_DATA_LENGTH:
+            raise RuntimeError("Data length exceeds SPP maximum data length")
 
         part1 = self.apid
         if self.is_request:
