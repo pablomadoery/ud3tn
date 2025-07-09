@@ -22,6 +22,7 @@ from ud3tn_utils.aap2.bin.helpers import (
     get_secret_from_args,
     initialize_logger,
 )
+from pyd3tn.eid import validate_eid
 
 
 logger = logging.getLogger(__name__)
@@ -55,6 +56,7 @@ def main():
     args = parser.parse_args()
     global logger
     logger = initialize_logger(args.verbosity)
+    validate_eid(args.NODE_ID)
 
     if args.tcp:
         aap2_client = AAP2TCPClient(address=args.tcp)
