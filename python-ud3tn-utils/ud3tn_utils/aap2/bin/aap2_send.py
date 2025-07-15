@@ -27,6 +27,7 @@ from pyd3tn.bundle7 import (
     PayloadBlock,
     PrimaryBlock,
 )
+from pyd3tn.eid import validate_eid
 
 
 logger = logging.getLogger(__name__)
@@ -111,6 +112,7 @@ def main():
 
     global logger
     logger = initialize_logger(args.verbosity)
+    validate_eid(args.dest_eid)
 
     is_bibe = (
         args.bibe_source is not None or

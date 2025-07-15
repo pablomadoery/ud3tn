@@ -25,6 +25,7 @@ from ud3tn_utils.aap2.bin.helpers import (
     get_secret_from_args,
     initialize_logger,
 )
+from pyd3tn.eid import validate_eid
 
 
 logger = logging.getLogger(__name__)
@@ -101,6 +102,11 @@ def main():
     if not args.query and not args.eid:
         logger.fatal("An EID must be given!")
         sys.exit(1)
+    for eid in [args.eid, args.dest_eid]:
+        if eid:
+            validate_eid(eid)
+    for eid in args.reaches:
+        validate_eid(eid)
 
     msg = bytes(ConfigMessage(
         args.eid,
