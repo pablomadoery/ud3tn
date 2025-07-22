@@ -175,6 +175,9 @@ struct htab_entrylist *htab_add_known(
 struct htab_entrylist *htab_add(
 	struct htab *tab, const char *key, void *valptr)
 {
+	if (!key)
+		return NULL;
+
 	size_t key_length = strlen(key);
 
 	return htab_add_known(
@@ -217,6 +220,9 @@ struct htab_entrylist *htab_update_known(
 struct htab_entrylist *htab_update(
 	struct htab *tab, const char *key, void *valptr, void **prev)
 {
+	if (!key)
+		return NULL;
+
 	size_t key_length = strlen(key);
 
 	return htab_update_known(
@@ -246,6 +252,9 @@ void *htab_get_known(
 
 void *htab_get(struct htab *tab, const char *key)
 {
+	if (!key)
+		return NULL;
+
 	return htab_get_known(tab, key, HASH(key), 0);
 }
 
@@ -272,6 +281,9 @@ struct htab_entrylist *htab_get_known_pair(
 
 struct htab_entrylist *htab_get_pair(struct htab *tab, const char *key)
 {
+	if (!key)
+		return NULL;
+
 	return htab_get_known_pair(tab, key, HASH(key), 0);
 }
 
@@ -309,5 +321,8 @@ void *htab_remove_known(
 
 void *htab_remove(struct htab *tab, const char *key)
 {
+	if (!key)
+		return NULL;
+
 	return htab_remove_known(tab, key, HASH(key), 0);
 }

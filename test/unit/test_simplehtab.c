@@ -40,6 +40,8 @@ TEST(simplehtab, htab_add)
 	TEST_ASSERT_NOT_NULL(r);
 	r = htab_add(htab, "test", element);
 	TEST_ASSERT_NULL(r);
+	r = htab_add(htab, NULL, element);
+	TEST_ASSERT_NULL(r);
 	get = htab_get(htab, "test");
 	TEST_ASSERT(get == element);
 	get = htab_remove(htab, "test");
@@ -64,6 +66,8 @@ TEST(simplehtab, htab_trunc)
 	TEST_ASSERT(get == element);
 	htab_trunc(htab);
 	get = htab_get(htab, "test");
+	TEST_ASSERT(get == NULL);
+	get = htab_get(htab, NULL);
 	TEST_ASSERT(get == NULL);
 	free(element);
 }
@@ -105,6 +109,8 @@ TEST(simplehtab, htab_update)
 	TEST_ASSERT_NULL(get);
 	get = htab_get(htab, key);
 	TEST_ASSERT_EQUAL_PTR(element, get);
+	r = htab_update(htab, NULL, element, &get);
+	TEST_ASSERT_NULL(r);
 	r = htab_update(htab, key, element, &get);
 	TEST_ASSERT_NOT_NULL(r);
 	TEST_ASSERT_EQUAL_PTR(element, r->value);
@@ -127,6 +133,8 @@ TEST(simplehtab, htab_update)
 	TEST_ASSERT_NULL(get);
 	get = htab_remove(htab, key);
 	TEST_ASSERT_EQUAL_PTR(element2, get);
+	get = htab_remove(htab, NULL);
+	TEST_ASSERT_NULL(get);
 	free(element);
 	free(element2);
 }
