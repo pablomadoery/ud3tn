@@ -109,8 +109,9 @@ Now, both µD3TN instances are up and running. Let's continue with the next step
 Configuration occurs via DTN bundles containing a specific [configuration message format](./contacts_data_format.md) destined for the configuration endpoint ID `<µD3TN Node ID>/config`.
 In its default configuration (that can be changed via the `--allow-remote-config` commandline argument), for security reasons, µD3TN only accepts configuration bundles with the administrative authorization flag of AAP 2.0. `aap2-config` will automatically attempt to set this flag. Note that in release builds or if you have set it when launching µD3TN, you need to specify the administrative secret on invocation of `aap2-config`.
 
-To simplify the configuration process, we provide a Python tool for configuration.
+To simplify the configuration process, we provide Python tools for configuration.
 Make sure you have activated the Python virtual environment or made available the `pyd3tn` and `ud3tn-utils` packages in another way.
+See the [dedicated page on link and contact configuration tooling](tools/link_and_contact_configuration.md) for additional details.
 
 #### Step 3
 

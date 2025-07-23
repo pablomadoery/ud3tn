@@ -86,6 +86,7 @@ nav:
     #     - Configuring AAP 2.0 Security:
     #     - Useful Tools:
     - Available Tools:
+      - Link and Contact Configuration: 'tools/link_and_contact_configuration.md'
       - Contact Plan Reader: 'tools/readme_contact_plan_reader.md'
       - Data Decoder Tool: 'usage/decoder.md'
     - Storage Management: 'sqlite-storage.md'
