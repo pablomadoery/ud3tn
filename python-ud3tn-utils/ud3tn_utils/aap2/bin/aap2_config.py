@@ -14,7 +14,7 @@ from ud3tn_utils.aap2 import (
     ResponseStatus,
 )
 from ud3tn_utils.config import (
-    LegacyConfigMessage as ConfigMessage,
+    JSONConfigMessage as ConfigMessage,
     make_contact,
     RouterCommand,
 )

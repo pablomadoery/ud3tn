@@ -13,7 +13,7 @@ import sys
 
 from ud3tn_utils.aap import AAPTCPClient, AAPUnixClient
 from ud3tn_utils.config import (
-    LegacyConfigMessage as ConfigMessage,
+    JSONConfigMessage as ConfigMessage,
     unix2dtn,
     Contact,
 )
