@@ -14,8 +14,7 @@ From source:
 
 ```sh
 git clone https://gitlab.com/d3tn/ud3tn
-cd pyd3tn
-python setup.py install
+pip install [-e] ud3tn/pyd3tn
 ```
 
 From [PyPi](https://pypi.org/project/pyD3TN/) directly:
@@ -27,7 +26,8 @@ pip install pyd3tn
 ## Development
 
 pyD3TN is maintained as part of the µD3TN project and follows its development
-processes. Please see the [µD3TN][ud3tn] repository for the code and further
+processes. Please see the [µD3TN][ud3tn] repository and
+[the µD3TN web documentation][ud3tn-docs] for further
 information.
 
 [rfc4838]: https://tools.ietf.org/html/rfc4838
@@ -37,3 +37,4 @@ information.
 [tcpclv3]: https://tools.ietf.org/html/rfc7242
 [spp]: https://public.ccsds.org/Pubs/133x0b2e1.pdf
 [ud3tn]: https://gitlab.com/d3tn/ud3tn
+[ud3tn-docs]: https://d3tn.gitlab.io/ud3tn
