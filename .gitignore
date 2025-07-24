@@ -68,3 +68,8 @@ __pycache__
 
 # Files created by mkdocs
 **/site
+
+# Files created by/for AI tools
+/.claude
+/CLAUDE.md
+.aider*
