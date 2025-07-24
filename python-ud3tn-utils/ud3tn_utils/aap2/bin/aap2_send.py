@@ -157,10 +157,14 @@ def main():
             ),
             payload,
         )
-        assert (
-            aap2_client.receive_response().response_status ==
-            ResponseStatus.RESPONSE_STATUS_SUCCESS
-        )
+        response = aap2_client.receive_response()
+        if response.response_status != ResponseStatus.RESPONSE_STATUS_SUCCESS:
+            logger.warning(
+                "µD3TN responded with unexpected status: %s (%d)",
+                aap2_client.response_status_name(response.response_status),
+                response.response_status,
+            )
+            sys.exit(1)
 
 
 if __name__ == "__main__":

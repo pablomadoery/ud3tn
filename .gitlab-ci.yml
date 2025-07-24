@@ -243,9 +243,10 @@ integration-test-posix-release:
         - pip install -e "python-ud3tn-utils"
         - while ! [ -r ./ud3tn.socket ]; do sleep 0.1; done
         - while ! [ -r ./ud3tn.aap2.socket ]; do sleep 0.1; done
-        - aap2-bdm-ud3tn-routing --secret-var TEST_AAP2_BDM_SECRET --insecure-config -vv & DISPATCHER_PID=$!
+        - python -O -m ud3tn_utils.aap2.bin.aap2_bdm_ud3tn_routing --secret-var TEST_AAP2_BDM_SECRET --insecure-config -vv & DISPATCHER_PID=$!
         - sleep 1 # give the dispatcher some time to start
-        - pytest test/integration
+        # Run test in Python "release" mode, disabling non-test assertions
+        - python -O -m pytest test/integration
 
 integration-test-posix-arm64:
     extends: integration-test-posix
@@ -307,6 +308,10 @@ aap2-test:
         - aap2-ping dtn://ud3tn.dtn/echo -t 1 -c 1
         - aap2-ping dtn://ud3tn.dtn/1 -a 1 -t 1 -c 1
         - (sleep 1 && aap2-send -a 2 --secret secret dtn://ud3tn.dtn/2 hello) & timeout -v 3 aap2-receive -a 2 --secret secret -c 1 --verify-pl hello
+        # Python "release" mode (optimized build)
+        - python -O -m ud3tn_utils.aap2.bin.aap2_ping dtn://ud3tn.dtn/1 -a 1 -t 1 -c 1
+        - (sleep 1 && python -O -m ud3tn_utils.aap2.bin.aap2_send -a 2 --secret secret dtn://ud3tn.dtn/2 hello)
+          & timeout -v 3 python -O -m ud3tn_utils.aap2.bin.aap2_receive -a 2 --secret secret -c 1 --verify-pl hello
         - kill -TERM $UD3TN1_PID
         - echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
         - wait $UD3TN1_PID
@@ -319,6 +324,10 @@ aap2-test:
         # ensure that re-execution (with re-registration under the same agent ids but with different secrets) works
         - (sleep 1 && aap2-send --tcp '::1' 4243 -a 2 --secret secret2 dtn://ud3tn.dtn/2 hello)
             & timeout -v 3 aap2-receive --tcp '::1' 4243 -a 2 --secret secret2 -c 1 --verify-pl hello
+        # Python "release" mode (optimized build)
+        - python -O -m ud3tn_utils.aap2.bin.aap2_ping dtn://ud3tn.dtn/1 --tcp '::1' 4243 -a 1 -t 1 -c 1
+        - (sleep 1 && python -O -m ud3tn_utils.aap2.bin.aap2_send --tcp '::1' 4243 -a 2 --secret secret3 dtn://ud3tn.dtn/2 hello)
+          & timeout -v 3 python -O -m ud3tn_utils.aap2.bin.aap2_receive --tcp '::1' 4243 -a 2 --secret secret3 -c 1 --verify-pl hello
         - kill -TERM $UD3TN2_PID
         - echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
         - wait $UD3TN2_PID

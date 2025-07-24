@@ -113,7 +113,8 @@ def serialize_bundle6(source_eid, destination_eid, payload,
     header_part2 += dictionary
 
     if fragment_offset is not None and total_adu_length is not None:
-        assert (flags & RFC5050Flag.IS_FRAGMENT) != 0
+        if (flags & RFC5050Flag.IS_FRAGMENT) == 0:
+            raise ValueError("IS_FRAGMENT flag has to be set for fragment")
         header_part2 += sdnv_encode(fragment_offset)
         header_part2 += sdnv_encode(total_adu_length)
 

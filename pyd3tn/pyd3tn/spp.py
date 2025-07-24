@@ -101,13 +101,19 @@ class SPPTimecode(object):
 
     @staticmethod
     def parse(data, has_preamble=True):
-        assert has_preamble
+        if not has_preamble:
+            raise NotImplementedError(
+                "Only SPP packets with preamble are supported"
+            )
 
         preamble = data[0]
         timecode_type = (preamble & 0b0_111_00_00) >> 4
         base_unit_octets = ((preamble & 0b0_000_11_00) >> 2) + 1
         fractional_octets = (preamble & 0b0_000_00_11)
-        assert timecode_type == SPPTimecodeType.UnsegmentedCCSDSEpoch
+        if timecode_type != SPPTimecodeType.UnsegmentedCCSDSEpoch:
+            raise NotImplementedError(
+                "Only UnsegmentedCCSDSEpoch timecode type is supported"
+            )
 
         fractional_offset = 1 + base_unit_octets
         fractional_end = fractional_offset + fractional_octets
@@ -178,10 +184,12 @@ class SPPPacketHeader(object):
         return 1
 
     def __bytes__(self):
-        assert self.payload_length >= self.minimum_payload_length()
+        if self.payload_length < self.minimum_payload_length():
+            raise RuntimeError("Payload length smaller than minimum length")
 
         data_length = self.data_length()
-        assert data_length <= SPP_MAX_DATA_LENGTH
+        if data_length > SPP_MAX_DATA_LENGTH:
+            raise RuntimeError("Data length exceeds SPP maximum data length")
 
         part1 = self.apid
         if self.is_request:
@@ -223,7 +231,8 @@ class SPPPacketHeader(object):
     def parse(data, timecode_used=False, ancillary_data_length=0):
         part1, part2, data_length = struct.unpack('!HHH', data[:6])
 
-        assert (part1 & 0b1110_0000_0000_0000) == 0
+        if (part1 & 0b1110_0000_0000_0000) != 0:
+            raise ValueError("Invalid SPP packet header version bits")
         is_request = (part1 & SPP_PH_P1_TYPE_MASK) != 0
         has_secondary_header = (
             part1 & SPP_PH_P1_SECONDARY_HEADER_FLAG_MASK
@@ -242,13 +251,17 @@ class SPPPacketHeader(object):
         ancillary_data = None
         if has_secondary_header:
             if timecode_used:
-                assert has_secondary_header
+                if not has_secondary_header:
+                    raise ValueError("Expected secondary header for timecode")
                 timecode, timecode_len = SPPTimecode.parse(
                     data[payload_offset:]
                 )
                 payload_offset += timecode_len
             if ancillary_data_length:
-                assert has_secondary_header
+                if not has_secondary_header:
+                    raise ValueError(
+                        "Expected secondary header for ancillary data"
+                    )
                 ancillary_data_start = payload_offset
                 payload_offset += ancillary_data_length
                 ancillary_data = data[ancillary_data_start:payload_offset]
@@ -431,5 +444,9 @@ class TCPSPPConnection(object):
             has_crc=self.use_crc,
         )
         if self.use_crc:
-            assert packet.crc_provided == packet.crc()
+            if packet.crc_provided != packet.crc():
+                raise ValueError(
+                    f"SPP CRC mismatch: expected {packet.crc():04x}, "
+                    f"got {packet.crc_provided:04x}"
+                )
         return packet.payload
