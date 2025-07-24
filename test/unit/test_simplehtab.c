@@ -33,15 +33,18 @@ TEST(simplehtab, htab_alloc)
 TEST(simplehtab, htab_add)
 {
 	void *element = malloc(64), *get;
-	struct htab_entrylist *r;
+	struct htab_entrylist *r, *get_pair;
 
 	TEST_ASSERT_NOT_NULL(element);
 	r = htab_add(htab, "test", element);
 	TEST_ASSERT_NOT_NULL(r);
-	r = htab_add(htab, "test", element);
-	TEST_ASSERT_NULL(r);
+	TEST_ASSERT_NULL(htab_add(htab, "test", element));
+	TEST_ASSERT_NULL(htab_add(htab, NULL, element));
 	get = htab_get(htab, "test");
 	TEST_ASSERT(get == element);
+	get_pair = htab_get_pair(htab, "test");
+	TEST_ASSERT_EQUAL_PTR(r, get_pair);
+	TEST_ASSERT_NULL(htab_get_pair(htab, NULL));
 	get = htab_remove(htab, "test");
 	TEST_ASSERT(get == element);
 	get = htab_remove(htab, "test");
@@ -65,6 +68,10 @@ TEST(simplehtab, htab_trunc)
 	htab_trunc(htab);
 	get = htab_get(htab, "test");
 	TEST_ASSERT(get == NULL);
+	get = htab_get(htab, NULL);
+	TEST_ASSERT(get == NULL);
+	r = htab_get_pair(htab, "test");
+	TEST_ASSERT_NULL(r);
 	free(element);
 }
 
@@ -93,7 +100,7 @@ TEST(simplehtab, htab_add_many)
 TEST(simplehtab, htab_update)
 {
 	const char *key = "test";
-	struct htab_entrylist *r;
+	struct htab_entrylist *r, *get_pair;
 	void *element = malloc(64), *element2 = malloc(64);
 	void *get = element; // initialize with non-NULL pointer
 
@@ -105,6 +112,8 @@ TEST(simplehtab, htab_update)
 	TEST_ASSERT_NULL(get);
 	get = htab_get(htab, key);
 	TEST_ASSERT_EQUAL_PTR(element, get);
+	r = htab_update(htab, NULL, element, &get);
+	TEST_ASSERT_NULL(r);
 	r = htab_update(htab, key, element, &get);
 	TEST_ASSERT_NOT_NULL(r);
 	TEST_ASSERT_EQUAL_PTR(element, r->value);
@@ -115,18 +124,27 @@ TEST(simplehtab, htab_update)
 	TEST_ASSERT_EQUAL_PTR(element, get);
 	get = htab_get(htab, key);
 	TEST_ASSERT_EQUAL_PTR(element2, get);
+	get_pair = htab_get_pair(htab, key);
+	TEST_ASSERT_EQUAL_PTR(r, get_pair);
 	r = htab_update(htab, key, element2, &get);
 	TEST_ASSERT_NOT_NULL(r);
 	TEST_ASSERT_EQUAL_PTR(element2, r->value);
 	TEST_ASSERT_EQUAL_PTR(element2, get);
+	get_pair = htab_get_pair(htab, key);
+	TEST_ASSERT_EQUAL_PTR(r, get_pair);
 	get = htab_remove(htab, key);
 	TEST_ASSERT_EQUAL_PTR(element2, get);
 	r = htab_update(htab, key, element2, &get);
 	TEST_ASSERT_NOT_NULL(r);
 	TEST_ASSERT_EQUAL_PTR(element2, r->value);
 	TEST_ASSERT_NULL(get);
+	get_pair = htab_get_pair(htab, key);
+	TEST_ASSERT_EQUAL_PTR(r, get_pair);
 	get = htab_remove(htab, key);
 	TEST_ASSERT_EQUAL_PTR(element2, get);
+	TEST_ASSERT_NULL(htab_get_pair(htab, key));
+	get = htab_remove(htab, NULL);
+	TEST_ASSERT_NULL(get);
 	free(element);
 	free(element2);
 }

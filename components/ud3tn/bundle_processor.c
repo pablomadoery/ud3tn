@@ -855,8 +855,9 @@ static enum ud3tn_result bundle_forward(
 
 	/* 5.4-2 */
 	// First, try to forward directly
-	char *dst_node_id = get_node_id(bundle->destination);
-	struct fib_entry *dst_entry = fib_lookup_node(ctx->fib, dst_node_id);
+	char *const dst_node_id = get_node_id(bundle->destination);
+	// NOTE: dst_node_id may be NULL
+	struct fib_entry *dst_entry = dst_node_id ? fib_lookup_node(ctx->fib, dst_node_id) : NULL;
 	int rv = -1;
 	enum bundle_dispatch_reason dr = DISPATCH_REASON_NO_FIB_ENTRY;
 
