@@ -117,6 +117,14 @@ TEST(bundle, bundle_is_valid)
 {
 	struct bundle *bundle = bundle_init();
 	char *src1 = strdup("dtn:node1"), *src_null = strdup("dtn:none");
+	struct bundle_block_list *pl_block_entry = malloc(sizeof(struct bundle_block_list));
+
+	pl_block_entry->data = bundle_block_create(BUNDLE_BLOCK_TYPE_PAYLOAD);
+	pl_block_entry->next = NULL;
+
+	bundle->blocks = pl_block_entry;
+	bundle->payload_block = pl_block_entry->data;
+	bundle->creation_timestamp_ms = 42;
 
 	// NULL EIDs
 	TEST_ASSERT_FALSE(bundle_is_valid(bundle));
@@ -132,6 +140,75 @@ TEST(bundle, bundle_is_valid)
 	// It is v7.
 	TEST_ASSERT_FALSE(bundle6_is_valid(bundle));
 
+	// No payload block
+	bundle->blocks = NULL;
+	bundle->payload_block = NULL;
+	TEST_ASSERT_FALSE(bundle_is_valid(bundle));
+	bundle->blocks = pl_block_entry;
+	bundle->payload_block = pl_block_entry->data;
+	TEST_ASSERT_TRUE(bundle_is_valid(bundle));
+
+	// Invalid pay. block number
+	pl_block_entry->data->number = 0;
+	TEST_ASSERT_FALSE(bundle_is_valid(bundle));
+	pl_block_entry->data->number = 2;
+	TEST_ASSERT_FALSE(bundle_is_valid(bundle));
+	pl_block_entry->data->number = 1;
+	TEST_ASSERT_TRUE(bundle_is_valid(bundle));
+
+	// Payload block must be last
+	struct bundle_block *const extra = bundle_block_create(BUNDLE_BLOCK_TYPE_HOP_COUNT);
+
+	extra->number = 2;
+	pl_block_entry->next = bundle_block_entry_create(extra);
+	TEST_ASSERT_FALSE(bundle7_is_valid(bundle));
+	pl_block_entry->next = bundle_block_entry_free(pl_block_entry->next);
+	TEST_ASSERT_TRUE(bundle7_is_valid(bundle));
+
+	// Exactly one payload block required
+	struct bundle_block *const payload2 = bundle_block_create(BUNDLE_BLOCK_TYPE_PAYLOAD);
+
+	payload2->number = 1;
+	pl_block_entry->next = bundle_block_entry_create(payload2);
+	TEST_ASSERT_FALSE(bundle7_is_valid(bundle));
+	pl_block_entry->next = bundle_block_entry_free(pl_block_entry->next);
+	TEST_ASSERT_TRUE(bundle7_is_valid(bundle));
+
+	// Requirement for Bundle Age block when timestamp is zero
+	bundle->creation_timestamp_ms = 0;
+	TEST_ASSERT_FALSE(bundle7_is_valid(bundle));
+
+	struct bundle_block *const age = bundle_block_create(BUNDLE_BLOCK_TYPE_BUNDLE_AGE);
+
+	age->number = 2;
+	struct bundle_block_list *const age_entry = bundle_block_entry_create(age);
+
+	age_entry->next = pl_block_entry;
+	bundle->blocks = age_entry;
+	TEST_ASSERT_TRUE(bundle7_is_valid(bundle));
+	// Invalid number
+	age->number = 1;
+	TEST_ASSERT_FALSE(bundle7_is_valid(bundle));
+	age->number = 2;
+
+	// Duplicate block
+	struct bundle_block *const age2_hc = bundle_block_create(BUNDLE_BLOCK_TYPE_BUNDLE_AGE);
+	struct bundle_block_list *const age_entry2 = bundle_block_entry_create(age2_hc);
+
+	age_entry->next = age_entry2;
+	age_entry2->next = pl_block_entry;
+	age2_hc->number = 3;
+	TEST_ASSERT_FALSE(bundle7_is_valid(bundle));
+
+	// Mutate age2 to hop count -> OK
+	age2_hc->type = BUNDLE_BLOCK_TYPE_HOP_COUNT;
+	TEST_ASSERT_TRUE(bundle7_is_valid(bundle));
+	// Duplicate block number
+	age2_hc->number = 2;
+	TEST_ASSERT_FALSE(bundle7_is_valid(bundle));
+	age2_hc->number = 3;
+
+	// Test setting different flags
 	bundle->proc_flags = BUNDLE_FLAG_ADMINISTRATIVE_RECORD;
 	TEST_ASSERT_TRUE(bundle_is_valid(bundle));
 	bundle->proc_flags |= BUNDLE_FLAG_REPORT_DELETION; // not allowed
