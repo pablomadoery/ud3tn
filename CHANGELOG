@@ -1,3 +1,21 @@
+Upcoming (v0.15.0)
+------------------
+
+- Implement `ipn` scheme update (RFC 9758)
+
+v0.14.3
+-------
+
+- Implement a new JSON-based contact configuration format and use it in the CLI tools (whereas the CLI tool parameters remain unchanged)
+- Implement support for requesting and receiving status reports to AAP2 and the respective tools
+- Enhance the validation of incoming bundles, checking their BP conformance before further processing
+- Perform basic EID validations also in the Python tooling to provide better error messages in case of issues
+- Fix a NULL pointer dereference if a bundle's destination EID is a non-singleton EID (#255)
+- Add Protobuf APIs (AAP2, Storage Agent) to the web documentation
+- Document Contact and Link configuration concepts, interfaces, and tools
+- Update dependencies
+- Several small bug fixes, more tests, and general improvements
+
 v0.14.2
 -------
 
