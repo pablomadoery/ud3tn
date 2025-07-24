@@ -13,7 +13,7 @@ from ud3tn_utils.aap.bin.helpers import (
     get_config_eid,
 )
 from ud3tn_utils.config import (
-    LegacyConfigMessage as ConfigMessage,
+    JSONConfigMessage as ConfigMessage,
     make_contact,
 )
 
