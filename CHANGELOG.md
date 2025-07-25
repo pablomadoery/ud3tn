@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - AAPv1 will be removed in the future -- please use AAP 2.0
 
 
-## [0.14.3] - 2025-07-25
+## [v0.14.3] - 2025-07-25
 
 ### Security
 
