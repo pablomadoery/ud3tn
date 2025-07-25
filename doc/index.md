@@ -47,7 +47,7 @@ A general introduction of µD3TN is available on its [project website](https://d
 **Additional Resources and External Information:**
 
 - The **directory structure** and **command line usage** are explained in the [**README**](https://gitlab.com/d3tn/ud3tn/-/blob/master/README.md?ref_type=heads) for easy reference.
-- Furthermore, you can review the **Changelog** [here](https://gitlab.com/d3tn/ud3tn/-/blob/master/CHANGELOG) to help decide which [µD3TN version](https://gitlab.com/d3tn/ud3tn/-/releases) best suits your needs.
+- Furthermore, you can review the **Changelog** [here](https://gitlab.com/d3tn/ud3tn/-/blob/master/CHANGELOG.md) to help decide which [µD3TN version](https://gitlab.com/d3tn/ud3tn/-/releases) best suits your needs.
 
 <br>
 

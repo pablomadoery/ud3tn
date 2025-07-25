@@ -5,7 +5,7 @@
 - We provide pre-compiled Docker images in the [GitLab Docker registry](https://gitlab.com/d3tn/ud3tn-docker-images/container_registry). Refer to <https://gitlab.com/d3tn/ud3tn-docker-images/> for more information.
 - For µD3TN releases, please visit [the GitLab releases page](https://gitlab.com/d3tn/ud3tn/-/releases).
 - A recent development version of µD3TN can be obtained by cloning the [Git repository](https://gitlab.com/d3tn/ud3tn) (do not forget to use `--recursive` to initialize the submodules).
-- The `CHANGELOG`, detailing updates and changes made to µD3TN over time, is available [as part of the Git repository](https://gitlab.com/d3tn/ud3tn/-/blob/master/CHANGELOG).
+- The `CHANGELOG`, detailing updates and changes made to µD3TN over time, is available [as part of the Git repository](https://gitlab.com/d3tn/ud3tn/-/blob/master/CHANGELOG.md).
 
 ## Build µD3TN
 

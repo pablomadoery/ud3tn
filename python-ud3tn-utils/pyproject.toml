@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ud3tn-utils"
-version = "0.14.2"
+version = "0.14.3"
 description = "μD3TN Utilities"
 readme = "README.md"
 license = { text = "AGPL-3.0-only" }
