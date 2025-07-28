@@ -282,9 +282,10 @@ static void tcpclv3_link_management_task(void *p)
 		if (param->state == TCPCLV3_CONNECTING) {
 			hal_semaphore_release(param->param_semphr);
 
-			if (cla_tcp_rate_limit_connection_attempts(
-					&param->rl_config))
+			if (cla_tcp_rate_limit_connection_attempts(&param->rl_config)) {
+				hal_semaphore_take_blocking(param->param_semphr);
 				break;
+			}
 
 			hal_semaphore_take_blocking(param->param_semphr);
 
