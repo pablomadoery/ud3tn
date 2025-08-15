@@ -108,9 +108,10 @@ The entry point is implemented in [`components/daemon/main.c`](components/daemon
 ## License
 
 This work is licensed as a whole under the GNU Affero General Public License v3.0, with some parts and components being licensed under the BSD 3-Clause, Apache 2.0, MIT, zLib, and GPL v2.0 licenses.
-This licensing scheme is applied since early 2024, after the release of version v0.13.0 under the Apache 2 and BSD 3-Clause licenses.
+This licensing scheme is applied since early 2024, after the release of version v0.13.0 under the Apache 2.0 and BSD 3-Clause licenses.
 
 All code files, except those under the `external/` directory tree, contain an [SPDX](https://spdx.dev/) license identifier at the top, to indicate the license that applies to the specific file.
+Specifically, the Python libraries and tools as well as Protobuf definitions necessary to build clients remain under the permissive license without copyleft.
 The external libraries shipped with µD3TN and contained in `external/` are subject to their own licenses, documented in [`LICENSE-3RD-PARTY.txt`](external/LICENSE-3RD-PARTY.txt).
 
 `SPDX-License-Identifier: AGPL-3.0-or-later`
