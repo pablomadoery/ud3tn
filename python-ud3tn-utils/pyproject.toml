@@ -7,7 +7,7 @@ name = "ud3tn-utils"
 version = "0.14.3"
 description = "μD3TN Utilities"
 readme = "README.md"
-license = { text = "AGPL-3.0-only" }
+license = { text = "BSD-3-Clause OR Apache-2.0" }
 authors = [
   {name = "D3TN GmbH", email = "contact@d3tn.com"},
 ]

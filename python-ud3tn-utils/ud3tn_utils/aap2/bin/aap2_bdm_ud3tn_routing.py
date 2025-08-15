@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
 # encoding: utf-8
 
 """Minimal Bundle Dispatcher service with static routing for uD3TN-NG."""
