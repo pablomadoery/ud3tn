@@ -17,6 +17,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - AAPv1 will be removed in the future -- please use AAP 2.0
 
 
+## [v0.14.4] - 2025-07-22
+
+### Fixed
+
+- Fix a crash in TCPCLv3 when an incoming connection replaces and stops a link task that is performing outgoing connection attempts (#256, !231)
+- Fix an issue in the contact-based scheduling and forwarding (DFCF) logic dropping bundles received during a contact, which already had one link associated with it that terminated/dropped before the contact ended, and is now trying to reconnect (#258, !233)
+
+### Changed
+
+- All client-related headers for AAP 2.0 plus all Python libraries and tools are now available under the Apache 2.0 and BSD 3-clause licenses instead of AGPL v3. This ensures that there are no issues with commercial AAP 2.0 clients or derivatives.
+
+
+
 ## [v0.14.3] - 2025-07-25
 
 ### Security
@@ -333,7 +346,8 @@ This was the initial release of µPCN.
 - Test setup for running pre-defined test scenarios with TCP server
 
 
-[Unreleased]: https://gitlab.com/d3tn/ud3tn/-/compare/v0.14.3...HEAD
+[Unreleased]: https://gitlab.com/d3tn/ud3tn/-/compare/v0.14.4...HEAD
+[v0.14.4]: https://gitlab.com/d3tn/ud3tn/-/compare/v0.14.3...v0.14.4
 [v0.14.3]: https://gitlab.com/d3tn/ud3tn/-/compare/v0.14.2...v0.14.3
 [v0.14.2]: https://gitlab.com/d3tn/ud3tn/-/compare/v0.14.1...v0.14.2
 [v0.14.1]: https://gitlab.com/d3tn/ud3tn/-/compare/v0.14.0...v0.14.1
