@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ud3tn-utils"
-version = "0.14.3"
+version = "0.14.4"
 description = "μD3TN Utilities"
 readme = "README.md"
 license = { text = "BSD-3-Clause OR Apache-2.0" }
