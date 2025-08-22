@@ -280,28 +280,43 @@ static void tcpclv3_link_management_task(void *p)
 
 	for (;;) {
 		if (param->state == TCPCLV3_CONNECTING) {
+			hal_semaphore_release(param->param_semphr);
+
+			if (cla_tcp_rate_limit_connection_attempts(&param->rl_config)) {
+				hal_semaphore_take_blocking(param->param_semphr);
+				break;
+			}
+
+			hal_semaphore_take_blocking(param->param_semphr);
+
 			if (param->opportunistic || !param->cla_addr ||
 			    param->cla_addr[0] == '\0') {
 				LOG_WARN("TCPCLv3: No CLA address present, not initiating connection attempt");
 				break;
 			}
 
+			char *const cla_addr = strdup(param->cla_addr);
+
+			if (!cla_addr) {
+				LOG_ERROR("TCPCLv3: Error copying memory");
+				break;
+			}
+
 			hal_semaphore_release(param->param_semphr);
 
-			if (cla_tcp_rate_limit_connection_attempts(
-					&param->rl_config))
-				break;
 			const int socket = cla_tcp_connect_to_cla_addr(
-				param->cla_addr,
+				cla_addr,
 				"4556"
 			);
 
 			hal_semaphore_take_blocking(param->param_semphr);
 
-			if (socket < 0)
+			if (socket < 0) {
+				free(cla_addr);
 				continue;
-			LOGF_INFO("TCPCLv3: Connected successfully to \"%s\"",
-			     param->cla_addr);
+			}
+			LOGF_INFO("TCPCLv3: Connected successfully to \"%s\"", cla_addr);
+			free(cla_addr);
 			param->socket = socket;
 			param->state = TCPCLV3_CONNECTED;
 		} else if (param->state == TCPCLV3_CONNECTED) {

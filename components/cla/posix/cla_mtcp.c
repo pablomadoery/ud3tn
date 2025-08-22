@@ -112,9 +112,11 @@ static void mtcp_link_management_task(void *p)
 			ASSERT(param->socket < 0);
 			hal_semaphore_release(param->param_semphr);
 
-			if (cla_tcp_rate_limit_connection_attempts(
-					&param->rl_config))
+			if (cla_tcp_rate_limit_connection_attempts(&param->rl_config)) {
+				hal_semaphore_take_blocking(param->param_semphr);
 				break;
+			}
+
 			const int socket = cla_tcp_connect_to_cla_addr(
 				param->cla_sock_addr, // only used by us
 				NULL
