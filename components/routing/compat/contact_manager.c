@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
 #include "routing/compat/contact_manager.h"
 #include "routing/compat/node.h"
-#include "routing/compat/routing_table.h"
 
 #include "ud3tn/common.h"
 
