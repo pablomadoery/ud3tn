@@ -355,9 +355,7 @@ static void fib_callback(
 		// Determine the contact that became active and trigger the
 		// bundle transmissions.
 		while (cl) {
-			if (cl->data->from_ms <= cur_time_ms &&
-				cl->data->to_ms >= cur_time_ms
-			) {
+			if (cl->data->from_ms <= cur_time_ms && cl->data->to_ms >= cur_time_ms) {
 				cl->data->link_active = true;
 				hand_over_contact_bundles(
 					cl->data,
@@ -373,8 +371,14 @@ static void fib_callback(
 	} else if (link_status == FIB_LINK_STATUS_DOWN) {
 		// For all contacts with the node that are still present but
 		// expired, execute routing_table_contact_passed.
+		// For ongoing contacts that have no active link anymore, record this.
 		while (cl) {
-			if (cl->data->to_ms > cur_time_ms) {
+			if (cl->data->from_ms <= cur_time_ms && cl->data->to_ms >= cur_time_ms) {
+				// If the contact is _ongoing_, but the link broke, just record this
+				// (while the CLA tries to reconnect), so we do not attempt to
+				// immediately forward incoming bundles in the BDM callback.
+				cl->data->link_active = false;
+			} else if (cl->data->to_ms < cur_time_ms) {
 				cl->data->link_active = false;
 				// NOTE: This frees `cl`!
 				routing_table_contact_passed(
