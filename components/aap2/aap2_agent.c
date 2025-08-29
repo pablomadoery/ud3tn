@@ -9,6 +9,7 @@
 
 #include "bundle6/create.h"
 
+#include "bundle7/bundle7.h"
 #include "bundle7/create.h"
 
 #include "cla/posix/cla_tcp_util.h"
@@ -29,6 +30,9 @@
 #include "ud3tn/common.h"
 #include "ud3tn/eid.h"
 #include "ud3tn/fib.h"
+
+#include <cbor.h>
+#include <compilersupport_p.h> // Private TinyCBOR header, used for endianness
 
 #include <pb_decode.h>
 #include <pb_encode.h>
@@ -795,21 +799,29 @@ static aap2_ResponseStatus process_adu_msg(
 		LOG_DEBUG("AAP2Agent: ADU is a BPDU, prepending AR header!");
 
 		#ifdef BIBE_CL_DRAFT_1_COMPATIBILITY
-			const uint8_t typecode = 7;
+			const uint32_t typecode = 7;
 		#else
-			const uint8_t typecode = 3;
+			const uint32_t typecode = 3;
 		#endif
 
-		const size_t ar_size = payload_length + 2;
+		const size_t ar_typecode_size = bundle7_cbor_uint_sizeof(typecode);
+		const size_t ar_size = payload_length + ar_typecode_size + 1;
 		uint8_t *const ar_bytes = malloc(ar_size);
 
+		ar_bytes[0] = 0x82;     // CBOR array of length 2
+
+		CborEncoder encoder;
+
+		// Serialize typecode
+		cbor_encoder_init(&encoder, ar_bytes + 1, ar_size - 1, 0);
+		ASSERT(cbor_encode_uint(&encoder, typecode) == CborNoError);
+		ASSERT(cbor_encoder_get_buffer_size(&encoder, ar_bytes + 1) == ar_typecode_size);
+
 		memcpy(
-			ar_bytes + 2,
+			ar_bytes + ar_typecode_size + 1,
 			payload_data,
 			payload_length
 		);
-		ar_bytes[0] = 0x82;     // CBOR array of length 2
-		ar_bytes[1] = typecode; // Integer (record type)
 
 		free(payload_data);
 		payload_data = ar_bytes;
