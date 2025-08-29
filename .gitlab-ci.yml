@@ -415,6 +415,9 @@ mtcp-test:
         - while ! nc -z localhost 4224; do sleep 0.1; done
         - python tools/cla/mtcp_test.py -t mtcp --payload TESTPAYLOAD &
         - timeout -v 5 python tools/cla/mtcp_sink.py --count 1 --verify-pl TESTPAYLOAD
+        - sleep 2
+        - (sleep 1 && python tools/cla/mtcp_send_bundle.py dtn://ud3tn.dtn/sink hello) &
+        - timeout -v 3 aap2-receive -a sink -c 1 --verify-pl hello
         - sleep 0.2
         - kill -TERM $UD3TN_PID
         - echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."

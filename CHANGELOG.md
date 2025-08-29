@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Implement `ipn` scheme update (RFC 9758)
+- Implement a tool to inject bundles via MTCP (`tools/cla/mtcp_send_bundle.py`)
 
 ### Deprecated
 
