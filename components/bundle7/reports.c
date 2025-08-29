@@ -327,9 +327,6 @@ error_t parse_administrative_record(struct record_parser *state, CborValue *it)
 		err = parse_status_report(state, &nested);
 		break;
 	case BUNDLE_AR_BPDU:
-#if defined(BIBE_CL_DRAFT_1_COMPATIBILITY) && BIBE_CL_DRAFT_1_COMPATIBILITY == 1
-	case BUNDLE_AR_BPDU_COMPAT:
-#endif // BIBE_CL_DRAFT_1_COMPATIBILITY
 		// Validating the BPDU without actually
 		// parsing anything.
 		err = parse_bpdu(state, &nested);

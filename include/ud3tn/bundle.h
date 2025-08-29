@@ -210,15 +210,17 @@ struct bundle_unique_identifier {
 	uint64_t payload_length;
 };
 
+#ifndef BIBE_AR_TYPE_CODE
+#define BIBE_AR_TYPE_CODE 64443 // draft-ietf-dtn-bibect-05
+#endif // BIBE_AR_TYPE_CODE
+
 enum bundle_administrative_record_type {
 	// administrative record is a status report
 	BUNDLE_AR_STATUS_REPORT  = 1,
 	// administrative record is a custody signal
 	BUNDLE_AR_CUSTODY_SIGNAL = 2,
-	// administrative record is a BPDU as defined in the most recent BIBE draft
-	BUNDLE_AR_BPDU = 3,
-	// administrative record is a BPDU as defined in the first BIBE draft
-	BUNDLE_AR_BPDU_COMPAT = 7,
+	// administrative record is a BPDU
+	BUNDLE_AR_BPDU = BIBE_AR_TYPE_CODE,
 };
 
 enum bundle_administrative_record_flags {

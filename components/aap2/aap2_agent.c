@@ -798,12 +798,7 @@ static aap2_ResponseStatus process_adu_msg(
 	if (adu_flags.bpdu) {
 		LOG_DEBUG("AAP2Agent: ADU is a BPDU, prepending AR header!");
 
-		#ifdef BIBE_CL_DRAFT_1_COMPATIBILITY
-			const uint32_t typecode = 7;
-		#else
-			const uint32_t typecode = 3;
-		#endif
-
+		const uint32_t typecode = BIBE_AR_TYPE_CODE;
 		const size_t ar_typecode_size = bundle7_cbor_uint_sizeof(typecode);
 		const size_t ar_size = payload_length + ar_typecode_size + 1;
 		uint8_t *const ar_bytes = malloc(ar_size);

@@ -43,12 +43,7 @@
 #include <netinet/in.h>
 #include <arpa/inet.h>
 
-// The BIBE BPDU type code, which was different in BIBE draft v1 (used by ION).
-#if defined(BIBE_CL_DRAFT_1_COMPATIBILITY) && BIBE_CL_DRAFT_1_COMPATIBILITY != 0
-static const uint32_t BIBE_TYPECODE = 7;
-#else // BIBE_CL_DRAFT_1_COMPATIBILITY
-static const uint32_t BIBE_TYPECODE = 3;
-#endif // BIBE_CL_DRAFT_1_COMPATIBILITY
+static const uint32_t BIBE_TYPECODE = BIBE_AR_TYPE_CODE;
 
 struct application_agent_config {
 	const struct bundle_agent_interface *bundle_agent_interface;

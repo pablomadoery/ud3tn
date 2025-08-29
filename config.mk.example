@@ -144,9 +144,10 @@
 # The size, in bytes, of the receive buffer used by the Application Agent.
 #CPPFLAGS += -DAPPLICATION_AGENT_RX_BUFFER_SIZE=512
 
-# Whether to be compatible with the Bundle-in-Bundle-Encapsulation draft v1,
-# which is used by ION (thus, needed for the interoperability test).
-#CPPFLAGS += -DBIBE_CL_DRAFT_1_COMPATIBILITY=0
+# Different versions of the Bundle-in-Bundle-Encapsulation draft use different
+# AR type codes for the BPDU. ION uses 7 (from draft v1), drafts up to v4 use
+# 3, and draft-ietf-dtn-bibect-05 64443 (default).
+#CPPFLAGS += -DBIBE_AR_TYPE_CODE=64443
 
 # Maximum number of fragments that may be created by the BPA.
 #CPPFLAGS += -DBUNDLE_MAX_FRAGMENT_COUNT=65536
