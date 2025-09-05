@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Implement `ipn` scheme update (RFC 9758)
 - Implement a tool to inject bundles via MTCP (`tools/cla/mtcp_send_bundle.py`)
 
+### Changed
+
+- Change the default administrative record type code for [BIBE](https://datatracker.ietf.org/doc/html/draft-ietf-dtn-bibect-05) to `64443` (as per the newest draft), and allow for changing it using the `BIBE_AR_TYPE_CODE` compile-time option. This replaces the `BIBE_CL_DRAFT_1_COMPATIBILITY` option, which was setting the type code to `7` to enable ION interoperability.
+
 ### Deprecated
 
 - AAPv1 will be removed in the future -- please use AAP 2.0
