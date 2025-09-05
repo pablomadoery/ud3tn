@@ -6,6 +6,7 @@
 
 #include "agents/application_agent.h"
 
+#include "bundle7/bundle7.h"
 #include "bundle7/parser.h"
 
 #include "cla/posix/cla_tcp_util.h"
@@ -26,6 +27,9 @@
 #include "ud3tn/bundle_processor.h"
 #include "ud3tn/eid.h"
 
+#include <cbor.h>
+#include <compilersupport_p.h> // Private TinyCBOR header, used for endianness
+
 #include <stddef.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -39,12 +43,7 @@
 #include <netinet/in.h>
 #include <arpa/inet.h>
 
-// The BIBE BPDU type code, which was different in BIBE draft v1 (used by ION).
-#if defined(BIBE_CL_DRAFT_1_COMPATIBILITY) && BIBE_CL_DRAFT_1_COMPATIBILITY != 0
-static const uint8_t BIBE_TYPECODE = 7;
-#else // BIBE_CL_DRAFT_1_COMPATIBILITY
-static const uint8_t BIBE_TYPECODE = 3;
-#endif // BIBE_CL_DRAFT_1_COMPATIBILITY
+static const uint32_t BIBE_TYPECODE = BIBE_AR_TYPE_CODE;
 
 struct application_agent_config {
 	const struct bundle_agent_interface *bundle_agent_interface;
@@ -323,16 +322,24 @@ static int16_t process_aap_message(
 		if (msg.type == AAP_MESSAGE_SENDBIBE) {
 			LOG_DEBUG("AppAgent: ADU is a BPDU, prepending AR header!");
 
-			const size_t ar_size = msg.payload_length + 2;
+			const size_t ar_typecode_size = bundle7_cbor_uint_sizeof(BIBE_TYPECODE);
+			const size_t ar_size = msg.payload_length + ar_typecode_size + 1;
 			uint8_t *const ar_bytes = malloc(ar_size);
 
+			ar_bytes[0] = 0x82;     // CBOR array of length 2
+
+			CborEncoder encoder;
+
+			// Serialize typecode
+			cbor_encoder_init(&encoder, ar_bytes + 1, ar_size - 1, 0);
+			ASSERT(cbor_encode_uint(&encoder, BIBE_TYPECODE) == CborNoError);
+			ASSERT(cbor_encoder_get_buffer_size(&encoder, ar_bytes + 1) == ar_typecode_size);
+
 			memcpy(
-				ar_bytes + 2,
+				ar_bytes + ar_typecode_size + 1,
 				msg.payload,
 				msg.payload_length
 			);
-			ar_bytes[0] = 0x82;          // CBOR array of length 2
-			ar_bytes[1] = BIBE_TYPECODE; // Integer (record type)
 
 			free(msg.payload);
 			msg.payload = ar_bytes;

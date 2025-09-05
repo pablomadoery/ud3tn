@@ -1377,9 +1377,7 @@ static void bundle_deliver_adu(const struct bp_context *const ctx, struct bundle
 			);
 			bundle_handle_custody_signal(record);
 			bundle_adu_free_members(adu);
-		} else if (record != NULL &&
-			   (record->type == BUNDLE_AR_BPDU ||
-			    record->type == BUNDLE_AR_BPDU_COMPAT)) {
+		} else if (record != NULL && record->type == BUNDLE_AR_BPDU) {
 			ASSERT(record->start_of_record_ptr != NULL);
 			ASSERT(record->start_of_record_ptr <
 			       adu.payload + adu.length);
