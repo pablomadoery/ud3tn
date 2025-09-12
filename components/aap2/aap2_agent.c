@@ -1006,24 +1006,10 @@ static int send_bundle_from_queue(struct aap2_agent_comm_config *const config,
 		.socket_fd = socket_fd,
 		.errno_ = 0,
 	};
-	pb_ostream_t stream = {
-		&write_callback,
-		&wsp,
-		SIZE_MAX,
-		0,
-		NULL,
-	};
-
-	const bool ret = pb_write(&stream, data.payload, data.length);
+	tcp_write_to_socket(&wsp, data.payload, data.length);
 
 	if (wsp.errno_) {
 		LOG_ERRNO("AAP2Agent", "send()", wsp.errno_);
-		send_result = -1;
-	} else if (!ret) {
-		LOGF_WARN(
-			"AAP2Agent: pb_write() error: %s",
-			PB_GET_ERROR(&stream)
-		);
 		send_result = -1;
 	}
 
