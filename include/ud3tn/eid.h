@@ -99,6 +99,17 @@ enum ud3tn_result validate_ipn_eid(
 char *get_node_id(const char *const eid);
 
 /**
+ * Get the node ID prefix for a given EID.
+ *
+ * @param eid EID string
+ *
+ * @return For ipn EIDs, this returns "ipn:N." whereas "N" is the node number.
+ *         For dtn EIDs, "dtn://node/" is returned, wheras "node" is the node
+ *         name. On error, NULL is returned.
+ */
+char *get_node_id_prefix(const char *const eid);
+
+/**
  * Obtain a pointer to the agent ID for a given EID. Assumes that the provided
  * EID is valid.
  *

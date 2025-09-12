@@ -234,6 +234,31 @@ TEST(eid, get_node_id)
 	TEST_ASSERT_EQUAL_ASTRING(NULL, get_node_id("invalid:scheme"));
 }
 
+TEST(eid, get_node_id_prefix)
+{
+	TEST_ASSERT_EQUAL_ASTRING("dtn://ud3tn/", get_node_id_prefix("dtn://ud3tn/a"));
+	TEST_ASSERT_EQUAL_ASTRING("dtn://ud3tn/",
+				  get_node_id_prefix("dtn://ud3tn/a/"));
+	TEST_ASSERT_EQUAL_ASTRING("dtn://ud3tn/",
+				  get_node_id_prefix("dtn://ud3tn/a/b"));
+	TEST_ASSERT_EQUAL_ASTRING("dtn://ud3tn/", get_node_id_prefix("dtn://ud3tn/"));
+	TEST_ASSERT_EQUAL_ASTRING("dtn://ud3tn/", get_node_id_prefix("dtn://ud3tn"));
+	TEST_ASSERT_EQUAL_ASTRING(NULL, get_node_id_prefix("dtn://ud3tn/~a"));
+	TEST_ASSERT_EQUAL_ASTRING(NULL, get_node_id_prefix("dtn:///"));
+	TEST_ASSERT_EQUAL_ASTRING(NULL, get_node_id_prefix("dtn:///A"));
+	TEST_ASSERT_EQUAL_ASTRING(NULL, get_node_id_prefix("dtn://"));
+	TEST_ASSERT_EQUAL_ASTRING(NULL, get_node_id_prefix("dtn:none"));
+
+	TEST_ASSERT_EQUAL_ASTRING("ipn:1.", get_node_id_prefix("ipn:1.0"));
+	TEST_ASSERT_EQUAL_ASTRING("ipn:1.", get_node_id_prefix("ipn:1.1"));
+	TEST_ASSERT_EQUAL_ASTRING("ipn:1.", get_node_id_prefix("ipn:1.42424242"));
+	TEST_ASSERT_EQUAL_ASTRING(NULL, get_node_id_prefix("ipn:1:33"));
+	TEST_ASSERT_EQUAL_ASTRING(NULL, get_node_id_prefix("ipn:1."));
+	TEST_ASSERT_EQUAL_ASTRING(NULL, get_node_id_prefix("ipn:1"));
+
+	TEST_ASSERT_EQUAL_ASTRING(NULL, get_node_id_prefix("invalid:scheme"));
+}
+
 TEST(eid, get_agent_id_ptr)
 {
 	TEST_ASSERT_NULL(get_agent_id_ptr(""));
@@ -258,5 +283,6 @@ TEST_GROUP_RUNNER(eid)
 	RUN_TEST_CASE(eid, validate_ipn_eid);
 	RUN_TEST_CASE(eid, parse_ipn_ull);
 	RUN_TEST_CASE(eid, get_node_id);
+	RUN_TEST_CASE(eid, get_node_id_prefix);
 	RUN_TEST_CASE(eid, get_agent_id_ptr);
 }
