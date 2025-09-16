@@ -165,6 +165,7 @@ integration-test-posix:
     stage: functional_test
     when: always
     script:
+        - echo "CPPFLAGS += -DBUNDLE7_TX_PRODUCE_PREVIOUS_NODE_BLOCK=1" >> config.mk
         - bash test/dockerfiles/prepare_for_test.sh . /ud3tn_build TOOLCHAIN=clang sanitize-strict=yes
         - cd /ud3tn_build
         - rm -f ./ud3tn.socket ./ud3tn.aap2.socket
