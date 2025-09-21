@@ -5,11 +5,12 @@
  * Raw CBOR data is loaded from "test_bundle7Data.c".
  */
 
-#include "bundle7/serializer.h"
+#include "bundle7/bundle7.h"
+#include "bundle7/bundle_age.h"
 #include "bundle7/eid.h"
 #include "bundle7/hopcount.h"
-#include "bundle7/bundle_age.h"
-#include "bundle7/bundle7.h"
+#include "bundle7/previousnode.h"
+#include "bundle7/serializer.h"
 
 #include "platform/hal_io.h"
 
@@ -574,6 +575,41 @@ TEST(bundle7Serializer, bundle_age)
 		sizeof(cbor_bundle_age));
 }
 
+static const char *text_previous_node = "ipn:1.0";
+static const uint8_t cbor_previous_node[] = { 0x82, 0x02, 0x82, 0x01, 0x00 };
+
+TEST(bundle7Serializer, previous_node)
+{
+	uint8_t *const buffer = malloc(sizeof(cbor_previous_node));
+
+	// BLock serialization
+	TEST_ASSERT_NOT_NULL(buffer);
+	const size_t written = bundle7_previous_node_serialize(
+		text_previous_node,
+		buffer,
+		sizeof(cbor_previous_node)
+	);
+
+	TEST_ASSERT_EQUAL(sizeof(cbor_previous_node), written);
+	TEST_ASSERT_EQUAL_INT8_ARRAY(cbor_previous_node, buffer,
+		sizeof(cbor_previous_node));
+	free(buffer);
+
+	// Block entry creation
+	struct bundle_block_list *const bbl_prev_node = bundle7_previous_node_create_entry(
+		text_previous_node
+	);
+
+	TEST_ASSERT_NOT_NULL(bbl_prev_node);
+	TEST_ASSERT_NOT_NULL(bbl_prev_node->data);
+	TEST_ASSERT_NULL(bbl_prev_node->next);
+	TEST_ASSERT_EQUAL_INT8_ARRAY(cbor_previous_node, bbl_prev_node->data->data,
+		sizeof(cbor_previous_node));
+	TEST_ASSERT_EQUAL_UINT(sizeof(cbor_previous_node), bbl_prev_node->data->length);
+	TEST_ASSERT_EQUAL(BUNDLE_BLOCK_TYPE_PREVIOUS_NODE, bbl_prev_node->data->type);
+
+	bundle_block_entry_free(bbl_prev_node);
+}
 
 TEST_GROUP_RUNNER(bundle7Serializer)
 {
@@ -582,6 +618,7 @@ TEST_GROUP_RUNNER(bundle7Serializer)
 	RUN_TEST_CASE(bundle7Serializer, dtn_ipn);
 	RUN_TEST_CASE(bundle7Serializer, hop_count);
 	RUN_TEST_CASE(bundle7Serializer, bundle_age);
+	RUN_TEST_CASE(bundle7Serializer, previous_node);
 	RUN_TEST_CASE(bundle7Serializer, simple_bundle);
 	RUN_TEST_CASE(bundle7Serializer, write_fail);
 	RUN_TEST_CASE(bundle7Serializer, crc16_generation);

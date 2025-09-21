@@ -14,6 +14,7 @@
  * provided local node identifier as "previous hop".
  *
  * @param local_node_id The node identifier to be specified in the new "previous node" block.
+ *                      Must be a valid node ID.
  * @return A bundle_block_list entry, or NULL on error.
  */
 struct bundle_block_list *bundle7_previous_node_create_entry(const char *local_node_id);
@@ -22,7 +23,7 @@ struct bundle_block_list *bundle7_previous_node_create_entry(const char *local_n
  * Generates the CBOR-encoded version of a Previous Node block and writes it
  * into the passed buffer. The buffer must be at least strlen(previous_node) + 1 + 4 bytes long.
  *
- * @param previous_node The node ID to be written to the Previous Node block.
+ * @param previous_node The node ID to be written to the Previous Node block. Must be valid node ID.
  * @param buffer Output buffer
  * @param length Buffer length
  * @return Number of bytes written into buffer, zero on error
