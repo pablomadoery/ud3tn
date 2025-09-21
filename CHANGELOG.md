@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Implement `ipn` scheme update (RFC 9758)
 - Implement a tool to inject bundles via MTCP (`tools/cla/mtcp_send_bundle.py`)
+- Enable the creation of BPv7 "Previous Node" extension blocks when the compile time option `BUNDLE7_TX_PRODUCE_PREVIOUS_NODE_BLOCK` is set to `1` (disabled by default).
 
 ### Changed
 
