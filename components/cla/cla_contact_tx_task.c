@@ -27,47 +27,6 @@ static const int rate_sleep_time_ms;
 
 static const int PRODUCE_PREVIOUS_NODE_BLOCK = BUNDLE7_TX_PRODUCE_PREVIOUS_NODE_BLOCK;
 
-static struct bundle_block_list *create_previous_node_entry(const char *local_node_id)
-{
-	struct bundle_block *const prev_node = bundle_block_create(
-		BUNDLE_BLOCK_TYPE_PREVIOUS_NODE
-	);
-
-	if (!prev_node)
-		return NULL;
-
-	struct bundle_block_list *const bbl_entry = bundle_block_entry_create(prev_node);
-	const size_t eid_len = bundle7_eid_get_max_serialized_size(local_node_id);
-
-	if (!bbl_entry || eid_len == 0) {
-		bundle_block_free(prev_node);
-		return NULL;
-	}
-
-	void *const block_payload = malloc(eid_len);
-
-	if (!block_payload) {
-		bundle_block_entry_free(bbl_entry);
-		return NULL;
-	}
-
-	prev_node->data = block_payload;
-
-	const size_t serialized_len = bundle7_previous_node_serialize(
-		local_node_id,
-		block_payload,
-		eid_len
-	);
-
-	if (!serialized_len) {
-		bundle_block_entry_free(bbl_entry);
-		return NULL;
-	}
-	prev_node->length = serialized_len;
-
-	return bbl_entry;
-}
-
 // BPv7 5.4-4 / RFC5050 5.4-5
 static void prepare_bundle_for_forwarding(struct bundle *bundle, const char *local_node_id)
 {
@@ -90,7 +49,9 @@ static void prepare_bundle_for_forwarding(struct bundle *bundle, const char *loc
 
 	if (PRODUCE_PREVIOUS_NODE_BLOCK && bundle->protocol_version == 7 &&
 	    max_block_number < 255) {
-		struct bundle_block_list *const pnb_e = create_previous_node_entry(local_node_id);
+		struct bundle_block_list *const pnb_e = bundle7_previous_node_create_entry(
+			local_node_id
+		);
 
 		// NOTE: *blocks points at last entry now
 		if (pnb_e) {

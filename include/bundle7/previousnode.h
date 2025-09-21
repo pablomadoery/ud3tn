@@ -10,6 +10,15 @@
 #endif // BUNDLE7_TX_PRODUCE_PREVIOUS_NODE_BLOCK
 
 /**
+ * Creates a bundle_block_list entry including a new previous node block that specifies the
+ * provided local node identifier as "previous hop".
+ *
+ * @param local_node_id The node identifier to be specified in the new "previous node" block.
+ * @return A bundle_block_list entry, or NULL on error.
+ */
+struct bundle_block_list *bundle7_previous_node_create_entry(const char *local_node_id);
+
+/**
  * Generates the CBOR-encoded version of a Previous Node block and writes it
  * into the passed buffer. The buffer must be at least strlen(previous_node) + 1 + 4 bytes long.
  *
