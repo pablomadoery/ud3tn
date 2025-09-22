@@ -4,6 +4,7 @@
 
 #include "bundle6/parser.h"
 #include "bundle7/parser.h"
+#include "bundle7/previousnode.h"
 
 #include "platform/hal_io.h"
 #include "platform/hal_semaphore.h"
@@ -24,10 +25,14 @@ static const int rate_sleep_time_ms = 1000 / CLA_TX_RATE_LIMIT;
 static const int rate_sleep_time_ms;
 #endif // CLA_TX_RATE_LIMIT
 
+static const int PRODUCE_PREVIOUS_NODE_BLOCK = BUNDLE7_TX_PRODUCE_PREVIOUS_NODE_BLOCK;
+
 // BPv7 5.4-4 / RFC5050 5.4-5
-static void prepare_bundle_for_forwarding(struct bundle *bundle)
+static void prepare_bundle_for_forwarding(struct bundle *bundle, const char *local_node_id)
 {
 	struct bundle_block_list **blocks = &bundle->blocks;
+
+	uint8_t max_block_number = 0;
 
 	// BPv7 5.4-4: "If the bundle has a Previous Node block ..., then that
 	// block MUST be removed ... before the bundle is forwarded."
@@ -36,9 +41,28 @@ static void prepare_bundle_for_forwarding(struct bundle *bundle)
 			// Replace the first occurrence of the previous node
 			// block by its successor and free it.
 			*blocks = bundle_block_entry_free(*blocks);
-			break;
+			continue;
 		}
+		max_block_number = MAX(max_block_number, (*blocks)->data->number);
 		blocks = &(*blocks)->next;
+	}
+
+	if (PRODUCE_PREVIOUS_NODE_BLOCK && bundle->protocol_version == 7 &&
+	    max_block_number < 255) {
+		struct bundle_block_list *const pnb_e = bundle7_previous_node_create_entry(
+			local_node_id
+		);
+
+		// NOTE: *blocks points at last entry now
+		if (pnb_e) {
+			// Assign block number
+			pnb_e->data->number = max_block_number + 1;
+			// Take over CRC type from payload block (we want to use the same type)
+			pnb_e->data->crc_type = bundle->payload_block->crc_type;
+			// Prepend block
+			pnb_e->next = bundle->blocks;
+			bundle->blocks = pnb_e;
+		}
 	}
 
 	const uint64_t dwell_time_ms = hal_time_get_timestamp_ms() -
@@ -106,7 +130,10 @@ static void cla_contact_tx_task(void *param)
 		struct bundle *const b = cmd.bundle;
 		const struct cla_vtable *const vtable = link->config->vtable;
 
-		prepare_bundle_for_forwarding(b);
+		prepare_bundle_for_forwarding(
+			b,
+			link->config->bundle_agent_interface->local_eid
+		);
 		LOGF_DEBUG(
 			"TX: Sending bundle %p via CLA %s",
 			b,

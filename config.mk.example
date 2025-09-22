@@ -162,6 +162,10 @@
 # into the bundle transmission queue.
 #CPPFLAGS += -DBUNDLE_SEND_TIMEOUT_MS=10
 
+# Produce (insert) "previous node" extension blocks for all BPv7 bundles.
+# Set to 1 by default as it is a "SHOULD" requirement in BPv7.
+#CPPFLAGS += -DBUNDLE7_TX_PRODUCE_PREVIOUS_NODE_BLOCK=0
+
 # Whether or not to close an active connection after the end of a contact.
 # Note that closure by the other peer may often not be recognized and, thus,
 # setting this to zero may lead to dead connections being used for some time.
