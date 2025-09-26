@@ -8,9 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Deprecated
+
+- AAPv1 will be removed in the future -- please use AAP 2.0
+
+
+## [v0.14.5] - 2025-09-26
+
 ### Added
 
-- Implement `ipn` scheme update (RFC 9758)
 - Implement a tool to inject bundles via MTCP (`tools/cla/mtcp_send_bundle.py`)
 - Enable the creation of BPv7 "Previous Node" extension blocks when the compile time option `BUNDLE7_TX_PRODUCE_PREVIOUS_NODE_BLOCK` is set to `1` (disabled by default).
 
@@ -18,12 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Change the default administrative record type code for [BIBE](https://datatracker.ietf.org/doc/html/draft-ietf-dtn-bibect-05) to `64443` (as per the newest draft), and allow for changing it using the `BIBE_AR_TYPE_CODE` compile-time option. This replaces the `BIBE_CL_DRAFT_1_COMPATIBILITY` option, which was setting the type code to `7` to enable ION interoperability.
 
-### Deprecated
 
-- AAPv1 will be removed in the future -- please use AAP 2.0
-
-
-## [v0.14.4] - 2025-07-22
+## [v0.14.4] - 2025-08-22
 
 ### Fixed
 
@@ -33,7 +35,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - All client-related headers for AAP 2.0 plus all Python libraries and tools are now available under the Apache 2.0 and BSD 3-clause licenses instead of AGPL v3. This ensures that there are no issues with commercial AAP 2.0 clients or derivatives.
-
 
 
 ## [v0.14.3] - 2025-07-25
@@ -352,7 +353,8 @@ This was the initial release of µPCN.
 - Test setup for running pre-defined test scenarios with TCP server
 
 
-[Unreleased]: https://gitlab.com/d3tn/ud3tn/-/compare/v0.14.4...HEAD
+[Unreleased]: https://gitlab.com/d3tn/ud3tn/-/compare/v0.14.5...HEAD
+[v0.14.5]: https://gitlab.com/d3tn/ud3tn/-/compare/v0.14.4...v0.14.5
 [v0.14.4]: https://gitlab.com/d3tn/ud3tn/-/compare/v0.14.3...v0.14.4
 [v0.14.3]: https://gitlab.com/d3tn/ud3tn/-/compare/v0.14.2...v0.14.3
 [v0.14.2]: https://gitlab.com/d3tn/ud3tn/-/compare/v0.14.1...v0.14.2
