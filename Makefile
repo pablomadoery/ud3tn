@@ -208,7 +208,7 @@ endif
 # uD3TN-Builds
 ###############################################################################
 
-.PHONY: posix posix-lib posix-all unittest-posix ccmds-posix
+.PHONY: posix posix-lib posix-all data-decoder unittest-posix ccmds-posix
 
 ifndef PLATFORM
 
@@ -221,11 +221,11 @@ posix-lib:
 posix-all:
 	@$(MAKE) PLATFORM=posix posix posix-lib
 
-unittest-posix:
-	@$(MAKE) PLATFORM=posix unittest-posix
-
 data-decoder:
 	@$(MAKE) PLATFORM=posix data-decoder
+
+unittest-posix:
+	@$(MAKE) PLATFORM=posix unittest-posix
 
 ccmds-posix:
 	@$(MAKE) PLATFORM=posix build/posix/compile_commands.json
