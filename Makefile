@@ -208,7 +208,7 @@ endif
 # uD3TN-Builds
 ###############################################################################
 
-.PHONY: posix posix-lib posix-all data-decoder unittest-posix ccmds-posix
+.PHONY: posix posix-lib posix-all data-decoder aap2sendfile aap2recvfile unittest-posix ccmds-posix
 
 ifndef PLATFORM
 
@@ -223,6 +223,12 @@ posix-all:
 
 data-decoder:
 	@$(MAKE) PLATFORM=posix data-decoder
+
+aap2recvfile:
+	@$(MAKE) PLATFORM=posix aap2recvfile
+
+aap2sendfile:
+	@$(MAKE) PLATFORM=posix aap2sendfile
 
 unittest-posix:
 	@$(MAKE) PLATFORM=posix unittest-posix
@@ -239,6 +245,8 @@ posix: build/posix/ud3tn
 posix-lib: build/posix/libud3tn.so build/posix/libud3tn.a
 posix-all: posix posix-lib
 data-decoder: build/posix/ud3tndecode
+aap2sendfile: build/posix/aap2sendfile
+aap2recvfile: build/posix/aap2recvfile
 unittest-posix: build/posix/testud3tn
 ccmds-posix: build/posix/compile_commands.json
 
