@@ -160,17 +160,17 @@ struct aap2_client *aap2_client_open_socket(const char *sock_path, uint64_t time
 	struct sockaddr_un addr = {
 		.sun_family = AF_UNIX,
 	};
-	const int rv1 = snprintf(
+	const int path_printed_chars = snprintf(
 		addr.sun_path,
 		sizeof(addr.sun_path),
 		"%s",
 		sock_path
 	);
 
-	if (rv1 <= 0 || (unsigned int)rv1 > sizeof(addr.sun_path)) {
+	if (path_printed_chars <= 0 || (unsigned int)path_printed_chars > sizeof(addr.sun_path)) {
 		LOGF_WARN(
 			"AAP2Client: Invalid socket path; len = %d, maxlen = %zu",
-			rv1,
+			path_printed_chars,
 			sizeof(addr.sun_path)
 		);
 		return NULL;
