@@ -11,7 +11,7 @@
 
 #include <stdlib.h>
 
-struct bundle_block_list *bundle7_previous_node_create_entry(const char *local_node_id)
+struct bundle_block_list *bundle7_previous_node_create_entry(const struct eid local_node_id)
 {
 	struct bundle_block *const prev_node = bundle_block_create(
 		BUNDLE_BLOCK_TYPE_PREVIOUS_NODE
@@ -52,10 +52,9 @@ struct bundle_block_list *bundle7_previous_node_create_entry(const char *local_n
 	return bbl_entry;
 }
 
-size_t bundle7_previous_node_serialize(const char *previous_node, uint8_t *buffer, size_t length)
+size_t bundle7_previous_node_serialize(const struct eid previous_node,
+				       uint8_t *buffer, size_t length)
 {
-	ASSERT(validate_eid(previous_node) == UD3TN_OK);
-
 	const int len = bundle7_eid_serialize(previous_node, buffer, length);
 
 	if (len < 0)

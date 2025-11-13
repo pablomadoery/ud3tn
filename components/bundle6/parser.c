@@ -121,18 +121,19 @@ static inline void bundle6_parser_end_block(struct bundle6_parser *state)
 	state->current_block_entry = &(*state->current_block_entry)->next;
 }
 
-static char *bundle6_read_eid(const char *dict, const size_t dict_len,
+static struct eid bundle6_read_eid(const char *dict, const size_t dict_len,
 			      struct bundle6_eid_reference ref)
 {
 	if (ref.scheme_offset >= dict_len || ref.ssp_offset >= dict_len)
-		return NULL;
+		return eid_get_invalid();
 
 	size_t scheme_len = strlen(&dict[ref.scheme_offset]);
 	size_t ssp_len = strlen(&dict[ref.ssp_offset]);
-	char *eid = malloc(scheme_len + ssp_len + 2);
+	char *const eid = malloc(scheme_len + ssp_len + 2);
+	struct eid eid_struct = eid_get_invalid();
 
 	if (eid == NULL)
-		return NULL;
+		return eid_get_invalid();
 	if (ref.scheme_offset + scheme_len > dict_len)
 		goto fail;
 	if (strchr(&dict[ref.scheme_offset], ':') != NULL)
@@ -143,46 +144,24 @@ static char *bundle6_read_eid(const char *dict, const size_t dict_len,
 		goto fail;
 	memcpy(&eid[scheme_len + 1], &dict[ref.ssp_offset], ssp_len);
 	eid[scheme_len + ssp_len + 1] = 0;
-
-	return eid;
+	eid_struct = eid_from_string(eid);
 fail:
 	free(eid);
-	return NULL;
+	return eid_struct;
 }
 
-static inline size_t decimal_digits(uint64_t number)
-{
-	size_t digits = 0;
-
-	if (number == 0)
-		return 1;
-	while (number != 0) {
-		digits++;
-		number /= 10;
-	}
-	return digits;
-}
-
-static char *bundle6_create_eid_cbhe(const struct bundle6_eid_reference ref)
+static struct eid bundle6_create_eid_cbhe(const struct bundle6_eid_reference ref)
 {
 	if (ref.scheme_offset == 0 || ref.ssp_offset == 0)
-		return strdup("dtn:none");
+		return eid_get_null();
 
-	// "ipn:" + nodenum + "." + servicenum + "\0"
-	const size_t length = 4
-			+ decimal_digits(ref.scheme_offset)
-			+ 1
-			+ decimal_digits(ref.ssp_offset)
-			+ 1;
-	char *const eid = malloc(length);
-
-	if (eid == NULL)
-		return NULL;
-
-	snprintf(eid, length, "ipn:%" PRIu64 ".%" PRIu64,
-		 ref.scheme_offset, ref.ssp_offset);
-
-	return eid;
+	return (struct eid){
+		.scheme = EID_SCHEME_IPN,
+		.ipn_eid = (struct ipn_eid){
+			.node_number = ref.scheme_offset,
+			.service_number = ref.ssp_offset,
+		},
+	};
 }
 
 static inline void bundle6_parser_send_bundle(struct bundle6_parser *state)
@@ -266,15 +245,6 @@ static inline void bundle6_parser_next(struct bundle6_parser *state)
 				bundle6_create_eid_cbhe(
 					state->custodian_eidref
 				);
-
-			if (state->bundle->source == NULL ||
-					state->bundle->destination == NULL ||
-					state->bundle->report_to == NULL ||
-					state->bundle->current_custodian == NULL
-			) {
-				state->basedata->status = PARSER_STATUS_ERROR;
-				break;
-			}
 
 			// CBHE = no dict -> skip through!
 			if (bundle_is_fragmented(state->bundle)) {
@@ -521,10 +491,10 @@ static void bundle6_parser_read_byte(struct bundle6_parser *state,
 				state->dict, state->dict_length,
 				state->custodian_eidref
 			);
-			if (state->bundle->source == NULL ||
-			    state->bundle->destination == NULL ||
-			    state->bundle->report_to == NULL ||
-			    state->bundle->current_custodian == NULL) {
+			if (eid_is_error(state->bundle->source) ||
+			    eid_is_error(state->bundle->destination) ||
+			    eid_is_error(state->bundle->report_to) ||
+			    eid_is_error(state->bundle->current_custodian)) {
 				state->basedata->status = PARSER_STATUS_ERROR;
 				break;
 			}
@@ -597,8 +567,9 @@ static void bundle6_parser_read_byte(struct bundle6_parser *state,
 			      &state->cur_eidref.ssp_offset, byte);
 		if (bundle6_parser_wait_for_sdnv(
 				state, PARSER_STAGE_BLOCK_EID_REF_SCH)) {
-			struct endpoint_list *entry = malloc(
-				sizeof(struct endpoint_list));
+
+			struct eid_list *entry = malloc(sizeof(struct eid_list));
+
 			if (entry == NULL) {
 				state->basedata->status = PARSER_STATUS_ERROR;
 				break;
@@ -622,7 +593,7 @@ static void bundle6_parser_read_byte(struct bundle6_parser *state,
 				->data->eid_refs = entry;
 			state->current_index++;
 
-			if (entry->eid == NULL)
+			if (eid_is_error(entry->eid))
 				state->basedata->status = PARSER_STATUS_ERROR;
 			else if (state->current_index == state->current_size)
 				state->next_stage =

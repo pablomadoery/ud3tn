@@ -38,6 +38,15 @@ static void print_usage_text(void);
 
 static void print_help_text(void);
 
+/*
+ * Processes local node IDs specified by users such that they have a
+ * consistent internal representation, e.g., by adding a trailing slash for
+ * dtn-scheme EIDs. After pre-processing, the string is validated, normalized,
+ * and converted to an EID structure. Then, the administrative-endpoint node ID
+ * is derived from it.
+ */
+static struct eid process_local_node_id(const char *const eid_str);
+
 const struct ud3tn_cmdline_options *parse_cmdline(int argc, char *argv[])
 {
 	// For now, we use a global variable. (Because why not?)
@@ -46,8 +55,8 @@ const struct ud3tn_cmdline_options *parse_cmdline(int argc, char *argv[])
 	int opt;
 
 	// If we override sth., first deallocate
-	if (result->eid)
-		free(result->eid);
+	if (!eid_is_error(result->node_id))
+		eid_free(result->node_id);
 	if (result->cla_options)
 		free(result->cla_options);
 
@@ -69,7 +78,7 @@ const struct ud3tn_cmdline_options *parse_cmdline(int argc, char *argv[])
 	// The following values cannot be 0
 	result->mbs = 0;
 	// The strings are set afterwards if not provided as an option
-	result->eid = NULL;
+	result->node_id = eid_get_invalid();
 	result->cla_options = NULL;
 
 	const char *GETOPT_SHORTOPTS = ":a:A:b:c:e:l:L:m:p:P:s:S:x:rRhud";
@@ -114,12 +123,11 @@ const struct ud3tn_cmdline_options *parse_cmdline(int argc, char *argv[])
 			result->external_dispatch = true;
 			break;
 		case 'e':
-			if (!optarg || validate_local_eid(optarg) != UD3TN_OK ||
-					strcmp("dtn:none", optarg) == 0) {
+			result->node_id = process_local_node_id(optarg);
+			if (eid_is_error(result->node_id)) {
 				LOG_ERROR("Invalid node ID provided!");
 				return NULL;
 			}
-			result->eid = preprocess_local_eid(optarg);
 			break;
 		case 'h':
 			print_help_text();
@@ -253,8 +261,9 @@ finish:
 		result->aap2_node = strdup(DEFAULT_AAP2_NODE);
 	}
 
-	if (!result->eid)
-		result->eid = strdup(DEFAULT_NODE_ID);
+	if (eid_is_error(result->node_id))
+		result->node_id = eid_from_string(DEFAULT_NODE_ID);
+	ASSERT(!eid_is_error(result->node_id)); // wrong value for compile-time constant?
 	if (!result->cla_options)
 		result->cla_options = strdup(DEFAULT_CLA_OPTIONS);
 
@@ -371,4 +380,17 @@ static void print_help_text(void)
 		"Please report bugs to <contact@d3tn.com>.\n";
 
 	hal_io_message_printf("%s", help_text);
+}
+
+static struct eid process_local_node_id(const char *const eid_str)
+{
+	if (!eid_str)
+		return eid_get_invalid();
+
+	const struct eid eid_struct = eid_from_string(eid_str);
+	const struct eid eid_admin_ep = eid_get_admin_endpoint(eid_struct);
+
+	eid_free(eid_struct);
+
+	return eid_admin_ep;
 }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
 #include "ud3tn/bundle.h"
+#include "ud3tn/eid.h"
 #include "ud3tn/parser.h"
 #include "ud3tn/report_manager.h"
 
@@ -15,7 +16,7 @@
 struct bundle *generate_status_report(
 	const struct bundle * const bundle,
 	const struct bundle_status_report *report,
-	const char *local_eid)
+	const struct eid local_eid)
 {
 	switch (bundle->protocol_version) {
 	// RFC 5050
@@ -43,7 +44,7 @@ struct bundle *generate_status_report(
 struct bundle_list *generate_custody_signal(
 	const struct bundle * const bundle,
 	const struct bundle_custody_signal *signal,
-	const char *local_eid)
+	const struct eid local_eid)
 {
 	struct bundle *signal_bundle;
 
@@ -86,7 +87,7 @@ void free_administrative_record(struct bundle_administrative_record *record)
 		free(record->custody_signal);
 		free(record->status_report);
 		free(record->bpdu);
-		free(record->bundle_source_eid);
+		eid_free(record->bundle_source_eid);
 		free(record);
 	}
 }

@@ -5,6 +5,7 @@
 #include "ud3tn/fib.h"
 
 #include "testud3tn_unity.h"
+#include "testud3tn_eid_helpers.h"
 
 #include <stdlib.h>
 
@@ -24,8 +25,8 @@ TEST_GROUP(agent_manager);
 
 TEST_SETUP(agent_manager)
 {
-	am = agent_manager_create("dtn://ud3tn.dtn/", ADM_SECRET);
-	am2 = agent_manager_create("ipn:1.0", ADM_SECRET);
+	am = agent_manager_create(EID_DTN_UD3TN, ADM_SECRET);
+	am2 = agent_manager_create(EID_IPN_10, ADM_SECRET);
 	test_ptr1 = malloc(1);
 	test_ptr2 = malloc(1);
 	test_ptr3 = malloc(1);
@@ -50,21 +51,20 @@ TEST(agent_manager, create_free)
 
 	TEST_ASSERT_NOT_NULL(am);
 	TEST_ASSERT_NOT_NULL(am2);
-	TEST_ASSERT_NULL(agent_manager_create(NULL, ADM_SECRET));
-	TEST_ASSERT_NULL(agent_manager_create("", ADM_SECRET));
-	TEST_ASSERT_NULL(agent_manager_create("dtn", ADM_SECRET));
-	TEST_ASSERT_NULL(agent_manager_create("https://ud3tn.dtn", ADM_SECRET));
-	am_test = agent_manager_create("ipn:1.0", ADM_SECRET);
+	TEST_ASSERT_NULL(agent_manager_create(EID_INVALID, ADM_SECRET));
+	TEST_ASSERT_NULL(agent_manager_create(EID_NULL_DTN, ADM_SECRET));
+	TEST_ASSERT_NULL(agent_manager_create(EID_NULL_IPN, ADM_SECRET));
+	am_test = agent_manager_create(EID_IPN_10, ADM_SECRET);
 	TEST_ASSERT_NOT_NULL(am_test);
 	agent_manager_free(am_test);
-	am_test = agent_manager_create("ipn:1.0", NULL);
+	am_test = agent_manager_create(EID_IPN_10, NULL);
 	if (IS_DEBUG_BUILD) {
 		TEST_ASSERT_NOT_NULL(am_test);
 		agent_manager_free(am_test);
 	} else {
 		TEST_ASSERT_NULL(am_test);
 	}
-	am_test = agent_manager_create("ipn:1.0", NULL);
+	am_test = agent_manager_create(EID_IPN_10, NULL);
 	if (IS_DEBUG_BUILD) {
 		TEST_ASSERT_NOT_NULL(am_test);
 		agent_manager_free(am_test);
@@ -72,7 +72,7 @@ TEST(agent_manager, create_free)
 		TEST_ASSERT_NULL(am_test);
 	}
 	TEST_ASSERT_GREATER_OR_EQUAL(1, AAP2_MINIMUM_PRE_SHARED_SECRET_LENGTH);
-	am_test = agent_manager_create("ipn:1.0", "a");
+	am_test = agent_manager_create(EID_IPN_10, "a");
 	if (IS_DEBUG_BUILD) {
 		TEST_ASSERT_NOT_NULL(am_test);
 		agent_manager_free(am_test);

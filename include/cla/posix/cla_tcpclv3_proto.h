@@ -4,6 +4,7 @@
 
 #include "bundle6/sdnv.h"
 
+#include "ud3tn/eid.h"
 #include "ud3tn/parser.h"
 
 #include <stddef.h>
@@ -39,7 +40,7 @@ struct tcpclv3_parser {
 // HANDSHAKE
 
 char *cla_tcpclv3_generate_contact_header(
-	const char *const local_eid, size_t *len);
+	const struct eid local_admin_endpoint, size_t *len);
 
 // SERIALIZER
 

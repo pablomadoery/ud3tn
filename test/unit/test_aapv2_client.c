@@ -40,6 +40,10 @@ TEST(aapv2_client, aap2_client_get_eid_for_agent)
 		"dtn://node/svc",
 		aap2_client_get_eid_for_agent("dtn://node/xyz", "svc")
 	);
+	assert_and_free_str_eq(
+		"dtn://node/svc",
+		aap2_client_get_eid_for_agent("dtn://node/~group", "svc")
+	);
 
 	// Valid IPN
 	assert_and_free_str_eq("ipn:42.7", aap2_client_get_eid_for_agent("ipn:42.0", "7"));
@@ -50,7 +54,6 @@ TEST(aapv2_client, aap2_client_get_eid_for_agent)
 	TEST_ASSERT_NULL(aap2_client_get_eid_for_agent(NULL, "svc"));
 	TEST_ASSERT_NULL(aap2_client_get_eid_for_agent("dtn://node/", NULL));
 	TEST_ASSERT_NULL(aap2_client_get_eid_for_agent("dtn:none", "svc"));
-	TEST_ASSERT_NULL(aap2_client_get_eid_for_agent("dtn://node/~group", "svc"));
 	TEST_ASSERT_NULL(aap2_client_get_eid_for_agent("dtn://node/", "bad agent"));
 	TEST_ASSERT_NULL(aap2_client_get_eid_for_agent("ipn:12.0", ""));
 	TEST_ASSERT_NULL(aap2_client_get_eid_for_agent("ipn:12.0", "abc"));

@@ -192,9 +192,8 @@ static void rx_callback(
 	struct router_agent_params *const ra_param = param;
 
 	if (!ra_param->allow_remote_configuration && !data.bdm_auth_validated) {
-		LOGF_DEBUG(
-			"RouterAgent: Dropped unauthorized config message from \"%s\"",
-			data.source
+		LOG_DEBUG(
+			"RouterAgent: Dropped unauthorized config message"
 		);
 		bundle_adu_free_members(data);
 		return;
@@ -208,9 +207,8 @@ static void rx_callback(
 		cmd = parse_json_command((char *)data.payload, data.length);
 
 		if (!cmd) {
-			LOGF_DEBUG(
-				"RouterAgent: Dropped invalid JSON config message from \"%s\"",
-				data.source
+			LOG_DEBUG(
+				"RouterAgent: Dropped invalid JSON config message"
 			);
 			bundle_adu_free_members(data);
 			return;
@@ -224,9 +222,8 @@ static void rx_callback(
 		);
 
 		if (parser.basedata->status != PARSER_STATUS_DONE) {
-			LOGF_DEBUG(
-				"RouterAgent: Dropped invalid config message from \"%s\"",
-				data.source
+			LOG_DEBUG(
+				"RouterAgent: Dropped invalid config message"
 			);
 			config_parser_reset(&parser);
 			bundle_adu_free_members(data);
@@ -507,7 +504,7 @@ int compat_router_agent_setup(
 	bool allow_remote_configuration,
 	const char *aap2_admin_secret)
 {
-	const int is_ipn = get_eid_scheme(bai->local_eid) == EID_SCHEME_IPN;
+	const bool is_ipn = bai->local_admin_endpoint.scheme == EID_SCHEME_IPN;
 	struct router_agent_params *const ra_param = malloc(
 		sizeof(struct router_agent_params)
 	);

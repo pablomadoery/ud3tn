@@ -38,10 +38,14 @@ enum ud3tn_result bundle6_serialize(
 	struct bundle6_dict_descriptor *dict_desc = bundle6_calculate_dict(
 		bundle
 	);
+
+	if (dict_desc == NULL)
+		return UD3TN_FAIL;
+
 	char *dict = malloc(dict_desc->dict_length_bytes);
 
 	if (dict == NULL) {
-		free(dict_desc);
+		bundle6_free_dict_descriptor(dict_desc);
 		return UD3TN_FAIL;
 	}
 
@@ -100,7 +104,7 @@ enum ud3tn_result bundle6_serialize(
 
 	/* Serialize bundle blocks */
 	struct bundle_block_list *cur_entry = bundle->blocks;
-	struct endpoint_list *cur_ref;
+	struct eid_list *cur_ref;
 	int eid_idx = 0;
 
 	while (ok && cur_entry != NULL) {
@@ -132,6 +136,6 @@ enum ud3tn_result bundle6_serialize(
 	}
 
 	free(dict);
-	free(dict_desc);
+	bundle6_free_dict_descriptor(dict_desc);
 	return ok ? UD3TN_OK : UD3TN_FAIL;
 }

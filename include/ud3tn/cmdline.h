@@ -2,6 +2,8 @@
 #ifndef CMDLINE_H_INCLUDED
 #define CMDLINE_H_INCLUDED
 
+#include "ud3tn/eid.h"
+
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -68,7 +70,7 @@
 #endif // DEFAULT_LOG_LEVEL
 
 struct ud3tn_cmdline_options {
-	char *eid; // e.g.: dtn://ud3tn.dtn/
+	struct eid node_id; // e.g.: dtn://ud3tn.dtn/
 	char *cla_options; // e.g.: tcpspp:*,3333,false,1;tcpcl:*,4356
 	char *aap_socket; // e.g.: /tmp/ud3tn.socket
 	char *aap_node; // e.g.: 127.0.0.1

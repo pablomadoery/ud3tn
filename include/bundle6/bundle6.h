@@ -26,7 +26,7 @@ struct bundle6_eid_reference {
 };
 
 struct bundle6_eid_info {
-	const char *str_ptr;
+	char *str_ptr;
 	const char *ssp_ptr;
 	uint64_t dict_scheme_offset;
 	uint64_t dict_ssp_offset;
@@ -53,7 +53,8 @@ void bundle6_serialize_dictionary(char *buf,
 // Bundle and block sizes
 // ----------------------
 
-struct bundle6_dict_descriptor *bundle6_calculate_dict(struct bundle *bundle);
+struct bundle6_dict_descriptor *bundle6_calculate_dict(const struct bundle *bundle);
+void bundle6_free_dict_descriptor(struct bundle6_dict_descriptor *const ddesc);
 void bundle6_recalculate_header_length(struct bundle *bundle);
 size_t bundle6_get_serialized_size(struct bundle *bundle);
 

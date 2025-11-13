@@ -6,6 +6,7 @@
 #include "platform/hal_time.h"
 
 #include "testud3tn_unity.h"
+#include "testud3tn_eid_helpers.h"
 
 #include <string.h>
 #include <stdlib.h>
@@ -32,7 +33,7 @@ TEST(bundle6Create, create_bundle)
 
 	struct bundle *b = bundle6_create_local(
 		payload, sizeof(test_payload),
-		"dtn:sourceeid", "dtn:desteid", NULL,
+		EID_DTN_UD3TN_AGENT, EID_DTN_UD3TN_AGENT2, EID_NULL_DTN,
 		creation_timestamp_ms, 1, 42000,
 		BUNDLE_FLAG_REPORT_DELIVERY);
 
@@ -60,14 +61,14 @@ TEST(bundle6Create, create_bundle)
 	TEST_ASSERT_EQUAL(42000, b->lifetime_ms);
 	TEST_ASSERT_NOT_EQUAL(0, b->primary_block_length);
 
-	TEST_ASSERT_NOT_NULL(b->source);
-	TEST_ASSERT_EQUAL_STRING("dtn:sourceeid", b->source);
-	TEST_ASSERT_NOT_NULL(b->destination);
-	TEST_ASSERT_EQUAL_STRING("dtn:desteid", b->destination);
-	TEST_ASSERT_NOT_NULL(b->report_to);
-	TEST_ASSERT_EQUAL_STRING("dtn:none", b->report_to);
-	TEST_ASSERT_NOT_NULL(b->current_custodian);
-	TEST_ASSERT_EQUAL_STRING("dtn:none", b->current_custodian);
+	TEST_ASSERT_FALSE(eid_is_error(b->source));
+	TEST_ASSERT(eid_eq(EID_DTN_UD3TN_AGENT, b->source));
+	TEST_ASSERT_FALSE(eid_is_error(b->destination));
+	TEST_ASSERT(eid_eq(EID_DTN_UD3TN_AGENT2, b->destination));
+	TEST_ASSERT_FALSE(eid_is_error(b->report_to));
+	TEST_ASSERT(eid_eq(EID_NULL_DTN, b->report_to));
+	TEST_ASSERT_FALSE(eid_is_error(b->current_custodian));
+	TEST_ASSERT(eid_eq(EID_NULL_DTN, b->current_custodian));
 
 	bundle_free(b);
 }
@@ -77,12 +78,17 @@ TEST(bundle6Create, fail_bundle_creation)
 	// NOTE that bundle6_create_local takes over freeing the payload!
 	TEST_ASSERT_NULL(bundle6_create_local(
 		malloc(1), 1,
-		"dtnsource", "dtn:dest", NULL,
+		EID_INVALID, EID_DTN_UD3TN_AGENT2, EID_NULL_DTN,
 		hal_time_get_timestamp_ms(), 1, 42, 0
 	));
 	TEST_ASSERT_NULL(bundle6_create_local(
 		malloc(1), 1,
-		"dtn:source", "dtndest", NULL,
+		EID_DTN_UD3TN_AGENT, EID_INVALID, EID_NULL_DTN,
+		hal_time_get_timestamp_ms(), 1, 42, 0
+	));
+	TEST_ASSERT_NULL(bundle6_create_local(
+		malloc(1), 1,
+		EID_DTN_UD3TN_AGENT, EID_DTN_UD3TN_AGENT2, EID_INVALID,
 		hal_time_get_timestamp_ms(), 1, 42, 0
 	));
 }

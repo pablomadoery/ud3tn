@@ -37,11 +37,15 @@ static void bundle_send(struct bundle *bundle, void *param)
 		return;
 	}
 
+	bundle->destination_str = eid_to_string(bundle->destination);
+	bundle->source_str = eid_to_string(bundle->source);
+	bundle->report_to_str = eid_to_string(bundle->report_to);
+
 	LOGF_DEBUG(
 		"CLA: Received new bundle %p from \"%s\" to \"%s\" via CLA %s",
 		bundle,
-		bundle->source,
-		bundle->destination,
+		bundle->source_str,
+		bundle->destination_str,
 		config->vtable->cla_name_get()
 	);
 

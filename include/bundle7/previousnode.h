@@ -17,7 +17,7 @@
  *                      Must be a valid node ID.
  * @return A bundle_block_list entry, or NULL on error.
  */
-struct bundle_block_list *bundle7_previous_node_create_entry(const char *local_node_id);
+struct bundle_block_list *bundle7_previous_node_create_entry(const struct eid local_node_id);
 
 /**
  * Generates the CBOR-encoded version of a Previous Node block and writes it
@@ -28,6 +28,7 @@ struct bundle_block_list *bundle7_previous_node_create_entry(const char *local_n
  * @param length Buffer length
  * @return Number of bytes written into buffer, zero on error
  */
-size_t bundle7_previous_node_serialize(const char *previous_node, uint8_t *buffer, size_t length);
+size_t bundle7_previous_node_serialize(const struct eid previous_node,
+				       uint8_t *buffer, size_t length);
 
 #endif // BUNDLE7_PREVIOUSNODE_H_INCLUDED

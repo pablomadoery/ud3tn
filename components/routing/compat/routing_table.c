@@ -84,6 +84,9 @@ struct node *routing_table_lookup_node(const char *eid)
 
 struct node_table_entry *routing_table_lookup_eid(const char *eid)
 {
+	if (!eid)
+		return NULL;
+
 	return (struct node_table_entry *)htab_get(&eid_table, eid);
 }
 

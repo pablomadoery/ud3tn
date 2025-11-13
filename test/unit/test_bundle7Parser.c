@@ -5,16 +5,17 @@
  * Raw CBOR data is loaded from "test_bundle7Data.c".
  */
 
+#include "bundle7/bundle_age.h"
 #include "bundle7/eid.h"
+#include "bundle7/hopcount.h"
 #include "bundle7/parser.h"
 #include "bundle7/reports.h"
-#include "bundle7/hopcount.h"
-#include "bundle7/bundle_age.h"
 
 #include "ud3tn/bundle.h"
 #include "ud3tn/report_manager.h"
 
 #include "testud3tn_unity.h"
+#include "testud3tn_eid_helpers.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -51,8 +52,8 @@ TEST_TEAR_DOWN(bundle7Parser)
 
 TEST(bundle7Parser, eid_parser)
 {
-	char *eid;
-	const uint8_t sat_1[] = { 0x82, 0x01, 0x64, 0x53, 0x41, 0x54, 0x31 };
+	struct eid eid;
+	const uint8_t sat_1[] = { 0x82, 0x01, 0x64, 0x2f, 0x2f, 0x54, 0x31 };
 	const uint8_t ipn[] = { 0x82, 0x02, 0x82, 0x18, 0x2a, 0x18, 0x48 };
 	const uint8_t ipn2[] = { 0x82, 0x02, 0x82, 0x18, 0x2a, 0x00 };
 	const uint8_t ipn3[] = { 0x82, 0x02, 0x82, 0x00, 0x00};
@@ -64,31 +65,40 @@ TEST(bundle7Parser, eid_parser)
 	const uint8_t none[] = { 0x82, 0x01, 0x00 };
 
 	eid = bundle7_eid_parse(sat_1, sizeof(sat_1));
-	TEST_ASSERT_NOT_NULL(eid);
-	TEST_ASSERT_EQUAL_STRING("dtn:SAT1", eid);
+	TEST_ASSERT_FALSE(eid_is_error(eid));
+	TEST_ASSERT(eid_eq(EID_DTN("dtn://T1"), eid));
+	eid_free(eid);
 
 	eid = bundle7_eid_parse(ipn, sizeof(ipn));
-	TEST_ASSERT_NOT_NULL(eid);
-	TEST_ASSERT_EQUAL_STRING("ipn:42.72", eid);
+	TEST_ASSERT_FALSE(eid_is_error(eid));
+	TEST_ASSERT(eid_eq(EID_IPN_S("ipn:42.72"), eid));
+	eid_free(eid);
 
 	eid = bundle7_eid_parse(ipn2, sizeof(ipn2));
-	TEST_ASSERT_NOT_NULL(eid);
-	TEST_ASSERT_EQUAL_STRING("ipn:42.0", eid);
+	TEST_ASSERT_FALSE(eid_is_error(eid));
+	TEST_ASSERT(eid_eq(EID_IPN_S("ipn:42.0"), eid));
+	eid_free(eid);
 
 	eid = bundle7_eid_parse(ipn3, sizeof(ipn3));
-	TEST_ASSERT_NOT_NULL(eid);
-	TEST_ASSERT_EQUAL_STRING("ipn:0.0", eid);
+	TEST_ASSERT_FALSE(eid_is_error(eid));
+	TEST_ASSERT(eid_is_null(eid));
+	TEST_ASSERT(eid_eq(EID_IPN_S("ipn:0.0"), eid));
+	TEST_ASSERT(eid_eq(EID_NULL_DTN, eid));
+	TEST_ASSERT(eid_eq(EID_NULL_IPN, eid));
+	eid_free(eid);
 
 	eid = bundle7_eid_parse(ipn4, sizeof(ipn4));
-	TEST_ASSERT_NOT_NULL(eid);
-	TEST_ASSERT_EQUAL_STRING(
-		"ipn:18446744073709551615.18446744073709551615",
-		eid
-	);
+	TEST_ASSERT_FALSE(eid_is_error(eid));
+	TEST_ASSERT(eid_eq(EID_IPN_S("ipn:18446744073709551615.18446744073709551615"), eid));
+	eid_free(eid);
 
 	eid = bundle7_eid_parse(none, sizeof(none));
-	TEST_ASSERT_NOT_NULL(eid);
-	TEST_ASSERT_EQUAL_STRING("dtn:none", eid);
+	TEST_ASSERT_FALSE(eid_is_error(eid));
+	TEST_ASSERT(eid_is_null(eid));
+	TEST_ASSERT(eid_eq(EID_IPN_S("ipn:0.0"), eid));
+	TEST_ASSERT(eid_eq(EID_NULL_DTN, eid));
+	TEST_ASSERT(eid_eq(EID_NULL_IPN, eid));
+	eid_free(eid);
 }
 
 static void parse_bundle_chunked(const size_t chunk_size)
@@ -284,7 +294,7 @@ TEST(bundle7Parser, crc16_verification)
 	TEST_ASSERT_NULL(state.bundle);
 	TEST_ASSERT_NOT_NULL(bundle);
 
-	TEST_ASSERT_EQUAL(bundle->crc.checksum, 0x7123);
+	TEST_ASSERT_EQUAL(bundle->crc.checksum, 0xb196);
 
 	// Clear bundle
 	bundle_free(bundle);
@@ -345,7 +355,7 @@ TEST(bundle7Parser, crc32_verification)
 	TEST_ASSERT_NULL(state.bundle);
 	TEST_ASSERT_NOT_NULL(bundle);
 
-	TEST_ASSERT_EQUAL(bundle->crc.checksum, 0x9542defd);
+	TEST_ASSERT_EQUAL(bundle->crc.checksum, 0xb05c7c1e);
 
 	// Clear bundle
 	bundle_free(bundle);

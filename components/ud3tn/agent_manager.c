@@ -43,17 +43,15 @@ struct agent_manager {
 	struct agent_list *bdm_sub_entry_node;
 	struct agent_list *bdm_rpc_entry_node;
 
-	char *local_nid;
-	enum eid_scheme local_eid_scheme;
+	struct eid local_admin_endpoint;
 	char *adm_secret;
 	agent_no_t next_agent_no;
 };
 
-struct agent_manager *agent_manager_create(const char *const local_nid,
+struct agent_manager *agent_manager_create(const struct eid local_admin_endpoint,
 					   const char *const adm_secret)
 {
-	if (!local_nid || strlen(local_nid) <= 3 ||
-	    get_eid_scheme(local_nid) == EID_SCHEME_UNKNOWN) {
+	if (eid_is_error(local_admin_endpoint) || eid_is_null(local_admin_endpoint)) {
 		LOG_ERROR("AgentManager: Invalid local node ID specified, abort!");
 		return NULL;
 	}
@@ -79,12 +77,11 @@ struct agent_manager *agent_manager_create(const char *const local_nid,
 		LOG_ERROR("AgentManager: Allocation failed!");
 		return NULL;
 	}
-	am->local_nid = strdup(local_nid);
-	am->local_eid_scheme = get_eid_scheme(local_nid);
+	am->local_admin_endpoint = eid_dup(local_admin_endpoint);
 	am->adm_secret = adm_secret ? strdup(adm_secret) : NULL;
-	if (!am->local_nid || (adm_secret && !am->adm_secret)) {
+	if (eid_is_error(am->local_admin_endpoint) || (adm_secret && !am->adm_secret)) {
 		LOG_ERROR("AgentManager: Allocation failed!");
-		free(am->local_nid);
+		eid_free(am->local_admin_endpoint);
 		free(am->adm_secret);
 		free(am);
 		return NULL;
@@ -120,8 +117,8 @@ void agent_manager_free(struct agent_manager *am)
 	agent_list_free(am->fib_rpc_entry_node);
 	agent_list_free(am->bdm_sub_entry_node);
 	agent_list_free(am->bdm_rpc_entry_node);
-	free((void *)am->local_nid);
-	free((void *)am->adm_secret);
+	eid_free(am->local_admin_endpoint);
+	free(am->adm_secret);
 	free(am);
 }
 
@@ -165,7 +162,7 @@ static int agent_register_trx(struct agent_manager *am, struct agent agent)
 		: &am->trx_sub_entry_node
 	);
 
-	if (am->local_eid_scheme == EID_SCHEME_IPN) {
+	if (am->local_admin_endpoint.scheme == EID_SCHEME_IPN) {
 		const char *end = parse_ipn_ull(agent.sink_identifier, NULL);
 
 		if (end == NULL || *end != '\0') {
@@ -228,7 +225,7 @@ static int agent_register_trx(struct agent_manager *am, struct agent agent)
 	}
 
 	LOGF_INFO(
-		"AgentManager: Agent for %s ADUs registered for sink \"%s\" with no. %llu",
+		"AgentManager: Agent for %s ADUs registered for sink_id %s with no. %llu",
 		agent.is_subscriber ? "receiving" : "sending",
 		agent.sink_identifier,
 		agent.agent_no
@@ -391,7 +388,7 @@ agent_no_t agent_forward(struct agent_manager *am, const char *sink_identifier,
 
 	if (ag_ptr == NULL) {
 		LOGF_DEBUG(
-			"AgentManager: No agent registered for identifier \"%s\"!",
+			"AgentManager: No agent registered for sink_id %s!",
 			sink_identifier
 		);
 		bundle_adu_free_members(data);
@@ -400,7 +397,7 @@ agent_no_t agent_forward(struct agent_manager *am, const char *sink_identifier,
 
 	if (ag_ptr->trx_callback == NULL) {
 		LOGF_WARN(
-			"AgentManager: Agent \"%s\" registered, but invalid (null) TRX callback function!",
+			"AgentManager: sink_id %s registered, but invalid (null) TRX callback function!",
 			sink_identifier
 		);
 		bundle_adu_free_members(data);

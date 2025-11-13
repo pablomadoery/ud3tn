@@ -14,64 +14,45 @@
 #include <string.h>
 
 struct bundle *agent_create_bundle(const uint8_t bp_version,
-	const char *local_eid, const char *sink_id, const char *destination,
+	const struct eid local_admin_endpoint, const char *sink_id, const struct eid destination,
 	const uint64_t creation_timestamp_ms, const uint64_t sequence_number,
 	const uint64_t lifetime_ms, void *payload, size_t payload_length,
 	enum bundle_proc_flags flags)
 {
-	const size_t local_eid_length = strlen(local_eid);
-	const size_t sink_length = strlen(sink_id);
-	char *source_eid = malloc(local_eid_length + sink_length + 2);
+	const struct eid source_eid = eid_get_agent_eid(local_admin_endpoint, sink_id);
 
-	if (source_eid == NULL) {
-		free(payload);
+	if (eid_is_error(source_eid))
 		return NULL;
-	}
-
-	memcpy(source_eid, local_eid, local_eid_length + 1); // include '\0'
-	if (get_eid_scheme(source_eid) == EID_SCHEME_IPN) {
-		char *const dot = strchr(source_eid, '.');
-
-		if (!dot) {
-			free(source_eid);
-			free(payload);
-			return NULL;
-		}
-		memcpy(&dot[1], sink_id, sink_length + 1);
-	} else {
-		memcpy(&source_eid[local_eid_length],
-		       sink_id, sink_length + 1);
-	}
 
 	struct bundle *result;
 
 	if (bp_version == 6)
 		result = bundle6_create_local(
-			payload, payload_length, source_eid, destination, NULL,
+			payload, payload_length, source_eid, destination, eid_get_null(),
 			creation_timestamp_ms, sequence_number,
 			lifetime_ms, flags);
 	else
 		result = bundle7_create_local(
-			payload, payload_length, source_eid, destination, NULL,
+			payload, payload_length, source_eid, destination, eid_get_null(),
 			creation_timestamp_ms, sequence_number,
 			lifetime_ms, flags);
 
-	free(source_eid);
+	eid_free(source_eid);
 
 	return result;
 }
 
 struct bundle *agent_create_forward_bundle_direct(
 	const struct bp_context *bundle_processor_context,
-	const char *local_eid,
-	const uint8_t bp_version, const char *sink_id, const char *destination,
+	const struct eid local_admin_endpoint,
+	const uint8_t bp_version, const char *sink_id, const struct eid destination,
 	const uint64_t creation_timestamp_s, const uint64_t sequence_number,
 	const uint64_t lifetime, void *payload, size_t payload_length,
 	enum bundle_proc_flags flags)
 {
 	struct bundle *bundle = agent_create_bundle(
 		bp_version,
-		local_eid,
+		local_admin_endpoint,
 		sink_id,
 		destination,
 		creation_timestamp_s,

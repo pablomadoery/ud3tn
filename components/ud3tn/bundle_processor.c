@@ -38,10 +38,8 @@ enum bundle_handling_result {
 
 struct bp_context {
 	struct agent_manager *agent_manager;
-	const char *local_eid;
-	char *local_eid_prefix;
+	const struct eid local_admin_endpoint;
 	uint64_t maximum_bundle_size_bytes;
-	bool local_eid_is_ipn;
 	bool status_reporting;
 
 	struct fib *fib;
@@ -104,9 +102,9 @@ static void bundle_deliver_local(
 static void bundle_deliver_local_direct(
 	const struct bp_context *const ctx, struct bundle *bundle);
 static void bundle_attempt_reassembly(
-	struct bp_context *const ctx, struct bundle *bundle);
+	struct bp_context *const ctx, struct bundle *bundle, const char *agent_id);
 static void bundle_deliver_adu(
-	const struct bp_context *const ctx, struct bundle_adu data);
+	const struct bp_context *const ctx, struct bundle_adu adu, const char *agent_id);
 static void bundle_delete(
 	const struct bp_context *const ctx,
 	struct bundle *bundle, enum bundle_status_report_reason reason);
@@ -114,8 +112,6 @@ static void bundle_discard(struct bundle *bundle);
 static void bundle_handle_custody_signal(
 	struct bundle_administrative_record *signal);
 static bool hop_count_validation(struct bundle *bundle);
-static const char *get_agent_id(
-	const struct bp_context *const ctx, const char *dest_eid);
 static bool bundle_record_add_and_check_known(
 	struct bp_context *const ctx, const struct bundle *bundle);
 static bool bundle_reassembled_is_known(
@@ -242,8 +238,7 @@ void bundle_processor_task(void * const param)
 	struct bundle_processor_signal signal;
 	struct bp_context ctx = {
 		.agent_manager = p->agent_manager,
-		.local_eid = p->local_eid,
-		.local_eid_prefix = NULL,
+		.local_admin_endpoint = p->local_admin_endpoint,
 		.maximum_bundle_size_bytes = p->maximum_bundle_size_bytes,
 		.status_reporting = p->status_reporting,
 		.reassembly_list = NULL,
@@ -253,35 +248,14 @@ void bundle_processor_task(void * const param)
 	ctx.fib = fib_alloc();
 	ASSERT(ctx.fib != NULL);
 
-	ASSERT(strlen(ctx.local_eid) > 3);
-
-	const enum eid_scheme local_eid_scheme = get_eid_scheme(ctx.local_eid);
-
-	ctx.local_eid_prefix = get_node_id_prefix(ctx.local_eid);
-	if (ctx.local_eid_prefix == NULL) {
-		LOG_ERROR("BundleProcessor: Cannot derive local EID prefix, abort.");
-		abort();
-	}
-
-	if (local_eid_scheme == EID_SCHEME_IPN) {
-		ctx.local_eid_is_ipn = true;
-	} else if (local_eid_scheme == EID_SCHEME_DTN) {
-		const size_t len = strlen(ctx.local_eid_prefix);
-
-		// remove slash if it is there to also match EIDs without it
-		if (ctx.local_eid_prefix[len - 1] == '/')
-			ctx.local_eid_prefix[len - 1] = '\0';
-	} else {
-		// bug
-		LOG_ERROR("BundleProcessor: Unknown/invalid local EID scheme!");
-		abort();
-	}
+	char *const local_admin_endpoint_str = eid_to_string(ctx.local_admin_endpoint);
 
 	LOGF_INFO(
 		"BundleProcessor: BPA initialized for \"%s\", status reports %s",
-		p->local_eid,
+		local_admin_endpoint_str,
 		p->status_reporting ? "enabled" : "disabled"
 	);
+	free(local_admin_endpoint_str);
 
 	for (;;) {
 		if (hal_queue_receive(p->signaling_queue, &signal,
@@ -316,7 +290,7 @@ static inline void handle_signal(
 		}
 		bundle->forwarding_refcount--;
 		LOGF_DEBUG(
-			"BundleProcessor: TX of bundle %p to %s via %s OK (-> %d references)",
+			"BundleProcessor: TX of bundle %p to \"%s\" via \"%s\" OK (-> %d references)",
 			bundle,
 			signal.peer_node_id,
 			signal.peer_cla_addr,
@@ -347,7 +321,7 @@ static inline void handle_signal(
 		}
 		bundle->forwarding_refcount--;
 		LOGF_DEBUG(
-			"BundleProcessor: TX of bundle %p to %s via %s FAILED (-> %d references)",
+			"BundleProcessor: TX of bundle %p to \"%s\" via \"%s\" FAILED (-> %d references)",
 			bundle,
 			signal.peer_node_id,
 			signal.peer_cla_addr,
@@ -547,7 +521,7 @@ void bundle_processor_execute_bdm_dispatch(
 
 			if (f == NULL) {
 				LOGF_DEBUG(
-					"BundleProcessor: Fragmentation failed for bundle %p to %s",
+					"BundleProcessor: Fragmentation failed for bundle %p to \"%s\"",
 					bundle,
 					nh.node_id
 				);
@@ -556,7 +530,7 @@ void bundle_processor_execute_bdm_dispatch(
 			}
 
 			LOGF_DEBUG(
-				"BundleProcessor: Created fragment %p for bundle %p [%llu, %llu], forwarding to %s",
+				"BundleProcessor: Created fragment %p for bundle %p [%llu, %llu], forwarding to \"%s\"",
 				f,
 				bundle,
 				frag_offset_rel,
@@ -758,10 +732,10 @@ static enum ud3tn_result bundle_dispatch(
 	struct bp_context *const ctx, struct bundle *bundle)
 {
 	LOGF_DEBUG(
-		"BundleProcessor: Dispatching bundle %p (from = %s, to = %s)",
+		"BundleProcessor: Dispatching bundle %p (from = \"%s\", to = \"%s\")",
 		bundle,
-		bundle->source,
-		bundle->destination
+		bundle->source_str,
+		bundle->destination_str
 	);
 	/* 5.3-1 */
 	if (bundle_endpoint_is_local(ctx, bundle)) {
@@ -776,10 +750,10 @@ static enum ud3tn_result bundle_dispatch_no_reassembly(
 	const struct bp_context *const ctx, struct bundle *bundle)
 {
 	LOGF_DEBUG(
-		"BundleProcessor: Dispatching bundle %p (from = %s, to = %s)",
+		"BundleProcessor: Dispatching bundle %p (from = \"%s\", to = \"%s\")",
 		bundle,
-		bundle->source,
-		bundle->destination
+		bundle->source_str,
+		bundle->destination_str
 	);
 	/* 5.3-1 */
 	if (bundle_endpoint_is_local(ctx, bundle)) {
@@ -796,28 +770,11 @@ enum ud3tn_result bundle_processor_bundle_dispatch(
 	return bundle_dispatch(bp_context, bundle);
 }
 
-static bool endpoint_is_local(
-	const struct bp_context *const ctx, const char *eid)
-{
-	const size_t local_len = strlen(ctx->local_eid_prefix);
-	const size_t dest_len = strlen(eid);
-
-	/* Compare EID _prefix_ with configured uD3TN EID */
-	return (
-		// For the memcmp to be safe, the tested EID has to be at
-		// least as long as the local EID.
-		dest_len >= local_len &&
-		// The prefix (the local EID) has to match the EID.
-		memcmp(ctx->local_eid_prefix, eid,
-		       local_len) == 0
-	);
-}
-
 /* 5.3-1 */
 static bool bundle_endpoint_is_local(
 	const struct bp_context *const ctx, const struct bundle *bundle)
 {
-	return endpoint_is_local(ctx, bundle->destination);
+	return eid_node_eq(ctx->local_admin_endpoint, bundle->destination);
 }
 
 /* 5.4 */
@@ -840,9 +797,12 @@ static enum ud3tn_result bundle_forward(
 
 	/* 5.4-2 */
 	// First, try to forward directly
-	char *const dst_node_id = get_node_id(bundle->destination);
+	struct eid dst_node_id = eid_get_admin_endpoint(bundle->destination);
+	char *const dst_node_id_str = eid_to_string(dst_node_id);
 	// NOTE: dst_node_id may be NULL
-	struct fib_entry *dst_entry = dst_node_id ? fib_lookup_node(ctx->fib, dst_node_id) : NULL;
+	struct fib_entry *dst_entry = (
+		dst_node_id_str ? fib_lookup_node(ctx->fib, dst_node_id_str) : NULL
+	);
 	int rv = -1;
 	enum bundle_dispatch_reason dr = DISPATCH_REASON_NO_FIB_ENTRY;
 
@@ -865,7 +825,7 @@ static enum ud3tn_result bundle_forward(
 			);
 
 		if (link && link->status == FIB_LINK_STATUS_UP) {
-			if (send_bundle(ctx, bundle, dst_node_id) == UD3TN_OK) {
+			if (send_bundle(ctx, bundle, dst_node_id_str) == UD3TN_OK) {
 				// ok, bundle was sent
 				rv = 0;
 			} else {
@@ -886,12 +846,16 @@ static enum ud3tn_result bundle_forward(
 			ctx
 		);
 
-	free(dst_node_id);
+	eid_free(dst_node_id);
+	free(dst_node_id_str);
 
 	// Could not dispatch externally
 	if (rv < 0) {
-		LOGF_DEBUG("BundleProcessor: BDM dispatch for bundle %p to \"%s\" failed.",
-		     bundle, bundle->destination);
+		LOGF_DEBUG(
+			"BundleProcessor: BDM dispatch for bundle %p to \"%s\" failed.",
+			bundle,
+			bundle->destination_str
+		);
 		bundle_forwarding_contraindicated(
 			ctx,
 			bundle,
@@ -1099,14 +1063,15 @@ static void bundle_deliver_local(
 		);
 	}
 
-	if (!HAS_FLAG(bundle->proc_flags, BUNDLE_FLAG_ADMINISTRATIVE_RECORD) &&
-			get_agent_id(ctx, bundle->destination) == NULL) {
+	char *const agent_id = eid_get_agent_id_str(bundle->destination);
+
+	if (!HAS_FLAG(bundle->proc_flags, BUNDLE_FLAG_ADMINISTRATIVE_RECORD) && agent_id == NULL) {
 		// If it is no admin. record and we have no agent to deliver
 		// it to, drop it.
 		LOGF_DEBUG(
-			"BundleProcessor: Received bundle not destined for any registered EID (from = %s, to = %s), dropping.",
-			bundle->source,
-			bundle->destination
+			"BundleProcessor: Received bundle not destined for any registered EID (from = \"%s\", to = \"%s\"), dropping.",
+			bundle->source_str,
+			bundle->destination_str
 		);
 		bundle_delete(
 			ctx,
@@ -1118,13 +1083,14 @@ static void bundle_deliver_local(
 
 	if (HAS_FLAG(bundle->proc_flags, BUNDLE_FLAG_IS_FRAGMENT)) {
 		bundle_add_rc(bundle, BUNDLE_RET_CONSTRAINT_REASSEMBLY_PENDING);
-		bundle_attempt_reassembly(ctx, bundle);
+		bundle_attempt_reassembly(ctx, bundle, agent_id);
 	} else {
 		struct bundle_adu adu = bundle_to_adu(bundle);
 
 		bundle_discard(bundle);
-		bundle_deliver_adu(ctx, adu);
+		bundle_deliver_adu(ctx, adu, agent_id);
 	}
+	free(agent_id);
 }
 static void bundle_deliver_local_direct(
 	const struct bp_context *const ctx, struct bundle *bundle)
@@ -1134,12 +1100,14 @@ static void bundle_deliver_local_direct(
 	// This function is for internal use and does not support fragments.
 	ASSERT(!HAS_FLAG(bundle->proc_flags, BUNDLE_FLAG_IS_FRAGMENT));
 
-	if (get_agent_id(ctx, bundle->destination) == NULL) {
+	char *const agent_id = eid_get_agent_id_str(bundle->destination);
+
+	if (agent_id == NULL) {
 		// If we have no agent to deliver it to, drop it.
 		LOGF_DEBUG(
-			"BundleProcessor: Received bundle not destined for any registered EID (from = %s, to = %s), dropping.",
-			bundle->source,
-			bundle->destination
+			"BundleProcessor: Received bundle not destined for any registered EID (from = \"%s\", to = \"%s\"), dropping.",
+			bundle->source_str,
+			bundle->destination_str
 		);
 		bundle_delete(
 			ctx,
@@ -1152,7 +1120,8 @@ static void bundle_deliver_local_direct(
 	struct bundle_adu adu = bundle_to_adu(bundle);
 
 	bundle_discard(bundle);
-	bundle_deliver_adu(ctx, adu);
+	bundle_deliver_adu(ctx, adu, agent_id);
+	free(agent_id);
 }
 
 static bool may_reassemble(const struct bundle *b1, const struct bundle *b2)
@@ -1160,7 +1129,7 @@ static bool may_reassemble(const struct bundle *b1, const struct bundle *b2)
 	return (
 		b1->creation_timestamp_ms == b2->creation_timestamp_ms &&
 		b1->sequence_number == b2->sequence_number &&
-		strcmp(b1->source, b2->source) == 0 // XXX: '==' may be ok
+		eid_eq(b1->source, b2->source)
 	);
 }
 
@@ -1197,7 +1166,7 @@ static void add_to_reassembly_bundle_list(
 }
 
 static void try_reassemble(
-	struct bp_context *const ctx, struct reassembly_list **slot)
+	struct bp_context *const ctx, struct reassembly_list **slot, const char *const agent_id)
 {
 	struct reassembly_list *const e = *slot;
 	struct reassembly_bundle_list *eb;
@@ -1285,11 +1254,11 @@ static void try_reassemble(
 	free(e);
 
 	// Deliver ADU
-	bundle_deliver_adu(ctx, adu);
+	bundle_deliver_adu(ctx, adu, agent_id);
 }
 
 static void bundle_attempt_reassembly(
-	struct bp_context *const ctx, struct bundle *bundle)
+	struct bp_context *const ctx, struct bundle *bundle, const char *const agent_id)
 {
 	struct reassembly_list **r_list_e = &ctx->reassembly_list;
 
@@ -1317,7 +1286,7 @@ static void bundle_attempt_reassembly(
 				bundle
 			);
 			add_to_reassembly_bundle_list(ctx, e, bundle);
-			try_reassemble(ctx, r_list_e);
+			try_reassemble(ctx, r_list_e, agent_id);
 			return;
 		}
 	}
@@ -1339,13 +1308,12 @@ static void bundle_attempt_reassembly(
 	new_list->next = NULL;
 	add_to_reassembly_bundle_list(ctx, new_list, bundle);
 	*r_list_e = new_list;
-	try_reassemble(ctx, r_list_e);
+	try_reassemble(ctx, r_list_e, agent_id);
 }
 
-static void bundle_deliver_adu(const struct bp_context *const ctx, struct bundle_adu adu)
+static void bundle_deliver_adu(const struct bp_context *const ctx, struct bundle_adu adu,
+			       const char *agent_id)
 {
-	const char *agent_id = NULL;
-
 	if (HAS_FLAG(adu.proc_flags, BUNDLE_FLAG_ADMINISTRATIVE_RECORD)) {
 
 		bool forward_to_agent = false;
@@ -1381,11 +1349,12 @@ static void bundle_deliver_adu(const struct bp_context *const ctx, struct bundle
 			);
 			adu.proc_flags = BUNDLE_FLAG_ADMINISTRATIVE_RECORD;
 
-			agent_id = (
-				get_eid_scheme(ctx->local_eid) == EID_SCHEME_DTN
-				? "bibe"
-				: "2925"
-			);
+			if (!agent_id)
+				agent_id = (
+					ctx->local_admin_endpoint.scheme == EID_SCHEME_DTN
+					? "bibe"
+					: "2925"
+				);
 
 			LOGF_DEBUG(
 				"BundleProcessor: Received BIBE bundle -> \"%s\"; len(PL) = %d B",
@@ -1397,8 +1366,6 @@ static void bundle_deliver_adu(const struct bp_context *const ctx, struct bundle
 		} else if (record != NULL &&
 			   record->type == BUNDLE_AR_STATUS_REPORT) {
 			LOG_DEBUG("BundleProcessor: Received valid local status report, attempting delivery to agent.");
-			// NOTE: This *may* return NULL if not registered.
-			agent_id = get_agent_id(ctx, adu.destination);
 			adu.type = BUNDLE_ADU_STATUS_REPORT;
 			forward_to_agent = true;
 		} else if (record != NULL) {
@@ -1415,16 +1382,10 @@ static void bundle_deliver_adu(const struct bp_context *const ctx, struct bundle
 		free_administrative_record(record);
 		if (!forward_to_agent)
 			return;
-	} else {
-		agent_id = get_agent_id(ctx, adu.destination);
 	}
 
 	if (agent_id == NULL) {
-		LOGF_DEBUG(
-			"BundleProcessor: Received ADU not destined for any registered EID (from = %s, to = %s), dropping.",
-			adu.source,
-			adu.destination
-		);
+		LOG_DEBUG("BundleProcessor: Received ADU not destined for any registered EID, dropping.");
 		bundle_adu_free_members(adu);
 		return;
 	}
@@ -1498,7 +1459,7 @@ static void send_status_report(
 	 * The status report request means that the bundle is actually invalid if strictly
 	 * applying the specification, but we handle this gracefully.
 	 */
-	if (strcmp(bundle->source, "dtn:none") == 0 ||
+	if (eid_is_null(bundle->source) ||
 	    (bundle->proc_flags & BUNDLE_FLAG_ADMINISTRATIVE_RECORD)) {
 		LOGF_DEBUG(
 			"BundleProcessor: Validation issue for bundle %p: status report requested",
@@ -1509,8 +1470,7 @@ static void send_status_report(
 
 	/* If the report-to EID is the null endpoint we do */
 	/* not need to create a status report */
-	if (bundle->report_to == NULL ||
-	    strcmp(bundle->report_to, "dtn:none") == 0)
+	if (eid_is_error(bundle->report_to) || eid_is_null(bundle->report_to))
 		return;
 
 	struct bundle_status_report report = {
@@ -1520,7 +1480,7 @@ static void send_status_report(
 	struct bundle *b = generate_status_report(
 		bundle,
 		&report,
-		ctx->local_eid
+		ctx->local_admin_endpoint
 	);
 
 	if (b != NULL) {
@@ -1541,7 +1501,7 @@ static enum ud3tn_result enqueue_bundle_for_tx(
 	LOGF_DEBUG(
 		"BundleProcessor: Enqueuing bundle %p to \"%s\" for link with \"%s\".",
 		bundle,
-		bundle->destination,
+		bundle->destination_str,
 		next_hop_node_id
 	);
 
@@ -1610,7 +1570,7 @@ static enum ud3tn_result fragment_and_enqueue_bundle(
 
 		if (f == NULL) {
 			LOGF_DEBUG(
-				"BundleProcessor: Fragmentation failed for bundle %p to %s",
+				"BundleProcessor: Fragmentation failed for bundle %p to \"%s\"",
 				bundle,
 				next_hop_node_id
 			);
@@ -1618,7 +1578,7 @@ static enum ud3tn_result fragment_and_enqueue_bundle(
 		}
 
 		LOGF_DEBUG(
-			"BundleProcessor: Created fragment %p for bundle %p [%llu, %llu], forwarding to %s",
+			"BundleProcessor: Created fragment %p for bundle %p [%llu, %llu], forwarding to \"%s\"",
 			f,
 			bundle,
 			cur_offset,
@@ -1825,31 +1785,6 @@ static bool hop_count_validation(struct bundle *bundle)
 		buffer, BUNDLE7_HOP_COUNT_MAX_ENCODED_SIZE);
 
 	return true;
-}
-
-/**
- * Get the agent identifier for local bundle delivery.
- * The agent identifier should follow the local EID behind a slash ('/').
- */
-static const char *get_agent_id(const struct bp_context *const ctx, const char *dest_eid)
-{
-	const size_t local_len = strlen(ctx->local_eid_prefix);
-	const size_t dest_len = strlen(dest_eid);
-
-	if (dest_len <= local_len)
-		return NULL;
-	// `ipn` EIDs always end with ".0", prefix ends with "."
-	// -> agent starts after local_len
-	if (ctx->local_eid_is_ipn) {
-		if (dest_eid[local_len - 1] != '.')
-			return NULL;
-		return &dest_eid[local_len];
-	}
-	// The local `dtn` EID prefix never ends with a '/', it follows after
-	// (see bundle_processor_task); the `<=` above protects this check
-	if (dest_eid[local_len] != '/')
-		return NULL;
-	return &dest_eid[local_len + 1];
 }
 
 // Checks whether we know the bundle. If not, adds it to the list.

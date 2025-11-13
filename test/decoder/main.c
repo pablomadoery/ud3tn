@@ -12,6 +12,7 @@
 
 #include "ud3tn/bundle.h"
 #include "ud3tn/common.h"
+#include "ud3tn/eid.h"
 #include "ud3tn/parser.h"
 
 #include <inttypes.h>
@@ -19,6 +20,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 // Return codes
@@ -190,6 +192,10 @@ static const char *block_type_to_string(enum bundle_block_type type)
 
 static void print_bundle(const struct bundle *const bundle)
 {
+	char *src_eid = eid_to_string(bundle->source);
+	char *dst_eid = eid_to_string(bundle->destination);
+	char *rpt_eid = eid_to_string(bundle->report_to);
+
 	printf((
 			"BPv%d bundle\n"
 			"  - source:       %s\n"
@@ -202,15 +208,19 @@ static void print_bundle(const struct bundle *const bundle)
 			"  - proc. flags:  0x%04x\n"
 		),
 		bundle->protocol_version,
-		bundle->source ? bundle->source : "<null>",
-		bundle->destination ? bundle->destination : "<null>",
-		bundle->report_to ? bundle->report_to : "<null>",
+		src_eid ? src_eid : "<null>",
+		dst_eid ? dst_eid : "<null>",
+		rpt_eid ? rpt_eid : "<null>",
 		bundle->creation_timestamp_ms,
 		bundle->sequence_number,
 		bundle_get_expiration_time_s(bundle),
 		bundle->payload_block ? bundle->payload_block->length : 0,
 		bundle->proc_flags
 	);
+
+	free(src_eid);
+	free(dst_eid);
+	free(rpt_eid);
 
 	const struct bundle_block_list *blocks = bundle->blocks;
 

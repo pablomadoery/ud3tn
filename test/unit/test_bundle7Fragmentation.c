@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
-#include "testud3tn_unity.h"
-
 #include "bundle7/fragment.h"
 
 #include "ud3tn/bundle.h"
+#include "ud3tn/eid.h"
+
+#include "testud3tn_unity.h"
+#include "testud3tn_eid_helpers.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -43,9 +45,9 @@ TEST(bundle7Fragmentation, fragment_bundle)
 	bundle->protocol_version = 7;
 	bundle->crc_type = BUNDLE_CRC_TYPE_32;
 
-	bundle->destination = strdup("dtn:GS2");
-	bundle->source = strdup("ipn:243.350");
-	bundle->report_to = strdup("dtn:none");
+	bundle->destination = eid_dup(EID_IPN_10);
+	bundle->source = eid_dup(EID_DTN_UD3TN_AGENT);
+	bundle->report_to = eid_dup(EID_DTN_UD3TN);
 
 	bundle->creation_timestamp_ms = 0;
 	bundle->sequence_number = 0;

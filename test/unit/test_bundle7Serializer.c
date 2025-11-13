@@ -18,6 +18,7 @@
 #include "ud3tn/result.h"
 
 #include "testud3tn_unity.h"
+#include "testud3tn_eid_helpers.h"
 
 #include <stddef.h>
 #include <stdlib.h>  // malloc(), free()
@@ -78,9 +79,9 @@ static struct bundle *create_simple_bundle(void)
 		| BUNDLE_V6_FLAG_NORMAL_PRIORITY;
 	bundle->crc_type = BUNDLE_CRC_TYPE_NONE;
 
-	bundle->destination = strdup("dtn:GS2");
-	bundle->source = strdup("ipn:243.350");
-	bundle->report_to = strdup("dtn:none");
+	bundle->destination = eid_from_string("dtn://GS2/");
+	bundle->source = eid_from_string("ipn:243.350");
+	bundle->report_to = eid_from_string("dtn:none");
 
 	bundle->creation_timestamp_ms = 658489863000; // 2020-11-12T09:51:03
 	bundle->sequence_number = 0;
@@ -265,9 +266,9 @@ TEST(bundle7Serializer, crc16_generation)
 	bundle->proc_flags = BUNDLE_FLAG_NONE;
 	bundle->crc_type = BUNDLE_CRC_TYPE_16;
 
-	bundle->destination = strdup("dtn:GS2");
-	bundle->source = strdup("dtn:none");
-	bundle->report_to = strdup("dtn:none");
+	bundle->destination = eid_from_string("dtn://GS2/");
+	bundle->source = eid_from_string("dtn:none");
+	bundle->report_to = eid_from_string("dtn:none");
 
 	bundle->creation_timestamp_ms = 0;
 	bundle->sequence_number = 0;
@@ -386,9 +387,9 @@ TEST(bundle7Serializer, crc32_generation)
 	bundle->proc_flags = BUNDLE_FLAG_NONE;
 	bundle->crc_type = BUNDLE_CRC_TYPE_32;
 
-	bundle->destination = strdup("dtn:GS2");
-	bundle->source = strdup("dtn:none");
-	bundle->report_to = strdup("dtn:none");
+	bundle->destination = eid_from_string("dtn://GS2/");
+	bundle->source = eid_from_string("dtn:none");
+	bundle->report_to = eid_from_string("dtn:none");
 
 	bundle->creation_timestamp_ms = 0;
 	bundle->sequence_number = 0;
@@ -448,36 +449,39 @@ TEST(bundle7Serializer, dtn_text)
 	size_t length;
 	uint8_t *buffer;
 
-	buffer = bundle7_eid_serialize_alloc("dtn:GS1", &length);
+	// NOTE: The EID here is in fact invalid, but the serializer should work for this anyway.
+	buffer = bundle7_eid_serialize_alloc(EID_DTN("dtn:GS1"), &length);
 	TEST_ASSERT_NOT_NULL(buffer);
 	TEST_ASSERT_EQUAL(sizeof(cbor_dtn_text), length);
 
 	TEST_ASSERT_EQUAL_INT8_ARRAY(cbor_dtn_text, buffer,
 		sizeof(cbor_dtn_text));
+
+	free(buffer);
 }
 
 
 static const uint8_t dtn_none[] = { 0x82, 0x01, 0x00 };
+static const uint8_t ipn_none[] = { 0x82, 0x02, 0x82, 0x00, 0x00 };
 
 TEST(bundle7Serializer, dtn_none)
 {
 	size_t length;
 	uint8_t *buffer;
 
-	buffer = bundle7_eid_serialize_alloc("dtn:none", &length);
+	buffer = bundle7_eid_serialize_alloc(EID_NULL_DTN, &length);
 	TEST_ASSERT_NOT_NULL(buffer);
 	TEST_ASSERT_EQUAL(sizeof(dtn_none), length);
-
-	buffer = bundle7_eid_serialize_alloc("", &length);
-	TEST_ASSERT_NOT_NULL(buffer);
-	TEST_ASSERT_EQUAL(sizeof(dtn_none), length);
-
-	buffer = bundle7_eid_serialize_alloc(NULL, &length);
-	TEST_ASSERT_NOT_NULL(buffer);
-	TEST_ASSERT_EQUAL(sizeof(dtn_none), length);
-
 	TEST_ASSERT_EQUAL_INT8_ARRAY(dtn_none, buffer,
 		sizeof(dtn_none));
+	free(buffer);
+
+	buffer = bundle7_eid_serialize_alloc(EID_NULL_IPN, &length);
+	TEST_ASSERT_NOT_NULL(buffer);
+	TEST_ASSERT_EQUAL(sizeof(ipn_none), length);
+	TEST_ASSERT_EQUAL_INT8_ARRAY(ipn_none, buffer,
+		sizeof(ipn_none));
+	free(buffer);
 }
 
 
@@ -502,37 +506,37 @@ TEST(bundle7Serializer, dtn_ipn)
 	size_t length;
 	uint8_t *buffer;
 
-	buffer = bundle7_eid_serialize_alloc(dtn_ipn_eid, &length);
+	buffer = bundle7_eid_serialize_alloc(EID_IPN_S(dtn_ipn_eid), &length);
 	TEST_ASSERT_NOT_NULL(buffer);
 	TEST_ASSERT_EQUAL(sizeof(dtn_ipn), length);
 	TEST_ASSERT_EQUAL_UINT8_ARRAY(dtn_ipn, buffer,
 		sizeof(dtn_ipn));
-	TEST_ASSERT_EQUAL(length, bundle7_eid_sizeof(dtn_ipn_eid));
+	TEST_ASSERT_EQUAL(length, bundle7_eid_sizeof(EID_IPN_S(dtn_ipn_eid)));
 	free(buffer);
 
 	buffer = bundle7_eid_serialize_alloc(
-		dtn_ipn2_eid,
+		EID_IPN_S(dtn_ipn2_eid),
 		&length
 	);
 	TEST_ASSERT_NOT_NULL(buffer);
 	TEST_ASSERT_EQUAL(sizeof(dtn_ipn2), length);
 	TEST_ASSERT_EQUAL_UINT8_ARRAY(dtn_ipn2, buffer,
 		sizeof(dtn_ipn2));
-	TEST_ASSERT_EQUAL(length, bundle7_eid_sizeof(dtn_ipn2_eid));
+	TEST_ASSERT_EQUAL(length, bundle7_eid_sizeof(EID_IPN_S(dtn_ipn2_eid)));
 	free(buffer);
 
 	buffer = bundle7_eid_serialize_alloc(
-		dtn_ipn_overflow1_eid,
+		EID_IPN_S(dtn_ipn_overflow1_eid),
 		&length
 	);
-	TEST_ASSERT_EQUAL(0, bundle7_eid_sizeof(dtn_ipn_overflow1_eid));
+	TEST_ASSERT_EQUAL(0, bundle7_eid_sizeof(EID_IPN_S(dtn_ipn_overflow1_eid)));
 	TEST_ASSERT_NULL(buffer);
 
 	buffer = bundle7_eid_serialize_alloc(
-		dtn_ipn_overflow2_eid,
+		EID_IPN_S(dtn_ipn_overflow2_eid),
 		&length
 	);
-	TEST_ASSERT_EQUAL(0, bundle7_eid_sizeof(dtn_ipn_overflow2_eid));
+	TEST_ASSERT_EQUAL(0, bundle7_eid_sizeof(EID_IPN_S(dtn_ipn_overflow2_eid)));
 	TEST_ASSERT_NULL(buffer);
 }
 
@@ -585,7 +589,7 @@ TEST(bundle7Serializer, previous_node)
 	// BLock serialization
 	TEST_ASSERT_NOT_NULL(buffer);
 	const size_t written = bundle7_previous_node_serialize(
-		text_previous_node,
+		EID_IPN_S(text_previous_node),
 		buffer,
 		sizeof(cbor_previous_node)
 	);
@@ -597,7 +601,7 @@ TEST(bundle7Serializer, previous_node)
 
 	// Block entry creation
 	struct bundle_block_list *const bbl_prev_node = bundle7_previous_node_create_entry(
-		text_previous_node
+		EID_IPN_S(text_previous_node)
 	);
 
 	TEST_ASSERT_NOT_NULL(bbl_prev_node);

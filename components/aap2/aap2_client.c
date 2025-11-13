@@ -324,38 +324,20 @@ char *aap2_client_get_eid_for_agent(const char *node_id, const char *agent_id)
 	if (!node_id || !agent_id)
 		return NULL;
 
-	char *const prefix = get_node_id_prefix(node_id);
+	struct eid eid_parsed = eid_from_string(node_id);
 
-	if (!prefix)
+	if (eid_is_error(eid_parsed))
 		return NULL;
 
-	const size_t prefix_len = strlen(prefix);
-	const size_t agent_id_len = strlen(agent_id);
-	const size_t alloc_len = prefix_len + agent_id_len + 1;
+	struct eid agent_eid = eid_get_agent_eid(eid_parsed, agent_id);
 
-	if (alloc_len > INT32_MAX) {
-		free(prefix);
+	eid_free(eid_parsed);
+	if (eid_is_error(agent_eid))
 		return NULL;
-	}
 
-	char *const result = malloc(alloc_len);
+	char *const result = eid_to_string(agent_eid);
 
-	if (!result) {
-		free(prefix);
-		return NULL;
-	}
-
-	memcpy(&result[0], prefix, prefix_len);
-	memcpy(&result[prefix_len], agent_id, agent_id_len);
-	result[prefix_len + agent_id_len] = '\0';
-	free(prefix);
-
-	if (validate_eid(result) != UD3TN_OK) {
-		// resulting EID is invalid
-		free(result);
-		return NULL;
-	}
-
+	eid_free(agent_eid);
 	return result;
 }
 

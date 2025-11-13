@@ -31,12 +31,12 @@ bool bundle7_is_valid(const struct bundle *bundle)
 	if (bundle->protocol_version != 7)
 		return false;
 
-	// We do not allow NULL pointers there.
-	if (!bundle->source || !bundle->destination)
+	if (eid_is_error(bundle->source) || eid_is_error(bundle->destination) ||
+	    eid_is_error(bundle->report_to) || eid_is_null(bundle->destination))
 		return false;
 
 	const bool is_admin_record = !!(bundle->proc_flags & BUNDLE_FLAG_ADMINISTRATIVE_RECORD);
-	const bool has_null_source = (strcmp(bundle->source, "dtn:none") == 0);
+	const bool has_null_source = eid_is_null(bundle->source);
 
 	/**
 	 * From RFC 9171, 4.2.3:
@@ -152,35 +152,41 @@ size_t bundle7_cbor_uint_sizeof(uint64_t num)
 }
 
 
-size_t bundle7_eid_sizeof(const char *eid)
+size_t bundle7_eid_sizeof(const struct eid eid)
 {
-	// dtn:none -> [1,0] -> 0x82 0x01 0x00
-	if (eid == NULL || eid[0] == '\0' || strcmp(eid, "dtn:none") == 0)
-		return 3;
+	if (eid_is_error(eid))
+		return 0;
 
-	// dtn:
-	if (eid[0] == 'd') {
-		// length without "dtn:" prefix
-		size_t length = strlen(eid) - 4;
+	if (eid.scheme == EID_SCHEME_DTN) {
+		// dtn:none -> [1,0] -> 0x82 0x01 0x00
+		if (eid.dtn_eid == NULL)
+			return 3;
 
-		return 1 // CBOR array header
-			+ bundle7_cbor_uint_sizeof(BUNDLE_V7_EID_SCHEMA_DTN)
-			// String
-			+ bundle7_cbor_uint_sizeof(length)
-			+ length;
-	// ipn:
-	} else {
-		uint64_t node, service;
+		// dtn:
+		//     The CBOR encoded SSP requires an header encoding the string
+		//     length. Therefore we add the size of this header to the bound.
+		//     The SSP is "string length - 4" bytes long.
+		const size_t dtn_length = strlen(eid.dtn_eid);
 
-		if (validate_ipn_eid(eid, &node, &service) != UD3TN_OK)
-			// Error
+		if (dtn_length < 4) // invalid; probably a bug
 			return 0;
-		return 1 // CBOR array header
-			+ bundle7_cbor_uint_sizeof(BUNDLE_V7_EID_SCHEMA_IPN)
-			+ 1 // CBOR array header
-			+ bundle7_cbor_uint_sizeof(node)
-			+ bundle7_cbor_uint_sizeof(service);
+
+		return (
+			1 + // CBOR array header
+			1 + // bundle7_cbor_uint_sizeof(BUNDLE_V7_EID_SCHEMA_DTN)
+			bundle7_cbor_uint_sizeof(dtn_length - 4) +
+			(dtn_length - 4)
+		);
 	}
+
+	// ipn
+	return (
+		1 + // CBOR array header
+		1 + // bundle7_cbor_uint_sizeof(BUNDLE_V7_EID_SCHEMA_IPN)
+		1 + // CBOR array header
+		bundle7_cbor_uint_sizeof(eid.ipn_eid.node_number) +
+		bundle7_cbor_uint_sizeof(eid.ipn_eid.service_number)
+	);
 }
 
 
@@ -204,6 +210,7 @@ void bundle7_recalculate_primary_block_length(struct bundle *bundle)
 	const size_t src_eid_size = bundle7_eid_sizeof(bundle->source);
 	const size_t rpt_eid_size = bundle7_eid_sizeof(bundle->report_to);
 
+	// Bug: Bundles with invalid EID fields must not be processed!
 	ASSERT(dst_eid_size != 0);
 	ASSERT(src_eid_size != 0);
 	ASSERT(rpt_eid_size != 0);
