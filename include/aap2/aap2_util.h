@@ -31,7 +31,7 @@ int aap2_send_message(const int socket_fd,
 /**
  * @brief A Nanopb-compatible callback function to receive data from a stream socket.
  *
- * @param pb_istream_t Pointer to the Nanopb input stream (contains the socket fd)
+ * @param stream Pointer to the Nanopb input stream (contains the socket fd)
  * @param buf A buffer provided by Nanopb to read the raw data into
  * @param count Length of the provided buffer
  * @return true if successful, false if not (evaluated by Nanopb)
@@ -39,11 +39,11 @@ int aap2_send_message(const int socket_fd,
 bool aap2_pb_recv_callback(pb_istream_t *stream, uint8_t *buf, size_t count);
 
 /**
- * @brief Send a message to the AAP socket.
+ * @brief Receive a message from the AAP socket.
  *
- * @param pb_istream_t Pointer to the Nanopb input stream (contains the socket fd)
+ * @param stream Pointer to the Nanopb input stream (contains the socket fd)
  * @param fields Nanopb Protobuf message specification
- * @param src_struct Pointer to the Nanopb Protobuf message struct to be populated
+ * @param dest_struct Pointer to the Nanopb Protobuf message struct to be populated
  * @return 0 if successful, -1 otherwise
  */
 int aap2_recv_message(pb_istream_t *stream, const pb_msgdesc_t *const fields, void *dest_struct);
