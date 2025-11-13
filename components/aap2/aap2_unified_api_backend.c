@@ -173,6 +173,7 @@ ud3tn_error_t ud3tn_register(ud3tn_handle_t handle, ud3tn_reg_info_t *const reg_
 {
 	// Params check
 	if (!handle->input_client || !handle->output_client || !reg_info ||
+	    reg_info->keepalive_seconds < 0 ||
 	    aap2_client_is_configured(handle->input_client) ||
 	    aap2_client_is_configured(handle->output_client)) {
 		LOG_WARN("Invalid input param(s)");

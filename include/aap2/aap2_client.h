@@ -107,7 +107,7 @@ struct aap2_client_spec {
 	 *        Keepalive messages, but will require the caller to retry reception.
 	 *        A value of 0 (default) means that the keepalive mechanism is turned off.
 	 */
-	int keepalive_timeout_s;
+	uint32_t keepalive_timeout_s;
 };
 
 /**

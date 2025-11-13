@@ -36,7 +36,7 @@ struct aap2_client {
 	char *ud3tn_node_id;
 	char *registered_eid;
 
-	int keepalive_timeout_s;
+	uint32_t keepalive_timeout_s;
 };
 
 void aap2_client_close(struct aap2_client *client)
@@ -207,7 +207,7 @@ enum aap2_client_error aap2_client_register(struct aap2_client *client,
 	const char *secret = client_spec.secret;
 	bool is_subscriber = client_spec.is_subscriber;
 
-	if (!eid || client_spec.keepalive_timeout_s < 0) {
+	if (!eid) {
 		LOG_WARN("AAP2Client: Invalid argument to register function!");
 		return AAP2_CLIENT_EARGUMENT;
 	}
