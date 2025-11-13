@@ -17,15 +17,5 @@ aap2_Bundle
 aap2_Keepalive
 aap2_AAPMessage
 aap2_AAPResponse
-UD3TNClientInfo
-ud3tn_handle_t
-ud3tn_endpoint_id_t
-ud3tn_timeval_t
-ud3tn_creation_timestamp_t
-ud3tn_bundle_spec_t
-ud3tn_bundle_payload_t
-ud3tn_reg_info_t
-ud3tn_error_t
-ud3tn_scheme_t
 agent_no_t
 sqlite3
