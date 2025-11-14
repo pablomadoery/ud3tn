@@ -661,8 +661,10 @@ coverage-test:
         - bash test/dockerfiles/prepare_for_test.sh . /ud3tn_build coverage=yes
         - cd /ud3tn_build
         - rm -f ./ud3tn.socket ./ud3tn.aap2.socket
+        # Unit Tests
         - make unittest-posix coverage=yes
         - timeout 60 build/posix/testud3tn
+        # Integration Test with external dispatcher
         - build/posix/ud3tn --allow-remote-config --external-dispatch --status-reports & UD3TN_PID=$!
         - source /ud3tn_venv/bin/activate
         - while ! [ -r ./ud3tn.socket ]; do sleep 0.1; done
@@ -675,14 +677,23 @@ coverage-test:
         - echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
         - wait $UD3TN_PID
         - rm -f ./ud3tn.socket ./ud3tn.aap2.socket
+        # Integration Test with internal routing
         - build/posix/ud3tn --allow-remote-config --status-reports & UD3TN_PID=$!
         - source /ud3tn_venv/bin/activate
         - while ! [ -r ./ud3tn.socket ]; do sleep 0.1; done
         - while ! [ -r ./ud3tn.aap2.socket ]; do sleep 0.1; done
         - pytest test/integration
+        # Test AAP2 C tooling
+        - make aap2sendfile aap2recvfile coverage=yes
+        - echo "Hello uD3TN" > input
+        - (sleep 1 && build/posix/aap2sendfile -p ud3tn.aap2.socket src dtn://ud3tn.dtn/dst input)
+          & timeout -v 3 build/posix/aap2recvfile -p ud3tn.aap2.socket dst output
+        - diff input output
+        # Teardown
         - kill -TERM $UD3TN_PID
         - echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
         - wait $UD3TN_PID
+        # Convert and push coverage report
         - gcovr --xml-pretty --exclude-unreachable-branches --gcov-ignore-parse-errors --print-summary -o coverage.xml --root .
         - cp -v coverage.xml "$project_dir/"
     coverage: /^\s*lines:\s*\d+.\d+\%/
