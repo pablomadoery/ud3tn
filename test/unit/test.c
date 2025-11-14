@@ -23,6 +23,7 @@ void testud3tn(void)
 	RUN_TEST_GROUP(aap);
 	RUN_TEST_GROUP(aap_parser);
 	RUN_TEST_GROUP(aap_serializer);
+	RUN_TEST_GROUP(aapv2_client);
 	RUN_TEST_GROUP(bibe_header_encoder);
 	RUN_TEST_GROUP(bibe_parser);
 	RUN_TEST_GROUP(bibe_validation);

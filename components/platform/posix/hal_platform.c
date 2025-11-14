@@ -22,14 +22,11 @@
 
 static char **restart_args;
 
-void hal_time_init(void); // not declared in public header
-
 // Should be compatible with the main() function signature.
 // cppcheck-suppress constParameter
 void hal_platform_init(int argc, char *argv[])
 {
 	hal_io_init();
-	hal_time_init(); // required for logging
 	restart_args = malloc(sizeof(char *) * argc);
 	if (restart_args) {
 		// Copy all commandline args to the restart argument buffer

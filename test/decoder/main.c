@@ -10,8 +10,6 @@
 #include "cla/cla.h"
 #include "cla/cla_contact_rx_task.h"
 
-#include "platform/hal_platform.h"
-
 #include "ud3tn/bundle.h"
 #include "ud3tn/common.h"
 #include "ud3tn/parser.h"
@@ -531,8 +529,6 @@ int main(const int argc, char *argv[])
 		perror("fopen()");
 		return RC_GENERAL_ERROR;
 	}
-
-	hal_platform_init(argc, argv);
 
 	int rc = 0;
 

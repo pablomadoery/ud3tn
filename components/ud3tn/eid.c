@@ -297,6 +297,35 @@ char *get_node_id(const char *const eid)
 	}
 }
 
+char *get_node_id_prefix(const char *const eid)
+{
+	char *const node_id = get_node_id(eid);
+
+	if (!node_id)
+		return NULL;
+
+	const size_t len = strlen(node_id);
+
+	if (get_eid_scheme(node_id) == EID_SCHEME_IPN) {
+		ASSERT(len >= 7);
+		ASSERT(node_id[len - 1] == '0');
+		ASSERT(node_id[len - 2] == '.');
+
+		// Null-terminate at '0' so we get the prefix form 'ipn:[x.]y.', not 'ipn:[x.]y.z'
+		node_id[len - 1] = '\0';
+	} else {
+		// For dtn EIDs, we are almost good-to-go. get_node_id() ensures a trailing slash.
+		// However: the NULL endpoint is accepted by get_node_id() but there is no prefix!
+		if (len == 8 && memcmp(node_id, "dtn:none", 8) == 0) {
+			// invalid
+			free(node_id);
+			return NULL;
+		}
+	}
+
+	return node_id;
+}
+
 const char *get_agent_id_ptr(const char *const eid)
 {
 	const char *delim;

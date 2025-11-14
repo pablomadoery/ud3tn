@@ -257,33 +257,18 @@ void bundle_processor_task(void * const param)
 
 	const enum eid_scheme local_eid_scheme = get_eid_scheme(ctx.local_eid);
 
+	ctx.local_eid_prefix = get_node_id_prefix(ctx.local_eid);
+	if (ctx.local_eid_prefix == NULL) {
+		LOG_ERROR("BundleProcessor: Cannot derive local EID prefix, abort.");
+		abort();
+	}
+
 	if (local_eid_scheme == EID_SCHEME_IPN) {
 		ctx.local_eid_is_ipn = true;
-		ctx.local_eid_prefix = strdup(ctx.local_eid);
-		ASSERT(ctx.local_eid_prefix != NULL);
-		if (ctx.local_eid_prefix == NULL)
-			abort();
-
-		char *const dot = strchr(ctx.local_eid_prefix, '.');
-
-		if (!dot) {
-			LOGF_ERROR(
-				"BundleProcessor: Invalid local EID \"%s\"",
-				ctx.local_eid_prefix
-			);
-			abort(); // should be a bug, is checked beforehand
-		} else {
-			dot[1] = '\0'; // truncate string after dot
-		}
 	} else if (local_eid_scheme == EID_SCHEME_DTN) {
-		ctx.local_eid_prefix = strdup(ctx.local_eid);
-		ASSERT(ctx.local_eid_prefix != NULL);
-		if (ctx.local_eid_prefix == NULL)
-			abort();
-
 		const size_t len = strlen(ctx.local_eid_prefix);
 
-		// remove slash if it is there to also match EIDs without
+		// remove slash if it is there to also match EIDs without it
 		if (ctx.local_eid_prefix[len - 1] == '/')
 			ctx.local_eid_prefix[len - 1] = '\0';
 	} else {

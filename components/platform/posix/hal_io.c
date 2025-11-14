@@ -19,13 +19,26 @@
 #include <stdint.h>
 #include <string.h>
 
+static bool log_io_initialized;
 static Semaphore_t log_io_semph;
+
+void hal_time_init(void); // not declared in public header
+
+enum ud3tn_result hal_io_init_internal(bool unblock)
+{
+	if (log_io_initialized)
+		return UD3TN_OK;
+	log_io_initialized = true;
+	log_io_semph = hal_semaphore_init_binary();
+	hal_time_init(); // required for logging
+	if (unblock)
+		hal_semaphore_release(log_io_semph);
+	return UD3TN_OK;
+}
 
 enum ud3tn_result hal_io_init(void)
 {
-	log_io_semph = hal_semaphore_init_binary();
-	hal_semaphore_release(log_io_semph);
-	return UD3TN_OK;
+	return hal_io_init_internal(true);
 }
 
 int hal_io_message_printf(const char *format, ...)
@@ -59,7 +72,10 @@ int hal_io_log_printf(const int level, const char *const file, const int line,
 	int rc;
 	va_list v;
 
-	hal_semaphore_take_blocking(log_io_semph);
+	if (!log_io_initialized)
+		hal_io_init_internal(false);
+	else
+		hal_semaphore_take_blocking(log_io_semph);
 	hal_time_print_log_time_string();
 	fprintf(stderr, "[%s] ", get_log_level_name(level));
 	va_start(v, format);
@@ -74,7 +90,10 @@ int hal_io_log_printf(const int level, const char *const file, const int line,
 void hal_io_log_perror(int level, const char *component, const char *file,
 		       int line, const char *message, int error)
 {
-	hal_semaphore_take_blocking(log_io_semph);
+	if (!log_io_initialized)
+		hal_io_init_internal(false);
+	else
+		hal_semaphore_take_blocking(log_io_semph);
 	hal_time_print_log_time_string();
 	fprintf(
 		stderr,

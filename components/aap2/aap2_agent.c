@@ -5,6 +5,7 @@
 // NOTE: This is still experimental - use with caution!
 
 #include "aap2/aap2_agent.h"
+#include "aap2/aap2_util.h"
 #include "aap2/aap2.pb.h"
 
 #include "bundle6/create.h"
@@ -126,32 +127,8 @@ struct aap2_agent_command {
 	};
 };
 
-// Representation of AAP 2.0 BundleADUFlags repeated enum field.
-struct bundle_adu_flags {
-	bool bpdu;
-	bool with_bdm_auth;
-	bool status_report;
-};
-
 // forward declaration
 static void aap2_agent_comm_task(void *const param);
-
-static bool pb_recv_callback(pb_istream_t *stream, uint8_t *buf, size_t count)
-{
-	if (count == 0)
-		return true;
-
-	const int sock = (intptr_t)stream->state;
-	ssize_t recvd = tcp_recv_all(sock, buf, count);
-
-	// EOF?
-	if (!recvd)
-		stream->bytes_left = 0;
-	else if (recvd < 0)
-		LOG_ERRNO("AAP2Agent", "recv()", errno);
-
-	return (size_t)recvd == count;
-}
 
 static int spawn_conn_task(struct aap2_agent_config *const config,
 			   const int conn_fd)
@@ -181,7 +158,7 @@ static int spawn_conn_task(struct aap2_agent_config *const config,
 	child_config->keepalive_timeout_ms = -1; // infinite
 
 	child_config->pb_istream = (pb_istream_t){
-		&pb_recv_callback,
+		&aap2_pb_recv_callback,
 		(void *)(intptr_t)conn_fd,
 		SIZE_MAX,
 		NULL,
@@ -336,52 +313,6 @@ static void aap2_agent_listener_task(void *const param)
 		clean_up_comm_task_resources(cur);
 	}
 	hal_semaphore_take_blocking(config->termination_flag_mutex);
-}
-
-static bool write_callback(pb_ostream_t *stream, const uint8_t *buf, size_t count)
-{
-	struct tcp_write_to_socket_param *const wsp = stream->state;
-
-	tcp_write_to_socket(wsp, buf, count);
-
-	return !wsp->errno_;
-}
-
-static int send_message(const int socket_fd,
-			const pb_msgdesc_t *const fields,
-			const void *const src_struct)
-{
-	struct tcp_write_to_socket_param wsp = {
-		.socket_fd = socket_fd,
-		.errno_ = 0,
-	};
-
-	pb_ostream_t stream = {
-		&write_callback,
-		&wsp,
-		SIZE_MAX,
-		0,
-		NULL,
-	};
-
-	const bool ret = pb_encode_ex(
-		&stream,
-		fields,
-		src_struct,
-		PB_ENCODE_DELIMITED
-	);
-
-	if (wsp.errno_) {
-		LOG_ERRNO("AAP2Agent", "send()", wsp.errno_);
-	} else if (!ret) {
-		LOGF_ERROR(
-			"AAP2Agent: Protobuf encode error: %s",
-			PB_GET_ERROR(&stream)
-		);
-		wsp.errno_ = EIO;
-	}
-
-	return -wsp.errno_;
 }
 
 static void agent_msg_recv(struct bundle_adu data, void *param,
@@ -729,41 +660,20 @@ static aap2_ResponseStatus process_configure_msg(
 	return aap2_ResponseStatus_RESPONSE_STATUS_SUCCESS;
 }
 
-static struct bundle_adu_flags get_adu_flags(
-	const aap2_BundleADUFlags *flags_field, size_t flags_count)
-{
-	struct bundle_adu_flags rv = {};
-
-	for (size_t i = 0; i < flags_count; i++) {
-		switch (flags_field[i]) {
-		case aap2_BundleADUFlags_BUNDLE_ADU_BPDU:
-			rv.bpdu = true;
-			break;
-		case aap2_BundleADUFlags_BUNDLE_ADU_WITH_BDM_AUTH:
-			rv.with_bdm_auth = true;
-			break;
-		default:
-			break;
-		}
-	}
-
-	return rv;
-}
-
 static aap2_ResponseStatus process_adu_msg(
 	struct aap2_agent_comm_config *const config,
 	aap2_BundleADU *const msg,
 	uint8_t *payload_data,
 	aap2_AAPResponse *response)
 {
-	struct bundle_adu_flags adu_flags = get_adu_flags(
+	struct aap2_bundle_adu_flags adu_flags = aap2_get_adu_flags(
 		msg->adu_flags,
 		msg->adu_flags_count
 	);
 
 	LOGF_DEBUG(
 		"AAP2Agent: Received %s%s (l = %zu) for dst. EID \"%s\".",
-		adu_flags.bpdu ? "BIBE BPDU" : "bundle",
+		adu_flags.is_bpdu ? "BIBE BPDU" : "bundle",
 		adu_flags.with_bdm_auth ? " with BDM auth." : "",
 		msg->payload_length,
 		msg->dst_eid ? msg->dst_eid : "(null)"
@@ -795,7 +705,7 @@ static aap2_ResponseStatus process_adu_msg(
 	enum bundle_proc_flags flags = BUNDLE_FLAG_NONE;
 	size_t payload_length = msg->payload_length;
 
-	if (adu_flags.bpdu) {
+	if (adu_flags.is_bpdu) {
 		LOG_DEBUG("AAP2Agent: ADU is a BPDU, prepending AR header!");
 
 		const uint32_t typecode = BIBE_AR_TYPE_CODE;
@@ -1020,7 +930,7 @@ static int process_aap_message(
 		break;
 	}
 
-	result = send_message(
+	result = aap2_send_message(
 		config->socket_fd,
 		aap2_AAPResponse_fields,
 		&response
@@ -1057,32 +967,13 @@ static uint8_t *receive_payload(pb_istream_t *istream, size_t payload_length)
 	return payload;
 }
 
-static size_t set_adu_flags(
-	aap2_BundleADUFlags *flags_field, struct bundle_adu_flags flags)
-{
-	size_t count = 0;
-
-	if (flags.bpdu)
-		flags_field[count++] = aap2_BundleADUFlags_BUNDLE_ADU_BPDU;
-	if (flags.with_bdm_auth)
-		flags_field[count++] = (
-			aap2_BundleADUFlags_BUNDLE_ADU_WITH_BDM_AUTH
-		);
-	if (flags.status_report)
-		flags_field[count++] = (
-			aap2_BundleADUFlags_BUNDLE_ADU_STATUS_REPORT
-		);
-
-	return count;
-}
-
 static int send_bundle_from_queue(struct aap2_agent_comm_config *const config,
 				  struct bundle_adu data)
 {
-	struct bundle_adu_flags flags = {
-		.bpdu = data.type == BUNDLE_ADU_BPDU,
+	struct aap2_bundle_adu_flags flags = {
+		.is_bpdu = data.type == BUNDLE_ADU_BPDU,
+		.is_status_report = data.type == BUNDLE_ADU_STATUS_REPORT,
 		.with_bdm_auth = data.bdm_auth_validated,
-		.status_report = data.type == BUNDLE_ADU_STATUS_REPORT,
 	};
 	aap2_AAPMessage msg = aap2_AAPMessage_init_default;
 
@@ -1093,12 +984,12 @@ static int send_bundle_from_queue(struct aap2_agent_comm_config *const config,
 	msg.msg.adu.payload_length = data.length;
 	msg.msg.adu.creation_timestamp_ms = data.bundle_creation_timestamp_ms;
 	msg.msg.adu.sequence_number = data.bundle_sequence_number;
-	msg.msg.adu.adu_flags_count = set_adu_flags(
+	msg.msg.adu.adu_flags_count = aap2_set_adu_flags(
 		msg.msg.adu.adu_flags, flags
 	);
 
 	const int socket_fd = config->socket_fd;
-	int send_result = send_message(
+	int send_result = aap2_send_message(
 		socket_fd,
 		aap2_AAPMessage_fields,
 		&msg
@@ -1115,24 +1006,10 @@ static int send_bundle_from_queue(struct aap2_agent_comm_config *const config,
 		.socket_fd = socket_fd,
 		.errno_ = 0,
 	};
-	pb_ostream_t stream = {
-		&write_callback,
-		&wsp,
-		SIZE_MAX,
-		0,
-		NULL,
-	};
-
-	const bool ret = pb_write(&stream, data.payload, data.length);
+	tcp_write_to_socket(&wsp, data.payload, data.length);
 
 	if (wsp.errno_) {
 		LOG_ERRNO("AAP2Agent", "send()", wsp.errno_);
-		send_result = -1;
-	} else if (!ret) {
-		LOGF_WARN(
-			"AAP2Agent: pb_write() error: %s",
-			PB_GET_ERROR(&stream)
-		);
 		send_result = -1;
 	}
 
@@ -1187,7 +1064,7 @@ static int send_keepalive(struct aap2_agent_comm_config *const config)
 	msg.which_msg = aap2_AAPMessage_keepalive_tag;
 
 	const int socket_fd = config->socket_fd;
-	int send_result = send_message(
+	int send_result = aap2_send_message(
 		socket_fd,
 		aap2_AAPMessage_fields,
 		&msg
@@ -1302,7 +1179,7 @@ static int dispatch_from_queue(struct aap2_agent_comm_config *const config,
 	}
 
 	const int socket_fd = config->socket_fd;
-	int send_result = send_message(
+	int send_result = aap2_send_message(
 		socket_fd,
 		aap2_AAPMessage_fields,
 		&msg
@@ -1459,7 +1336,7 @@ static int send_fib_update_from_queue(
 	);
 
 	const int socket_fd = config->socket_fd;
-	const int send_result = send_message(
+	const int send_result = aap2_send_message(
 		socket_fd,
 		aap2_AAPMessage_fields,
 		&msg
@@ -1577,7 +1454,7 @@ static void aap2_agent_comm_task(void *const param)
 	msg.which_msg = aap2_AAPMessage_welcome_tag;
 	msg.msg.welcome.node_id = local_eid;
 
-	if (send_message(config->socket_fd, aap2_AAPMessage_fields, &msg))
+	if (aap2_send_message(config->socket_fd, aap2_AAPMessage_fields, &msg))
 		goto done;
 	// NOTE: We do not "release" msg as there is nothing to deallocate here.
 

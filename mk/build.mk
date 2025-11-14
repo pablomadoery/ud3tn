@@ -57,6 +57,8 @@ $(eval $(call addComponentWithRules,generated/aap2))
 $(eval $(call generateComponentRules,components/daemon))
 $(eval $(call generateComponentRules,test/unit))
 $(eval $(call generateComponentRules,test/decoder))
+$(eval $(call generateComponentRules,test/aap2recvfile))
+$(eval $(call generateComponentRules,test/aap2sendfile))
 
 build/$(PLATFORM)/libud3tn.so: LIBS = $(LIBS_libud3tn.so)
 build/$(PLATFORM)/libud3tn.so: $(LIBS_libud3tn.so) | build/$(PLATFORM)
@@ -104,6 +106,26 @@ build/$(PLATFORM)/ud3tndecode: build/$(PLATFORM)/libud3tn.a
 build/$(PLATFORM)/ud3tndecode: LDFLAGS += $(LDFLAGS_EXECUTABLE)
 build/$(PLATFORM)/ud3tndecode: LIBS = $(LIBS_ud3tndecode) build/$(PLATFORM)/libud3tn.a
 build/$(PLATFORM)/ud3tndecode: $(LIBS_ud3tndecode) | build/$(PLATFORM)
+	$(call cmd,link)
+
+# AAP2SENDFILE EXECUTABLE
+
+$(eval $(call addComponent,aap2sendfile,test/aap2sendfile))
+
+build/$(PLATFORM)/aap2sendfile: build/$(PLATFORM)/libud3tn.a
+build/$(PLATFORM)/aap2sendfile: LDFLAGS += $(LDFLAGS_EXECUTABLE)
+build/$(PLATFORM)/aap2sendfile: LIBS = $(LIBS_aap2sendfile) build/$(PLATFORM)/libud3tn.a
+build/$(PLATFORM)/aap2sendfile: $(LIBS_aap2sendfile) | build/$(PLATFORM)
+	$(call cmd,link)
+
+# AAP2RECVFILE EXECUTABLE
+
+$(eval $(call addComponent,aap2recvfile,test/aap2recvfile))
+
+build/$(PLATFORM)/aap2recvfile: build/$(PLATFORM)/libud3tn.a
+build/$(PLATFORM)/aap2recvfile: LDFLAGS += $(LDFLAGS_EXECUTABLE)
+build/$(PLATFORM)/aap2recvfile: LIBS = $(LIBS_aap2recvfile) build/$(PLATFORM)/libud3tn.a
+build/$(PLATFORM)/aap2recvfile: $(LIBS_aap2recvfile) | build/$(PLATFORM)
 	$(call cmd,link)
 
 # GENERAL RULES

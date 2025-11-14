@@ -7,7 +7,7 @@ aap2.Welcome.node_id                             type:FT_POINTER
 aap2.BundleADU.dst_eid                           type:FT_POINTER
 aap2.BundleADU.report_to_eid                     type:FT_POINTER
 aap2.BundleADU.src_eid                           type:FT_POINTER
-aap2.BundleADU.adu_flags                         type:FT_STATIC max_count:2
+aap2.BundleADU.adu_flags                         type:FT_STATIC max_count:3
 aap2.Bundle.dst_eid                              type:FT_POINTER
 aap2.Bundle.src_eid                              type:FT_POINTER
 aap2.Link.peer_node_id                           type:FT_POINTER
