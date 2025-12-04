@@ -463,7 +463,7 @@ error_t parse_status_report(struct record_parser *state, CborValue *it)
 	if (state->record->status_report == NULL)
 		return ERROR_MEMORY;
 
-	state->record->status_report->status = 0;
+	state->record->status_report->status = BUNDLE_SR_FLAG_NONE;
 
 	// Status Information
 	// ------------------
@@ -697,7 +697,7 @@ struct bundle_administrative_record *bundle7_parse_administrative_record(
 	if (record == NULL)
 		return NULL;
 
-	record->flags = 0;
+	record->flags = BUNDLE_AR_FLAG_NONE;
 	record->start_of_record_ptr = NULL;
 	record->event_timestamp   = 0;
 	record->event_nanoseconds = 0;

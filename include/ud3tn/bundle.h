@@ -89,6 +89,7 @@ enum bundle_retention_constraints {
 };
 
 enum bundle_block_type {
+	BUNDLE_BLOCK_TYPE_RESERVED          = 0,
 	BUNDLE_BLOCK_TYPE_PAYLOAD           = 1,
 	BUNDLE_BLOCK_TYPE_PREVIOUS_NODE     = 6,
 	BUNDLE_BLOCK_TYPE_BUNDLE_AGE        = 7,
@@ -226,7 +227,8 @@ enum bundle_administrative_record_type {
 enum bundle_administrative_record_flags {
 	// Force enum type to be signed, such that var &= ~FLAG
 	// does not result in a signed to unsigned conversion.
-	BUNDLE_AR_FLAG_INVALID                 = -1,
+	BUNDLE_AR_FLAG_INVALID  = -1,
+	BUNDLE_AR_FLAG_NONE     = 0,
 
 	BUNDLE_AR_FLAG_FRAGMENT = 0x1,
 };
@@ -234,7 +236,8 @@ enum bundle_administrative_record_flags {
 enum bundle_status_report_status_flags {
 	// Force enum type to be signed, such that var &= ~FLAG
 	// does not result in a signed to unsigned conversion.
-	BUNDLE_SR_FLAG_INVALID                 = -1,
+	BUNDLE_SR_FLAG_INVALID          = -1,
+	BUNDLE_SR_FLAG_NONE             = 0,
 
 	BUNDLE_SR_FLAG_BUNDLE_RECEIVED  = 0x01,
 	BUNDLE_SR_FLAG_CUSTODY_TRANSFER = 0x02,
