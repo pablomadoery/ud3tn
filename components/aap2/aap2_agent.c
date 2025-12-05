@@ -574,6 +574,15 @@ static aap2_ResponseStatus process_configure_msg(
 		return aap2_ResponseStatus_RESPONSE_STATUS_INVALID_REQUEST;
 	}
 
+	if (!eid_node_eq(config->parent->bundle_agent_interface->local_admin_endpoint, eid)) {
+		LOGF_INFO(
+			"AAP2Agent: Provided EID cannot be registered here: \"%s\"",
+			msg->endpoint_id
+		);
+		eid_free(eid);
+		return aap2_ResponseStatus_RESPONSE_STATUS_INVALID_REQUEST;
+	}
+
 	char *const sink_id = eid_get_agent_id_str(eid);
 
 	if (!sink_id) {
