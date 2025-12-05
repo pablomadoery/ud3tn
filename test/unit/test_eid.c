@@ -187,7 +187,11 @@ TEST(eid, eid_from_string)
 
 	// Test IPN Null Node
 	TEST_ASSERT_EQUAL_AEID(
-		EID_IPN(0, 18446744073709551615ULL),
+		EID_NULL_IPN,
+		eid_from_string("ipn:0.1")
+	);
+	TEST_ASSERT_EQUAL_AEID(
+		EID_NULL_IPN,
 		eid_from_string("ipn:0.18446744073709551615")
 	);
 
@@ -730,63 +734,65 @@ TEST(eid, validate_ipn_eid)
 {
 	uint64_t node, service;
 
+	node = service = 5555;
 	TEST_ASSERT_EQUAL(UD3TN_OK, validate_ipn_eid(
 		"ipn:1.0", &node, &service
 	));
 	TEST_ASSERT_EQUAL_UINT64(1, node);
 	TEST_ASSERT_EQUAL_UINT64(0, service);
+	node = service = 5555;
 	TEST_ASSERT_EQUAL(UD3TN_OK, validate_ipn_eid(
 		"ipn:18446744073709551615.18446744073709551615",
 		&node, &service
 	));
 	TEST_ASSERT_EQUAL_UINT64(18446744073709551615ULL, node);
 	TEST_ASSERT_EQUAL_UINT64(18446744073709551615ULL, service);
-	node = 0;
-	service = 0;
+	node = service = 5555;
 	TEST_ASSERT_EQUAL(UD3TN_FAIL, validate_ipn_eid(
 		"ipn:18446744073709551616.18446744073709551616",
 		&node, &service
 	));
-	TEST_ASSERT_EQUAL_UINT64(0, node);
-	TEST_ASSERT_EQUAL_UINT64(0, service);
+	TEST_ASSERT_EQUAL_UINT64(5555, node);
+	TEST_ASSERT_EQUAL_UINT64(5555, service);
 	TEST_ASSERT_EQUAL(UD3TN_FAIL, validate_ipn_eid(
 		"ipn:18446744073709551615.18446744073709551616",
 		&node, &service
 	));
-	TEST_ASSERT_EQUAL_UINT64(0, node);
-	TEST_ASSERT_EQUAL_UINT64(0, service);
+	TEST_ASSERT_EQUAL_UINT64(5555, node);
+	TEST_ASSERT_EQUAL_UINT64(5555, service);
 	TEST_ASSERT_EQUAL(UD3TN_FAIL, validate_ipn_eid(
 		"ipn:18446744073709551616.18446744073709551615",
 		&node, &service
 	));
-	TEST_ASSERT_EQUAL_UINT64(0, node);
-	TEST_ASSERT_EQUAL_UINT64(0, service);
+	TEST_ASSERT_EQUAL_UINT64(5555, node);
+	TEST_ASSERT_EQUAL_UINT64(5555, service);
 	TEST_ASSERT_EQUAL(UD3TN_FAIL, validate_ipn_eid(
 		"ipn:1.",
 		&node, &service
 	));
-	TEST_ASSERT_EQUAL_UINT64(0, node);
-	TEST_ASSERT_EQUAL_UINT64(0, service);
+	TEST_ASSERT_EQUAL_UINT64(5555, node);
+	TEST_ASSERT_EQUAL_UINT64(5555, service);
 	TEST_ASSERT_EQUAL(UD3TN_FAIL, validate_ipn_eid(
 		"ipn:1",
 		&node, &service
 	));
-	TEST_ASSERT_EQUAL_UINT64(0, node);
-	TEST_ASSERT_EQUAL_UINT64(0, service);
+	TEST_ASSERT_EQUAL_UINT64(5555, node);
+	TEST_ASSERT_EQUAL_UINT64(5555, service);
 	TEST_ASSERT_EQUAL(UD3TN_FAIL, validate_ipn_eid(
 		"dtn:none",
 		&node, &service
 	));
-	TEST_ASSERT_EQUAL_UINT64(0, node);
-	TEST_ASSERT_EQUAL_UINT64(0, service);
+	TEST_ASSERT_EQUAL_UINT64(5555, node);
+	TEST_ASSERT_EQUAL_UINT64(5555, service);
 
-	// Null Node - OK for now
+	// Null Node -> Null endpoint
 	TEST_ASSERT_EQUAL(UD3TN_OK, validate_ipn_eid(
 		"ipn:0.18446744073709551615",
 		&node, &service
 	));
 	TEST_ASSERT_EQUAL_UINT64(0, node);
-	TEST_ASSERT_EQUAL_UINT64(18446744073709551615ULL, service);
+	TEST_ASSERT_EQUAL_UINT64(0, service);
+	node = service = 5555;
 	TEST_ASSERT_EQUAL(UD3TN_OK, validate_ipn_eid(
 		"ipn:0.0",
 		&node, &service

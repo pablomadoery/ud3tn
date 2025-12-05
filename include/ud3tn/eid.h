@@ -95,7 +95,8 @@ static inline bool eid_is_null(const struct eid eid)
 	if (eid.scheme == EID_SCHEME_DTN)
 		return eid.dtn_eid == NULL;
 	else if (eid.scheme == EID_SCHEME_IPN)
-		return eid.ipn_eid.node_number == 0 && eid.ipn_eid.service_number == 0;
+		// RFC9758 3.4.1: processors of such ipn URIs MUST consider them as the Null ipn URI
+		return eid.ipn_eid.node_number == 0;
 	else
 		return false;
 }

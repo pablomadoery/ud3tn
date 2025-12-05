@@ -96,7 +96,10 @@ CborError bundle7_eid_parse_cbor(CborValue *it, struct eid *eid)
 	}
 	if (err)
 		return err;
-	// NOTE: We could consider normalizing ipn:0.0 to dtn:none here.
+	// NOTE: We could consider normalizing ipn:0.0 or ipn:0.x to dtn:none here.
+	// We do not do this (for now) to ensure that the primary block stays unchanged.
+	// This explicitly includes the case where an ipn EID has a zero node number but nonzero
+	// service number, which is considered equal to the Null Endpoint.
 	eid->scheme = EID_SCHEME_IPN;
 	eid->ipn_eid = ipn_eid;
 	return CborNoError;

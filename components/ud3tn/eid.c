@@ -546,6 +546,11 @@ enum ud3tn_result validate_ipn_eid(
 	if (!cur || *cur != '\0')
 		return UD3TN_FAIL;
 
+	// RFC9758 3.4.1: this "[...] is invalid. Such ipn URIs MUST NOT be composed [...]"
+	// We handle this gracefully and read them as the Null Endpoint.
+	if (tmp_node == 0 && tmp_service != 0)
+		tmp_service = 0;
+
 	if (node_out)
 		*node_out = tmp_node;
 	if (service_out)
