@@ -4,6 +4,7 @@ import pytest
 from ud3tn_utils.aap2 import (
     AAP2UnixClient,
     AAPMessage,
+    AuthType,
     BundleADU,
     Keepalive,
     ResponseStatus,
@@ -11,6 +12,7 @@ from ud3tn_utils.aap2 import (
 
 from .helpers import (
     AAP2_AGENT_ID,
+    AAP2_BDM_SECRET,
     AAP2_SECRET,
     AAP2_SOCKET,
     TEST_AAP2,
@@ -81,6 +83,72 @@ def do_aap2_test(rpc_client, sub_client):
     assert adu_msg.creation_timestamp_ms == rbdl.creation_timestamp_ms
     assert adu_msg.sequence_number == rbdl.sequence_number
     assert adu_msg.payload_length == rbdl.payload_length
+
+
+@pytest.mark.skipif(AAP2_BDM_SECRET is None,
+                    reason="AAP2_BDM_SECRET not specified")
+def test_aap2_send_receive_any():
+    rpc_client = AAP2UnixClient(address=AAP2_SOCKET)
+    sub_client = AAP2UnixClient(address=AAP2_SOCKET)
+    with rpc_client, sub_client:
+        rpc_client.configure(
+            AAP2_AGENT_ID + "-any-sender",
+            subscribe=False,
+            auth_type=AuthType.AUTH_TYPE_BUNDLE_DISPATCH,
+            secret=AAP2_BDM_SECRET,
+        )
+        sub_client.configure(
+            AAP2_AGENT_ID + "-any-receiver",
+            subscribe=True,
+        )
+        # Send 1 (from dtn:none)
+        payload1 = b"testbundle1"
+        rpc_client.send_adu(
+            BundleADU(
+                src_eid="dtn:none",
+                dst_eid=sub_client.eid,
+                payload_length=len(payload1),
+            ),
+            payload1,
+        )
+        response = rpc_client.receive_response()
+        assert (
+            response.response_status == ResponseStatus.RESPONSE_STATUS_SUCCESS
+        )
+        # Send 1 (from other EID - ipn:5555.0)
+        payload2 = b"testbundle2"
+        rpc_client.send_adu(
+            BundleADU(
+                src_eid="ipn:5555.0",
+                dst_eid=sub_client.eid,
+                payload_length=len(payload2),
+            ),
+            payload2,
+        )
+        response = rpc_client.receive_response()
+        assert (
+            response.response_status == ResponseStatus.RESPONSE_STATUS_SUCCESS
+        )
+        # Receive 1
+        msg = sub_client.receive_msg()
+        assert msg is not None
+        assert msg.WhichOneof("msg") == "adu"
+        adu_msg, bundle_data = sub_client.receive_adu(msg.adu)
+        sub_client.send_response_status(
+            ResponseStatus.RESPONSE_STATUS_SUCCESS
+        )
+        assert bundle_data == payload1
+        assert adu_msg.src_eid == "dtn:none"
+        # Receive 2
+        msg = sub_client.receive_msg()
+        assert msg is not None
+        assert msg.WhichOneof("msg") == "adu"
+        adu_msg, bundle_data = sub_client.receive_adu(msg.adu)
+        sub_client.send_response_status(
+            ResponseStatus.RESPONSE_STATUS_SUCCESS
+        )
+        assert bundle_data == payload2
+        assert adu_msg.src_eid == "ipn:5555.0"
 
 
 @pytest.mark.skipif(not TEST_AAP2, reason="TEST_AAP2 disabled via environment")

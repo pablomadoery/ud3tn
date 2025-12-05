@@ -742,13 +742,40 @@ static aap2_ResponseStatus process_adu_msg(
 			BUNDLE_FLAG_REPORT_STATUS_TIME
 		);
 
+	const char *src_eid_str;
+	struct eid src_eid;
+
+	if (msg->src_eid && msg->src_eid[0] != '\0') {
+		src_eid_str = msg->src_eid;
+		src_eid = eid_from_string(src_eid_str);
+		// TODO: Consider adding a flag that allows any client to send anonymous bundles.
+		if (!config->dispatch_auth && !eid_eq(config->registered_eid, src_eid)) {
+			LOG_WARN("AAP2Agent: Client not authorized to send ADU with another EID!");
+			free(payload_data);
+			return aap2_ResponseStatus_RESPONSE_STATUS_INVALID_REQUEST;
+		}
+	} else {
+		src_eid_str = NULL; // check this and call eid_free(src_eid) if it is != NULL
+		src_eid = config->registered_eid;
+	}
+
 	struct bundle *bundle;
-	struct eid dst_eid = eid_from_string(msg->dst_eid);
-	struct eid report_to_eid = (
+	const struct eid dst_eid = eid_from_string(msg->dst_eid);
+	const struct eid report_to_eid = (
 		msg->report_to_eid
 		? eid_from_string(msg->report_to_eid)
 		: eid_get_null()
 	);
+
+	if (eid_is_error(dst_eid) || eid_is_error(report_to_eid)) {
+		LOG_WARN("AAP2Agent: Invalid destination or report-to EID provided!");
+		if (src_eid_str)
+			eid_free(src_eid);
+		eid_free(dst_eid);
+		eid_free(report_to_eid);
+		free(payload_data);
+		return aap2_ResponseStatus_RESPONSE_STATUS_INVALID_REQUEST;
+	}
 
 	const uint64_t time_ms = hal_time_get_timestamp_ms();
 	const uint64_t seqnum = allocate_sequence_number(
@@ -760,7 +787,7 @@ static aap2_ResponseStatus process_adu_msg(
 		bundle = bundle6_create_local(
 			payload_data,
 			payload_length,
-			config->registered_eid,
+			src_eid,
 			dst_eid,
 			report_to_eid,
 			time_ms, seqnum,
@@ -771,7 +798,7 @@ static aap2_ResponseStatus process_adu_msg(
 		bundle = bundle7_create_local(
 			payload_data,
 			payload_length,
-			config->registered_eid,
+			src_eid,
 			dst_eid,
 			report_to_eid,
 			time_ms,
@@ -780,6 +807,8 @@ static aap2_ResponseStatus process_adu_msg(
 			flags
 		);
 
+	if (src_eid_str)
+		eid_free(src_eid);
 	eid_free(dst_eid);
 	eid_free(report_to_eid);
 	// payload is moved into bundle
