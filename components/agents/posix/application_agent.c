@@ -350,6 +350,12 @@ static int16_t process_aap_message(
 		);
 		struct eid dst_eid = eid_from_string(msg.eid);
 
+		if (eid_is_error(dst_eid)) {
+			LOG_ERROR("AppAgent: Invalid destination EID provided!");
+			response.type = AAP_MESSAGE_NACK;
+			break;
+		}
+
 		struct bundle *bundle = agent_create_bundle(
 			config->parent->bp_version,
 			bai->local_admin_endpoint,
