@@ -77,7 +77,6 @@ struct eid eid_from_string(const char *const eid)
 	return return_value;
 }
 
-// Note: Moved from from bundle7 (eid_parse_ipn) / bundle6 (bundle6_create_eid_cbhe)
 // This includes the `case EID_SCHEME_IPN` in the switch statement in `eid_to_string`.
 static inline size_t decimal_digits(uint64_t number)
 {
@@ -104,7 +103,6 @@ char *eid_to_string(const struct eid eid)
 		else
 			return strdup("dtn:none");
 	case EID_SCHEME_IPN:
-		// From bundle7 lib -- see comment above decimal_digits()
 		// TODO: Consider always allocating 46 bytes or caching len/value.
 		// "ipn:" + nodenum + "." + servicenum + "\0"
 		ipn_len = 4
@@ -238,8 +236,6 @@ bool eid_node_eq(const struct eid eid1, const struct eid eid2)
 	return false;
 }
 
-// Note: This is based on the previous `get_node_id`, but simplified and refactored.
-// New: We allow multicast dtn EIDs (and return the node part before the slash).
 static char *get_dtn_admin_endpoint(const char *const dtn_eid)
 {
 	const size_t eid_len = strlen(dtn_eid);
@@ -410,7 +406,6 @@ enum ud3tn_result validate_eid(const char *const eid)
 	return UD3TN_FAIL;
 }
 
-// Note: This was moved from validate_eid()
 // TODO: rename "eidstr_dtn_is_valid"; change rv to bool
 // https://datatracker.ietf.org/doc/html/draft-ietf-dtn-bpbis-31#section-4.2.5.1
 enum ud3tn_result validate_dtn_eid(const char *const eid)
