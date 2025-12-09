@@ -28,7 +28,9 @@ struct bundle_administrative_record *parse_administrative_record(
 	uint8_t protocol_version,
 	const uint8_t *const data, const size_t length);
 
-
+/**
+ * Free the given administrative record structure and release the associated memory.
+ */
 void free_administrative_record(struct bundle_administrative_record *record);
 
 #endif /* REPORTMANAGER_H_INCLUDED */

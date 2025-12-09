@@ -4,7 +4,9 @@
 #include "bundle7/eid.h"
 #include "bundle7/create.h"
 
+#include "ud3tn/bundle.h"
 #include "ud3tn/common.h"
+#include "ud3tn/report_manager.h"
 
 #include "cbor.h"
 
@@ -291,7 +293,6 @@ struct record_parser {
 
 
 // Administrative Record + Generic
-static error_t parse_administrative_record(struct record_parser *, CborValue *);
 static error_t parse_last_fields(struct record_parser *, CborValue *);
 
 // Bundle Status Report
@@ -301,7 +302,7 @@ static error_t parse_status_info(struct record_parser *, CborValue *);
 // Bundle-in-Bundle Encapsulation Protocol Data Unit
 static error_t parse_bpdu(struct record_parser *, CborValue *);
 
-error_t parse_administrative_record(struct record_parser *state, CborValue *it)
+error_t parse_administrative_record_internal(struct record_parser *state, CborValue *it)
 {
 	CborValue nested;
 	error_t err;
@@ -666,26 +667,6 @@ error_t parse_bpdu(struct record_parser *state, CborValue *it)
 }
 
 
-void free_record_fields(struct bundle_administrative_record *record)
-{
-	eid_free(record->bundle_source_eid); // NOP if Null or Invalid
-	/* Free status report */
-	if (record->status_report != NULL) {
-		free(record->status_report);
-		record->status_report = NULL;
-	}
-	/* Free BPDU */
-	if (record->bpdu != NULL) {
-		if (record->bpdu->encapsulated_bundle != NULL) {
-			free(record->bpdu->encapsulated_bundle);
-			record->bpdu->encapsulated_bundle = NULL;
-		}
-		free(record->bpdu);
-		record->bpdu = NULL;
-	}
-}
-
-
 struct bundle_administrative_record *bundle7_parse_administrative_record(
 	const uint8_t *const data, const size_t length)
 {
@@ -722,15 +703,9 @@ struct bundle_administrative_record *bundle7_parse_administrative_record(
 		length,
 		0, &parser, &it
 	);
-	if (err) {
-		free_record_fields(record);
-		free(record);
-		return NULL;
-	}
 
-	if (parse_administrative_record(&state, &it)) {
-		free_record_fields(record);
-		free(record);
+	if (err || parse_administrative_record_internal(&state, &it) != ERROR_NONE) {
+		free_administrative_record(record);
 		return NULL;
 	}
 

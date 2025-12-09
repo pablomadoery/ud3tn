@@ -86,6 +86,8 @@ void free_administrative_record(struct bundle_administrative_record *record)
 	if (record != NULL) {
 		free(record->custody_signal);
 		free(record->status_report);
+		if (record->bpdu != NULL)
+			free(record->bpdu->encapsulated_bundle);
 		free(record->bpdu);
 		eid_free(record->bundle_source_eid);
 		free(record);
