@@ -35,7 +35,6 @@ enum bundle_proc_flags {
 	// RFC 5050 and BPv7 Reports
 	BUNDLE_FLAG_REPORT_STATUS_TIME            = 0x000040,
 	BUNDLE_FLAG_REPORT_RECEPTION              = 0x004000,
-	// This flag is called "report custody acceptance" in RFC 5050
 	BUNDLE_FLAG_REPORT_FORWARDING             = 0x010000,
 	BUNDLE_FLAG_REPORT_DELIVERY               = 0x020000,
 	BUNDLE_FLAG_REPORT_DELETION               = 0x040000,
