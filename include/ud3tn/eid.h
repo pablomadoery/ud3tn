@@ -2,8 +2,6 @@
 #ifndef EID_H_INCLUDED
 #define EID_H_INCLUDED
 
-#include "ud3tn/result.h"
-
 #include <limits.h>
 #include <stdbool.h>
 #include <stddef.h>
@@ -196,28 +194,28 @@ char *eid_get_agent_id_str(const struct eid eid);
  *
  * @param eid_str EID string
  *
- * @return UD3TN_OK if the EID string is valid.
+ * @return true if the EID string is valid.
  */
-enum ud3tn_result validate_eid(const char *const eid);
+bool eidstr_is_valid(const char *const eid);
 
 /**
  * Validate the given dtn-scheme EID string.
  *
  * @param eid_str EID string using the `dtn` scheme
  *
- * @return UD3TN_OK if the EID string is valid.
+ * @return true if the EID string is valid.
  * @note We consider a missing trailing slash in `dtn`-scheme EIDs as valid.
  */
-enum ud3tn_result validate_dtn_eid(const char *const eid_str);
+bool eidstr_dtn_is_valid(const char *const eid_str);
 
 /**
  * Validate the demux part of a dtn EID, i.e., the agent ID for us.
  *
  * @param demux demux string (null-terminated)
  *
- * @return UD3TN_OK if the demux string is valid.
+ * @return true if the demux string is valid.
  */
-enum ud3tn_result validate_dtn_eid_demux(const char *demux);
+bool eidstr_dtn_demux_is_valid(const char *demux);
 
 /**
  * Determine the EID scheme for the given EID string.
@@ -226,7 +224,7 @@ enum ud3tn_result validate_dtn_eid_demux(const char *demux);
  *
  * @return The EID scheme; EID_SCHEME_UNKNOWN if no scheme can be determined.
  */
-enum eid_scheme get_eid_scheme(const char *eid_str);
+enum eid_scheme eidstr_get_eid_scheme(const char *eid_str);
 
 /**
  * Parse (and validate) the unsigned int64 contained in an ipn EID.
@@ -236,7 +234,7 @@ enum eid_scheme get_eid_scheme(const char *eid_str);
  *
  * @return A pointer to the first character after the number or NULL on failure.
  */
-const char *parse_ipn_ull(const char *const cur, uint64_t *const out);
+const char *eidstr_parse_ipn_ull(const char *const cur, uint64_t *const out);
 
 /**
  * Validate the given ipn-scheme EID string.
@@ -245,12 +243,12 @@ const char *parse_ipn_ull(const char *const cur, uint64_t *const out);
  * @param node_out An optional pointer to return the node number
  * @param service_out An optional pointer to return the service number
  *
- * @return UD3TN_OK if the EID string is a valid ipn EID.
+ * @return true if the EID string is a valid ipn EID.
  * @note There is a special case for ipn EIDs: if the node number is zero but the service number is
  *       nonzero, we treat this as valid and return a service number of zero, to enforce
  *       normalization when using this function to create an EID structure for such endpoints.
  */
-enum ud3tn_result validate_ipn_eid(
+bool eidstr_ipn_is_valid(
 	const char *const eid_str,
 	uint64_t *const node_out, uint64_t *const service_out);
 

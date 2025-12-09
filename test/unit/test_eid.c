@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
 #include "ud3tn/common.h"
 #include "ud3tn/eid.h"
-#include "ud3tn/result.h"
 
 #include "testud3tn_unity.h"
 #include "testud3tn_eid_helpers.h"
@@ -657,33 +656,30 @@ TEST(eid, eid_get_agent_eid_and_eid_get_agent_id_str)
 	}
 }
 
-TEST(eid, validate_eid)
+TEST(eid, eidstr_is_valid)
 {
-	TEST_ASSERT_EQUAL(UD3TN_OK, validate_eid("dtn:none"));
+	TEST_ASSERT_TRUE(eidstr_is_valid("dtn:none"));
 
 	for (size_t i = 0; i < ARRAY_LENGTH(EID_STRINGS_DTN_OK_EQUAL); i++)
-		TEST_ASSERT_EQUAL_MESSAGE(
-			UD3TN_OK,
-			validate_eid(EID_STRINGS_DTN_OK_EQUAL[i]),
+		TEST_ASSERT_TRUE_MESSAGE(
+			eidstr_is_valid(EID_STRINGS_DTN_OK_EQUAL[i]),
 			EID_STRINGS_DTN_OK_EQUAL[i]
 		);
 
 	for (size_t i = 0; i < ARRAY_LENGTH(EID_STRINGS_IPN_OK_EQUAL); i++)
-		TEST_ASSERT_EQUAL_MESSAGE(
-			UD3TN_OK,
-			validate_eid(EID_STRINGS_IPN_OK_EQUAL[i]),
+		TEST_ASSERT_TRUE_MESSAGE(
+			eidstr_is_valid(EID_STRINGS_IPN_OK_EQUAL[i]),
 			EID_STRINGS_IPN_OK_EQUAL[i]
 		);
 
 	for (size_t i = 0; i < ARRAY_LENGTH(EID_STRINGS_INVALID); i++)
-		TEST_ASSERT_EQUAL_MESSAGE(
-			UD3TN_FAIL,
-			validate_eid(EID_STRINGS_INVALID[i]),
+		TEST_ASSERT_FALSE_MESSAGE(
+			eidstr_is_valid(EID_STRINGS_INVALID[i]),
 			EID_STRINGS_INVALID[i]
 		);
 
-	TEST_ASSERT_EQUAL(UD3TN_OK, validate_eid("dtn://ud3tn.dtn/~mc1"));
-	TEST_ASSERT_EQUAL(UD3TN_OK, validate_eid("dtn://ud3tn.dtn/~"));
+	TEST_ASSERT_TRUE(eidstr_is_valid("dtn://ud3tn.dtn/~mc1"));
+	TEST_ASSERT_TRUE(eidstr_is_valid("dtn://ud3tn.dtn/~"));
 
 	char *const too_long_eid = malloc(EID_MAX_LEN + 2);
 	int i;
@@ -693,92 +689,92 @@ TEST(eid, validate_eid)
 		too_long_eid[i] = 'd';
 	too_long_eid[EID_MAX_LEN] = '/';
 	too_long_eid[EID_MAX_LEN + 1] = '\0';
-	TEST_ASSERT_EQUAL(UD3TN_FAIL, validate_eid(too_long_eid));
+	TEST_ASSERT_FALSE(eidstr_is_valid(too_long_eid));
 	too_long_eid[EID_MAX_LEN] = '\0';
-	TEST_ASSERT_EQUAL(UD3TN_OK, validate_eid(too_long_eid));
+	TEST_ASSERT_TRUE(eidstr_is_valid(too_long_eid));
 	free(too_long_eid);
 }
 
-TEST(eid, get_eid_scheme)
+TEST(eid, eidstr_get_eid_scheme)
 {
 	for (size_t i = 0; i < ARRAY_LENGTH(EID_STRINGS_DTN_OK_EQUAL); i++)
 		TEST_ASSERT_EQUAL_MESSAGE(
 			EID_SCHEME_DTN,
-			get_eid_scheme(EID_STRINGS_DTN_OK_EQUAL[i]),
+			eidstr_get_eid_scheme(EID_STRINGS_DTN_OK_EQUAL[i]),
 			EID_STRINGS_DTN_OK_EQUAL[i]
 		);
 
 	for (size_t i = 0; i < ARRAY_LENGTH(EID_STRINGS_IPN_OK_EQUAL); i++)
 		TEST_ASSERT_EQUAL_MESSAGE(
 			EID_SCHEME_IPN,
-			get_eid_scheme(EID_STRINGS_IPN_OK_EQUAL[i]),
+			eidstr_get_eid_scheme(EID_STRINGS_IPN_OK_EQUAL[i]),
 			EID_STRINGS_IPN_OK_EQUAL[i]
 		);
 
 	// NOTE: We do not iterate over EID_STRINGS_INVALID as get_eid_scheme does not validate
-	TEST_ASSERT_EQUAL(EID_SCHEME_UNKNOWN, get_eid_scheme(""));
-	TEST_ASSERT_EQUAL(EID_SCHEME_UNKNOWN, get_eid_scheme(":"));
-	TEST_ASSERT_EQUAL(EID_SCHEME_UNKNOWN, get_eid_scheme("dtn"));
-	TEST_ASSERT_EQUAL(EID_SCHEME_UNKNOWN, get_eid_scheme("dt"));
-	TEST_ASSERT_EQUAL(EID_SCHEME_UNKNOWN, get_eid_scheme("d tn"));
-	TEST_ASSERT_EQUAL(EID_SCHEME_UNKNOWN, get_eid_scheme("ipn"));
-	TEST_ASSERT_EQUAL(EID_SCHEME_UNKNOWN, get_eid_scheme("ip"));
-	TEST_ASSERT_EQUAL(EID_SCHEME_UNKNOWN, get_eid_scheme("i pn"));
-	TEST_ASSERT_EQUAL(EID_SCHEME_UNKNOWN, get_eid_scheme("invalid"));
-	TEST_ASSERT_EQUAL(EID_SCHEME_UNKNOWN, get_eid_scheme("DTN:"));
-	TEST_ASSERT_EQUAL(EID_SCHEME_UNKNOWN, get_eid_scheme("IPN:"));
-	TEST_ASSERT_EQUAL(EID_SCHEME_UNKNOWN, get_eid_scheme("http://123"));
+	TEST_ASSERT_EQUAL(EID_SCHEME_UNKNOWN, eidstr_get_eid_scheme(""));
+	TEST_ASSERT_EQUAL(EID_SCHEME_UNKNOWN, eidstr_get_eid_scheme(":"));
+	TEST_ASSERT_EQUAL(EID_SCHEME_UNKNOWN, eidstr_get_eid_scheme("dtn"));
+	TEST_ASSERT_EQUAL(EID_SCHEME_UNKNOWN, eidstr_get_eid_scheme("dt"));
+	TEST_ASSERT_EQUAL(EID_SCHEME_UNKNOWN, eidstr_get_eid_scheme("d tn"));
+	TEST_ASSERT_EQUAL(EID_SCHEME_UNKNOWN, eidstr_get_eid_scheme("ipn"));
+	TEST_ASSERT_EQUAL(EID_SCHEME_UNKNOWN, eidstr_get_eid_scheme("ip"));
+	TEST_ASSERT_EQUAL(EID_SCHEME_UNKNOWN, eidstr_get_eid_scheme("i pn"));
+	TEST_ASSERT_EQUAL(EID_SCHEME_UNKNOWN, eidstr_get_eid_scheme("invalid"));
+	TEST_ASSERT_EQUAL(EID_SCHEME_UNKNOWN, eidstr_get_eid_scheme("DTN:"));
+	TEST_ASSERT_EQUAL(EID_SCHEME_UNKNOWN, eidstr_get_eid_scheme("IPN:"));
+	TEST_ASSERT_EQUAL(EID_SCHEME_UNKNOWN, eidstr_get_eid_scheme("http://123"));
 }
 
-TEST(eid, validate_ipn_eid)
+TEST(eid, eidstr_ipn_is_valid)
 {
 	uint64_t node, service;
 
 	node = service = 5555;
-	TEST_ASSERT_EQUAL(UD3TN_OK, validate_ipn_eid(
+	TEST_ASSERT_TRUE(eidstr_ipn_is_valid(
 		"ipn:1.0", &node, &service
 	));
 	TEST_ASSERT_EQUAL_UINT64(1, node);
 	TEST_ASSERT_EQUAL_UINT64(0, service);
 	node = service = 5555;
-	TEST_ASSERT_EQUAL(UD3TN_OK, validate_ipn_eid(
+	TEST_ASSERT_TRUE(eidstr_ipn_is_valid(
 		"ipn:18446744073709551615.18446744073709551615",
 		&node, &service
 	));
 	TEST_ASSERT_EQUAL_UINT64(18446744073709551615ULL, node);
 	TEST_ASSERT_EQUAL_UINT64(18446744073709551615ULL, service);
 	node = service = 5555;
-	TEST_ASSERT_EQUAL(UD3TN_FAIL, validate_ipn_eid(
+	TEST_ASSERT_FALSE(eidstr_ipn_is_valid(
 		"ipn:18446744073709551616.18446744073709551616",
 		&node, &service
 	));
 	TEST_ASSERT_EQUAL_UINT64(5555, node);
 	TEST_ASSERT_EQUAL_UINT64(5555, service);
-	TEST_ASSERT_EQUAL(UD3TN_FAIL, validate_ipn_eid(
+	TEST_ASSERT_FALSE(eidstr_ipn_is_valid(
 		"ipn:18446744073709551615.18446744073709551616",
 		&node, &service
 	));
 	TEST_ASSERT_EQUAL_UINT64(5555, node);
 	TEST_ASSERT_EQUAL_UINT64(5555, service);
-	TEST_ASSERT_EQUAL(UD3TN_FAIL, validate_ipn_eid(
+	TEST_ASSERT_FALSE(eidstr_ipn_is_valid(
 		"ipn:18446744073709551616.18446744073709551615",
 		&node, &service
 	));
 	TEST_ASSERT_EQUAL_UINT64(5555, node);
 	TEST_ASSERT_EQUAL_UINT64(5555, service);
-	TEST_ASSERT_EQUAL(UD3TN_FAIL, validate_ipn_eid(
+	TEST_ASSERT_FALSE(eidstr_ipn_is_valid(
 		"ipn:1.",
 		&node, &service
 	));
 	TEST_ASSERT_EQUAL_UINT64(5555, node);
 	TEST_ASSERT_EQUAL_UINT64(5555, service);
-	TEST_ASSERT_EQUAL(UD3TN_FAIL, validate_ipn_eid(
+	TEST_ASSERT_FALSE(eidstr_ipn_is_valid(
 		"ipn:1",
 		&node, &service
 	));
 	TEST_ASSERT_EQUAL_UINT64(5555, node);
 	TEST_ASSERT_EQUAL_UINT64(5555, service);
-	TEST_ASSERT_EQUAL(UD3TN_FAIL, validate_ipn_eid(
+	TEST_ASSERT_FALSE(eidstr_ipn_is_valid(
 		"dtn:none",
 		&node, &service
 	));
@@ -786,14 +782,14 @@ TEST(eid, validate_ipn_eid)
 	TEST_ASSERT_EQUAL_UINT64(5555, service);
 
 	// Null Node -> Null endpoint
-	TEST_ASSERT_EQUAL(UD3TN_OK, validate_ipn_eid(
+	TEST_ASSERT_TRUE(eidstr_ipn_is_valid(
 		"ipn:0.18446744073709551615",
 		&node, &service
 	));
 	TEST_ASSERT_EQUAL_UINT64(0, node);
 	TEST_ASSERT_EQUAL_UINT64(0, service);
 	node = service = 5555;
-	TEST_ASSERT_EQUAL(UD3TN_OK, validate_ipn_eid(
+	TEST_ASSERT_TRUE(eidstr_ipn_is_valid(
 		"ipn:0.0",
 		&node, &service
 	));
@@ -801,25 +797,25 @@ TEST(eid, validate_ipn_eid)
 	TEST_ASSERT_EQUAL_UINT64(0, service);
 }
 
-TEST(eid, parse_ipn_ull)
+TEST(eid, eidstr_parse_ipn_ull)
 {
 	uint64_t out = 55555;
 
 	for (size_t i = 0; i < ARRAY_LENGTH(INVALID_IPN_ULL_STRINGS); i++) {
 		TEST_ASSERT_NULL_MESSAGE(
-			parse_ipn_ull(INVALID_IPN_ULL_STRINGS[i], &out),
+			eidstr_parse_ipn_ull(INVALID_IPN_ULL_STRINGS[i], &out),
 			INVALID_IPN_ULL_STRINGS[i]
 		);
 		TEST_ASSERT_EQUAL_MESSAGE(55555, out, INVALID_IPN_ULL_STRINGS[i]);
 	}
 
-	TEST_ASSERT_EQUAL_STRING("", parse_ipn_ull("0", &out));
+	TEST_ASSERT_EQUAL_STRING("", eidstr_parse_ipn_ull("0", &out));
 	TEST_ASSERT_EQUAL_UINT64(0, out);
-	TEST_ASSERT_EQUAL_STRING("", parse_ipn_ull("18446744073709551615", &out));
+	TEST_ASSERT_EQUAL_STRING("", eidstr_parse_ipn_ull("18446744073709551615", &out));
 	TEST_ASSERT_EQUAL_UINT64(18446744073709551615ULL, out);
-	TEST_ASSERT_EQUAL_STRING(".0", parse_ipn_ull("0.0", &out));
+	TEST_ASSERT_EQUAL_STRING(".0", eidstr_parse_ipn_ull("0.0", &out));
 	TEST_ASSERT_EQUAL_UINT64(0, out);
-	TEST_ASSERT_EQUAL_STRING(".", parse_ipn_ull("18446744073709551615.", &out));
+	TEST_ASSERT_EQUAL_STRING(".", eidstr_parse_ipn_ull("18446744073709551615.", &out));
 	TEST_ASSERT_EQUAL_UINT64(18446744073709551615ULL, out);
 }
 
@@ -837,8 +833,8 @@ TEST_GROUP_RUNNER(eid)
 	RUN_TEST_CASE(eid, eid_node_eq);
 	RUN_TEST_CASE(eid, eid_get_admin_endpoint);
 	RUN_TEST_CASE(eid, eid_get_agent_eid_and_eid_get_agent_id_str);
-	RUN_TEST_CASE(eid, validate_eid);
-	RUN_TEST_CASE(eid, get_eid_scheme);
-	RUN_TEST_CASE(eid, validate_ipn_eid);
-	RUN_TEST_CASE(eid, parse_ipn_ull);
+	RUN_TEST_CASE(eid, eidstr_is_valid);
+	RUN_TEST_CASE(eid, eidstr_get_eid_scheme);
+	RUN_TEST_CASE(eid, eidstr_ipn_is_valid);
+	RUN_TEST_CASE(eid, eidstr_parse_ipn_ull);
 }

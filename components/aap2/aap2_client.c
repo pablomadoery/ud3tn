@@ -133,7 +133,7 @@ static struct aap2_client *aap2_client_create_from_sockfd(int socket_fd, uint64_
 		client->ud3tn_node_id
 	);
 
-	if (validate_eid(client->ud3tn_node_id) != UD3TN_OK) {
+	if (!eidstr_is_valid(client->ud3tn_node_id)) {
 		LOGF_WARN(
 			"AAP2Client: Provided node ID is not a valid EID: %s",
 			client->ud3tn_node_id
@@ -360,9 +360,9 @@ enum aap2_client_error aap2_client_send(struct aap2_client *const client,
 		spec.dest_eid
 	);
 
-	if (!payload || validate_eid(spec.dest_eid) != UD3TN_OK ||
-	    (spec.source_eid && validate_eid(spec.source_eid) != UD3TN_OK) ||
-	    (spec.report_to_eid && validate_eid(spec.report_to_eid) != UD3TN_OK)) {
+	if (!payload || !eidstr_is_valid(spec.dest_eid) ||
+	    (spec.source_eid && !eidstr_is_valid(spec.source_eid)) ||
+	    (spec.report_to_eid && !eidstr_is_valid(spec.report_to_eid))) {
 		LOG_WARN("AAP2Client: Invalid payload or EID provided!");
 		return AAP2_CLIENT_EARGUMENT;
 	}

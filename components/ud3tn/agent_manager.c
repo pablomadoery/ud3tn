@@ -163,13 +163,13 @@ static int agent_register_trx(struct agent_manager *am, struct agent agent)
 	);
 
 	if (am->local_admin_endpoint.scheme == EID_SCHEME_IPN) {
-		const char *end = parse_ipn_ull(agent.sink_identifier, NULL);
+		const char *end = eidstr_parse_ipn_ull(agent.sink_identifier, NULL);
 
 		if (end == NULL || *end != '\0') {
 			LOG_WARN("AgentManager: Tried to register a sink with an invalid ipn service number!");
 			return -1;
 		}
-	} else if (validate_dtn_eid_demux(agent.sink_identifier) != UD3TN_OK) {
+	} else if (!eidstr_dtn_demux_is_valid(agent.sink_identifier)) {
 		LOG_WARN("AgentManager: Tried to register a sink with an invalid dtn demux!");
 		return -1;
 	}

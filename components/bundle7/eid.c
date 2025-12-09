@@ -86,7 +86,7 @@ CborError bundle7_eid_parse_cbor(CborValue *it, struct eid *eid)
 		if (err) {
 			free(dtn_eid);
 			return err;
-		} else if (dtn_eid != NULL && validate_dtn_eid(dtn_eid) != UD3TN_OK) {
+		} else if (dtn_eid != NULL && !eidstr_dtn_is_valid(dtn_eid)) {
 			free(dtn_eid);
 			return CborErrorImproperValue;
 		}

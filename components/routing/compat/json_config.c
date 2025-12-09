@@ -137,13 +137,13 @@ bool command_is_valid(const struct router_command *const cmd)
 {
 	ASSERT(cmd && cmd->data);
 
-	if (validate_eid(cmd->data->eid) != UD3TN_OK)
+	if (!eidstr_is_valid(cmd->data->eid))
 		return false;
 
 	struct endpoint_list *elist = cmd->data->endpoints;
 
 	while (elist) {
-		if (validate_eid(elist->eid) != UD3TN_OK)
+		if (!eidstr_is_valid(elist->eid))
 			return false;
 		elist = elist->next;
 	}
@@ -154,7 +154,7 @@ bool command_is_valid(const struct router_command *const cmd)
 		ASSERT(clist->data);
 		elist = clist->data->contact_endpoints;
 		while (elist) {
-			if (validate_eid(elist->eid) != UD3TN_OK)
+			if (!eidstr_is_valid(elist->eid))
 				return false;
 			elist = elist->next;
 		}
