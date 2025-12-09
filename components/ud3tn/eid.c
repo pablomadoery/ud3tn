@@ -43,16 +43,16 @@ static char *eidstr_dtn_normalize(const char *const eid_str)
 	return strdup(eid_str);
 }
 
-struct eid eid_from_string(const char *const eid)
+struct eid eid_from_string(const char *const eid_str)
 {
 	struct eid return_value = INVALID_EID;
 
 	// Note that `get_eid_scheme` also checks the length to be <= EID_MAX_LEN.
-	switch (eidstr_get_eid_scheme(eid)) {
+	switch (eidstr_get_eid_scheme(eid_str)) {
 	case EID_SCHEME_DTN:
 		return_value.scheme = EID_SCHEME_DTN;
-		return_value.dtn_eid = eidstr_dtn_normalize(eid);
-		if (!return_value.dtn_eid && strcmp(eid, "dtn:none") == 0) {
+		return_value.dtn_eid = eidstr_dtn_normalize(eid_str);
+		if (!return_value.dtn_eid && strcmp(eid_str, "dtn:none") == 0) {
 			break; // OK, keep NULL
 		} else if (!eidstr_dtn_is_valid(return_value.dtn_eid)) {
 			// NOTE that this case also applies if return_value.dtn_eid == NULL (Fail)
@@ -62,7 +62,7 @@ struct eid eid_from_string(const char *const eid)
 		break;
 	case EID_SCHEME_IPN:
 		return_value.scheme = EID_SCHEME_IPN;
-		if (!eidstr_ipn_is_valid(eid, &return_value.ipn_eid.node_number,
+		if (!eidstr_ipn_is_valid(eid_str, &return_value.ipn_eid.node_number,
 					 &return_value.ipn_eid.service_number))
 			return INVALID_EID;
 		break;
@@ -390,13 +390,13 @@ char *eid_get_agent_id_str(const struct eid eid)
 	return NULL;
 }
 
-bool eidstr_is_valid(const char *const eid)
+bool eidstr_is_valid(const char *const eid_str)
 {
-	switch (eidstr_get_eid_scheme(eid)) {
+	switch (eidstr_get_eid_scheme(eid_str)) {
 	case EID_SCHEME_DTN:
-		return eidstr_dtn_is_valid(eid);
+		return eidstr_dtn_is_valid(eid_str);
 	case EID_SCHEME_IPN:
-		return eidstr_ipn_is_valid(eid, NULL, NULL);
+		return eidstr_ipn_is_valid(eid_str, NULL, NULL);
 	case EID_SCHEME_UNKNOWN:
 		return false;
 	}
@@ -405,25 +405,25 @@ bool eidstr_is_valid(const char *const eid)
 }
 
 // https://datatracker.ietf.org/doc/html/draft-ietf-dtn-bpbis-31#section-4.2.5.1
-bool eidstr_dtn_is_valid(const char *const eid)
+bool eidstr_dtn_is_valid(const char *const eid_str)
 {
-	if (!eid)
+	if (!eid_str)
 		return false;
 
-	const size_t len = strlen(eid);
+	const size_t len = strlen(eid_str);
 
 	// minimum is dtn:none or dtn://C with C being a char
 	if (len < 7)
 		return false;
 	else if (len > EID_MAX_LEN)
 		return false;
-	else if (len == 8 && memcmp(eid, "dtn:none", 8) == 0)
+	else if (len == 8 && memcmp(eid_str, "dtn:none", 8) == 0)
 		return true;
-	else if (memcmp(eid, "dtn://", 6))
+	else if (memcmp(eid_str, "dtn://", 6))
 		return false;
 
 	// check node-name
-	const char *cur = &eid[6]; // after "dtn://"
+	const char *cur = &eid_str[6]; // after "dtn://"
 
 	// this loop (also) terminates on '/' and '\0' -> checked below
 	while (*cur) {
@@ -433,7 +433,7 @@ bool eidstr_dtn_is_valid(const char *const eid)
 		cur++;
 	}
 	// fail if node-name is zero-length
-	if (cur == &eid[6])
+	if (cur == &eid_str[6])
 		return false;
 	// note that we allow dtn EID with and without trailing slash
 	if (*cur == '\0')
@@ -446,33 +446,33 @@ bool eidstr_dtn_is_valid(const char *const eid)
 	return eidstr_dtn_demux_is_valid(cur);
 }
 
-bool eidstr_dtn_demux_is_valid(const char *demux)
+bool eidstr_dtn_demux_is_valid(const char *demux_str)
 {
-	if (!demux)
+	if (!demux_str)
 		return false;
 
-	while (*demux) {
+	while (*demux_str) {
 		// VCHAR is in range %x21-7E -> RFC 5234)
-		if (*demux < 0x21 || *demux > 0x7E)
+		if (*demux_str < 0x21 || *demux_str > 0x7E)
 			return false;
-		demux++;
+		demux_str++;
 	}
 	return true;
 }
 
-enum eid_scheme eidstr_get_eid_scheme(const char *const eid)
+enum eid_scheme eidstr_get_eid_scheme(const char *const eid_str)
 {
-	if (!eid)
+	if (!eid_str)
 		return EID_SCHEME_UNKNOWN;
 
-	const size_t len = strlen(eid);
+	const size_t len = strlen(eid_str);
 
 	if (len > EID_MAX_LEN)
 		return EID_SCHEME_UNKNOWN;
 
-	if (len >= 4 && !memcmp(eid, "dtn:", 4))
+	if (len >= 4 && !memcmp(eid_str, "dtn:", 4))
 		return EID_SCHEME_DTN;
-	else if (len >= 4 && !memcmp(eid, "ipn:", 4))
+	else if (len >= 4 && !memcmp(eid_str, "ipn:", 4))
 		return EID_SCHEME_IPN;
 
 	return EID_SCHEME_UNKNOWN;
@@ -517,16 +517,16 @@ const char *eidstr_parse_ipn_ull(const char *const cur, uint64_t *const out)
 // https://datatracker.ietf.org/doc/html/rfc6260
 // check "ipn:node.service" EID
 bool eidstr_ipn_is_valid(
-	const char *const eid,
+	const char *const eid_str,
 	uint64_t *const node_out, uint64_t *const service_out)
 {
-	if (eidstr_get_eid_scheme(eid) != EID_SCHEME_IPN)
+	if (eidstr_get_eid_scheme(eid_str) != EID_SCHEME_IPN)
 		return false;
 
 	const char *cur;
 	uint64_t tmp_node, tmp_service;
 
-	cur = eidstr_parse_ipn_ull(&eid[4], &tmp_node);
+	cur = eidstr_parse_ipn_ull(&eid_str[4], &tmp_node);
 	if (!cur || *cur != '.')
 		return false;
 

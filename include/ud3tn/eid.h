@@ -196,7 +196,7 @@ char *eid_get_agent_id_str(const struct eid eid);
  *
  * @return true if the EID string is valid.
  */
-bool eidstr_is_valid(const char *const eid);
+bool eidstr_is_valid(const char *const eid_str);
 
 /**
  * Validate the given dtn-scheme EID string.
@@ -211,11 +211,11 @@ bool eidstr_dtn_is_valid(const char *const eid_str);
 /**
  * Validate the demux part of a dtn EID, i.e., the agent ID for us.
  *
- * @param demux demux string (null-terminated)
+ * @param demux_str demux string (null-terminated)
  *
  * @return true if the demux string is valid.
  */
-bool eidstr_dtn_demux_is_valid(const char *demux);
+bool eidstr_dtn_demux_is_valid(const char *demux_str);
 
 /**
  * Determine the EID scheme for the given EID string.
