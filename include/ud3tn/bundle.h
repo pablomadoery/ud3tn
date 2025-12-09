@@ -354,11 +354,6 @@ struct bundle_administrative_record {
 	struct eid bundle_source_eid;
 };
 
-struct bundle_list {
-	struct bundle *data;
-	struct bundle_list *next;
-};
-
 enum bundle_routing_priority {
 	BUNDLE_RPRIO_LOW    = 0,
 	BUNDLE_RPRIO_NORMAL = 1,
@@ -454,9 +449,6 @@ size_t bundle_get_serialized_size(struct bundle *bundle);
 size_t bundle_get_first_fragment_min_size(struct bundle *bundle);
 size_t bundle_get_mid_fragment_min_size(struct bundle *bundle);
 size_t bundle_get_last_fragment_min_size(struct bundle *bundle);
-
-struct bundle_list *bundle_list_entry_create(struct bundle *bundle);
-struct bundle_list *bundle_list_entry_free(struct bundle_list *entry);
 
 struct bundle_block *bundle_block_create(enum bundle_block_type t);
 struct bundle_block_list *bundle_block_entry_create(struct bundle_block *b);
