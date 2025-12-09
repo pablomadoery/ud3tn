@@ -143,26 +143,6 @@ struct bundle *bundle6_generate_status_report(
 }
 
 
-struct bundle *bundle6_generate_custody_signal(
-	const struct bundle * const bundle,
-	const struct bundle_custody_signal *signal,
-	const struct eid local_eid,
-	const uint64_t timestamp_ms)
-{
-	return generate_record(
-		bundle,
-		local_eid,
-		bundle->current_custodian,
-		false,
-		((uint8_t)(signal->reason) & 0x7F)
-			| ((signal->type == BUNDLE_CS_TYPE_ACCEPTANCE)
-				? 0x80 : 0x00),
-		0,
-		timestamp_ms
-	);
-}
-
-
 // ---------------------------------------
 // Administrative Record Parser (RFC 5050)
 // ---------------------------------------
@@ -173,7 +153,6 @@ struct record_parser {
 		RP_EXPECT_TYPE,
 		RP_EXPECT_REPORT_FLAGS,
 		RP_EXPECT_REPORT_REASON,
-		RP_EXPECT_CUSTODY_STATUS,
 		RP_EXPECT_FRAGMENT_OFFSET,
 		RP_EXPECT_FRAGMENT_LENGTH,
 		RP_EXPECT_RECORD_DTN_SECONDS,
@@ -198,7 +177,6 @@ static enum ud3tn_result record_parser_init(struct record_parser *parser)
 	if (parser->record == NULL)
 		return UD3TN_FAIL;
 	parser->record->status_report = NULL;
-	parser->record->custody_signal = NULL;
 	parser->record->fragment_offset = 0;
 	parser->record->fragment_length = 0;
 	parser->record->event_timestamp = 0;
@@ -246,14 +224,6 @@ static void record_parser_read_byte(struct record_parser *parser, uint8_t byte)
 				sizeof(struct bundle_status_report));
 			record_parser_next(
 				parser, RP_EXPECT_REPORT_FLAGS);
-		} else if (parser->record->type
-			== BUNDLE_AR_CUSTODY_SIGNAL
-		) {
-			parser->record->custody_signal =
-				(struct bundle_custody_signal *)malloc(
-				sizeof(struct bundle_custody_signal));
-			record_parser_next(
-				parser, RP_EXPECT_CUSTODY_STATUS);
 		} else {
 			/* Can't parse other types */
 			parser->status = PARSER_STATUS_ERROR;
@@ -267,21 +237,6 @@ static void record_parser_read_byte(struct record_parser *parser, uint8_t byte)
 		parser->record->status_report->reason = byte;
 		if (HAS_FLAG(parser->record->flags,
 			BUNDLE_AR_FLAG_FRAGMENT)
-		) {
-			record_parser_next(parser,
-				RP_EXPECT_FRAGMENT_OFFSET);
-		} else {
-			record_parser_next(parser,
-				RP_EXPECT_RECORD_DTN_SECONDS);
-		}
-		break;
-	case RP_EXPECT_CUSTODY_STATUS:
-		parser->record->custody_signal->type = (byte >> 7)
-			? BUNDLE_CS_TYPE_ACCEPTANCE
-			: BUNDLE_CS_TYPE_REFUSAL;
-		parser->record->custody_signal->reason = byte & 0x7F;
-		if (HAS_FLAG(parser->record->flags,
-				BUNDLE_AR_FLAG_FRAGMENT)
 		) {
 			record_parser_next(parser,
 				RP_EXPECT_FRAGMENT_OFFSET);

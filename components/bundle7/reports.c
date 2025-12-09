@@ -22,8 +22,7 @@
 
 
 /**
- * Calculates the length of the last 2 or 4 fields of the Administrative
- * Records "Custody Signals" and "Bundle Status Report".
+ * Calculates the length of the last 2 or 4 fields of the "Bundle Status Report".
  *
  * @return number of maximal required bytes for the last fields
  */
@@ -52,8 +51,7 @@ static inline size_t record_get_last_fields_size(const struct bundle *bundle)
 
 
 /**
- * Serializes the last 2 or 4 fields of the Administrative Records
- * "Custody Signals" and "Bundle Status Report":
+ * Serializes the last 2 or 4 fields of the "Bundle Status Report":
  *
  *  - Source EID
  *  - Creation Timestamp
@@ -257,20 +255,6 @@ struct bundle *bundle7_generate_status_report(
 		compress, written, source, bundle->report_to, eid_get_null(),
 		timestamp_ms, 1,
 		exp_time_ms - timestamp_ms, BUNDLE_FLAG_ADMINISTRATIVE_RECORD);
-}
-
-
-struct bundle_list *bundle7_generate_custody_signal(
-	const struct bundle * const bundle,
-	const struct bundle_custody_signal *signal,
-	const char *source,
-	const uint64_t timestamp_ms)
-{
-	(void)bundle;
-	(void)signal;
-	(void)source;
-
-	return NULL;
 }
 
 
@@ -687,7 +671,6 @@ struct bundle_administrative_record *bundle7_parse_administrative_record(
 	record->start_of_record_ptr = NULL;
 	record->event_timestamp   = 0;
 	record->event_nanoseconds = 0;
-	record->custody_signal = NULL;
 	record->status_report = NULL;
 	record->bpdu = NULL;
 

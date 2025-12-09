@@ -14,12 +14,6 @@ struct bundle *generate_status_report(
 	const struct eid local_admin_endpoint);
 
 
-struct bundle_list *generate_custody_signal(
-	const struct bundle * const bundle,
-	const struct bundle_custody_signal *signal,
-	const struct eid local_admin_endpoint);
-
-
 /**
  * Parses the payload block of an administrative record bundle.
  * If case of error, NULL will be returned.

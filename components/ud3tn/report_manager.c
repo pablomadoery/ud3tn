@@ -41,29 +41,6 @@ struct bundle *generate_status_report(
 }
 
 
-struct bundle_list *generate_custody_signal(
-	const struct bundle * const bundle,
-	const struct bundle_custody_signal *signal,
-	const struct eid local_eid)
-{
-	struct bundle *signal_bundle;
-
-	switch (bundle->protocol_version) {
-	// RFC 5050
-	case 6:
-		signal_bundle = bundle6_generate_custody_signal(
-				bundle,
-				signal,
-				local_eid,
-				hal_time_get_timestamp_ms()
-		);
-		return bundle_list_entry_create(signal_bundle);
-	default:
-		return NULL;
-	}
-}
-
-
 struct bundle_administrative_record *parse_administrative_record(
 	uint8_t protocol_version,
 	const uint8_t *const data, const size_t length)
@@ -84,7 +61,6 @@ struct bundle_administrative_record *parse_administrative_record(
 void free_administrative_record(struct bundle_administrative_record *record)
 {
 	if (record != NULL) {
-		free(record->custody_signal);
 		free(record->status_report);
 		if (record->bpdu != NULL)
 			free(record->bpdu->encapsulated_bundle);

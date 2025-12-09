@@ -111,8 +111,6 @@ static void bundle_delete(
 	const struct bp_context *const ctx,
 	struct bundle *bundle, enum bundle_status_report_reason reason);
 static void bundle_discard(struct bundle *bundle);
-static void bundle_handle_custody_signal(
-	struct bundle_administrative_record *signal);
 static bool hop_count_validation(struct bundle *bundle);
 static bool bundle_record_add_and_check_known(
 	struct bp_context *const ctx, const struct bundle *bundle);
@@ -915,7 +913,7 @@ static void bundle_forwarding_contraindicated(
 {
 	/* 5.4.1-1: For now, we declare forwarding failure everytime */
 	bundle_forwarding_failed(ctx, bundle, reason);
-	/* 5.4.1-2 (a): At the moment, custody transfer is declared as failed */
+	/* 5.4.1-2 (a): Custody transfer is always declared as failed by uD3TN */
 	/* 5.4.1-2 (b): Will not be handled */
 }
 
@@ -1014,8 +1012,7 @@ static void bundle_receive(struct bp_context *const ctx, struct bundle *bundle)
 			e = &(*e)->next;
 	}
 
-	/* NOTE: Test for custody acceptance here. */
-	/* NOTE: We never accept custody, we do not have persistent storage. */
+	/* NOTE: We never accept BPv6 custody. */
 
 	/* 5.6-5 */
 	bundle_dispatch(ctx, bundle);
@@ -1072,7 +1069,6 @@ static void bundle_deliver_local(
 			"BundleProcessor: Bundle %p was already delivered, dropping.",
 			bundle
 		);
-		// NOTE: We cannot have custody as the CM checks for duplicates
 		bundle_discard(bundle);
 		return;
 	}
@@ -1347,14 +1343,10 @@ static void bundle_deliver_adu(const struct bp_context *const ctx, struct bundle
 			adu.length
 		);
 
-		if (record != NULL && record->type == BUNDLE_AR_CUSTODY_SIGNAL) {
-			LOGF_DEBUG(
-				"BundleProcessor: Received administrative record of type %u",
-				record->type
-			);
-			bundle_handle_custody_signal(record);
+		if (record == NULL) {
+			LOG_DEBUG("BundleProcessor: Received administrative record we cannot parse, discarding.");
 			bundle_adu_free_members(adu);
-		} else if (record != NULL && record->type == BUNDLE_AR_BPDU) {
+		} else if (record->type == BUNDLE_AR_BPDU) {
 			ASSERT(record->start_of_record_ptr != NULL);
 			ASSERT(record->start_of_record_ptr <
 			       adu.payload + adu.length);
@@ -1387,19 +1379,15 @@ static void bundle_deliver_adu(const struct bp_context *const ctx, struct bundle
 			);
 			adu.type = BUNDLE_ADU_BPDU;
 			forward_to_agent = true;
-		} else if (record != NULL &&
-			   record->type == BUNDLE_AR_STATUS_REPORT) {
+		} else if (record->type == BUNDLE_AR_STATUS_REPORT) {
 			LOG_DEBUG("BundleProcessor: Received valid local status report, attempting delivery to agent.");
 			adu.type = BUNDLE_ADU_STATUS_REPORT;
 			forward_to_agent = true;
-		} else if (record != NULL) {
+		} else {
 			LOGF_DEBUG(
 				"BundleProcessor: Received administrative record of unknown type %u, discarding.",
 				record->type
 			);
-			bundle_adu_free_members(adu);
-		} else {
-			LOG_DEBUG("BundleProcessor: Received administrative record we cannot parse, discarding.");
 			bundle_adu_free_members(adu);
 		}
 
@@ -1422,9 +1410,6 @@ static void bundle_deliver_adu(const struct bp_context *const ctx, struct bundle
 	agent_forward(ctx->agent_manager, agent_id, adu, ctx);
 }
 
-/* 5.13 (BPv7) */
-/* NOTE: Custody Transfer Deferral would be implemented here. */
-
 /* 5.13 (RFC 5050) */
 /* 5.14 (BPv7-bis) */
 static void bundle_delete(
@@ -1432,8 +1417,6 @@ static void bundle_delete(
 	struct bundle *bundle, enum bundle_status_report_reason reason)
 {
 	bool generate_report = false;
-
-	/* NOTE: If custody was accepted, test this here and report. */
 
 	if (HAS_FLAG(bundle->proc_flags, BUNDLE_FLAG_REPORT_DELETION))
 		generate_report = true;
@@ -1456,14 +1439,6 @@ static void bundle_discard(struct bundle *bundle)
 {
 	LOGF_DEBUG("BundleProcessor: Discarding bundle %p", bundle);
 	bundle_drop(bundle);
-}
-
-/* 6.3 */
-static void bundle_handle_custody_signal(
-	struct bundle_administrative_record *signal)
-{
-	/* NOTE: We never accept custody, we do not have persistent storage. */
-	(void)signal;
 }
 
 /* HELPERS */
