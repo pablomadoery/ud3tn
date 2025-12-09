@@ -53,7 +53,6 @@ void bundle6_serialize_dictionary(char *buf,
 // Bundle and block sizes
 // ----------------------
 
-size_t bundle6_get_dict_length(struct bundle *bundle);
 struct bundle6_dict_descriptor *bundle6_calculate_dict(struct bundle *bundle);
 void bundle6_recalculate_header_length(struct bundle *bundle);
 size_t bundle6_get_serialized_size(struct bundle *bundle);

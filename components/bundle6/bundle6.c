@@ -124,41 +124,6 @@ void bundle6_serialize_dictionary(char *buf,
 // Bundle and block sizes
 // ----------------------
 
-// Just get the length of the dict in bytes (more efficient)
-size_t bundle6_get_dict_length(struct bundle *bundle)
-{
-	char *const basic_eids[] = {
-		bundle->destination,
-		bundle->source,
-		bundle->report_to,
-		bundle->current_custodian,
-	};
-	size_t dict_length = 0;
-
-	// For every EID, its length (including the colon) plus 1 byte
-	// is required: The colon is removed and two \0 chars are added.
-	for (size_t i = 0; i < ARRAY_LENGTH(basic_eids); i++) {
-		if (basic_eids[i])
-			dict_length += strlen(basic_eids[i]) + 1;
-		else
-			dict_length += 9; // "dtn:none" with two terminators
-	}
-
-	struct bundle_block_list *cur_block = bundle->blocks;
-
-	while (cur_block) {
-		struct endpoint_list *cur_eid = cur_block->data->eid_refs;
-
-		while (cur_eid) {
-			dict_length += strlen(cur_eid->eid) + 1;
-			cur_eid = cur_eid->next;
-		}
-		cur_block = cur_block->next;
-	}
-
-	return dict_length;
-}
-
 struct eid_len_info {
 	size_t scheme_len;
 	size_t ssp_len;
