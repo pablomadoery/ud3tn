@@ -47,6 +47,9 @@ TEST(aapv2_client, aap2_client_get_eid_for_agent)
 
 	// Valid IPN
 	assert_and_free_str_eq("ipn:42.7", aap2_client_get_eid_for_agent("ipn:42.0", "7"));
+	assert_and_free_str_eq("ipn:1.42.7", aap2_client_get_eid_for_agent("ipn:1.42.0", "7"));
+	assert_and_free_str_eq("ipn:42.7", aap2_client_get_eid_for_agent("ipn:0.42.0", "7"));
+	assert_and_free_str_eq("ipn:!.7", aap2_client_get_eid_for_agent("ipn:!.0", "7"));
 	// We tolerate the node ID to be sth. else than the admin. endpoint (also valid node ID!).
 	assert_and_free_str_eq("ipn:5.11", aap2_client_get_eid_for_agent("ipn:5.9", "11"));
 
