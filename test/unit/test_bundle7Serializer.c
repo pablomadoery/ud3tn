@@ -488,18 +488,38 @@ TEST(bundle7Serializer, dtn_none)
 // ipn:12.123
 static const uint8_t dtn_ipn[] = { 0x82, 0x02, 0x82, 0x0c, 0x18, 0x7b };
 static const char *const dtn_ipn_eid = "ipn:12.123";
-// max. value for ipn: EID
+// max. value for ipn: node with default allocator
 static const uint8_t dtn_ipn2[] = {
 	0x82, 0x02, 0x82,
-	0x1B, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
-	0x1B, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff
+	0x1a, 0xff, 0xff, 0xff, 0xff,
+	0x1b, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff
 };
 static const char *const dtn_ipn2_eid =
+	"ipn:4294967295.18446744073709551615";
+// ipn:1.0.1
+static const uint8_t dtn_ipn3[] = {
+	0x82, 0x02, 0x83,
+	0x01, 0x00, 0x01
+};
+static const char *const dtn_ipn3_eid =
+	"ipn:1.0.1";
+// max. value for ipn: EID (3-element)
+static const uint8_t dtn_ipn4[] = {
+	0x82, 0x02, 0x83,
+	0x1a, 0xff, 0xff, 0xff, 0xff,
+	0x1a, 0xff, 0xff, 0xff, 0xff,
+	0x1b, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff
+};
+static const char *const dtn_ipn4_eid =
 	"ipn:18446744073709551615.18446744073709551615";
 static const char *const dtn_ipn_overflow1_eid =
 	"ipn:18446744073709551616.18446744073709551615";
 static const char *const dtn_ipn_overflow2_eid =
 	"ipn:18446744073709551615.18446744073709551616";
+static const char *const dtn_ipn_overflow3_eid =
+	"ipn:4294967296.4294967295.18446744073709551615";
+static const char *const dtn_ipn_overflow4_eid =
+	"ipn:4294967295.4294967296.18446744073709551615";
 
 TEST(bundle7Serializer, dtn_ipn)
 {
@@ -526,6 +546,28 @@ TEST(bundle7Serializer, dtn_ipn)
 	free(buffer);
 
 	buffer = bundle7_eid_serialize_alloc(
+		EID_IPN_S(dtn_ipn3_eid),
+		&length
+	);
+	TEST_ASSERT_NOT_NULL(buffer);
+	TEST_ASSERT_EQUAL(sizeof(dtn_ipn3), length);
+	TEST_ASSERT_EQUAL_UINT8_ARRAY(dtn_ipn3, buffer,
+		sizeof(dtn_ipn3));
+	TEST_ASSERT_EQUAL(length, bundle7_eid_sizeof(EID_IPN_S(dtn_ipn3_eid)));
+	free(buffer);
+
+	buffer = bundle7_eid_serialize_alloc(
+		EID_IPN_S(dtn_ipn4_eid),
+		&length
+	);
+	TEST_ASSERT_NOT_NULL(buffer);
+	TEST_ASSERT_EQUAL(sizeof(dtn_ipn4), length);
+	TEST_ASSERT_EQUAL_UINT8_ARRAY(dtn_ipn4, buffer,
+		sizeof(dtn_ipn4));
+	TEST_ASSERT_EQUAL(length, bundle7_eid_sizeof(EID_IPN_S(dtn_ipn4_eid)));
+	free(buffer);
+
+	buffer = bundle7_eid_serialize_alloc(
 		EID_IPN_S(dtn_ipn_overflow1_eid),
 		&length
 	);
@@ -537,6 +579,20 @@ TEST(bundle7Serializer, dtn_ipn)
 		&length
 	);
 	TEST_ASSERT_EQUAL(0, bundle7_eid_sizeof(EID_IPN_S(dtn_ipn_overflow2_eid)));
+	TEST_ASSERT_NULL(buffer);
+
+	buffer = bundle7_eid_serialize_alloc(
+		EID_IPN_S(dtn_ipn_overflow3_eid),
+		&length
+	);
+	TEST_ASSERT_EQUAL(0, bundle7_eid_sizeof(EID_IPN_S(dtn_ipn_overflow3_eid)));
+	TEST_ASSERT_NULL(buffer);
+
+	buffer = bundle7_eid_serialize_alloc(
+		EID_IPN_S(dtn_ipn_overflow4_eid),
+		&length
+	);
+	TEST_ASSERT_EQUAL(0, bundle7_eid_sizeof(EID_IPN_S(dtn_ipn_overflow4_eid)));
 	TEST_ASSERT_NULL(buffer);
 }
 

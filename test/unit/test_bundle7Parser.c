@@ -53,15 +53,29 @@ TEST_TEAR_DOWN(bundle7Parser)
 TEST(bundle7Parser, eid_parser)
 {
 	struct eid eid;
+
+	// dtn
 	const uint8_t sat_1[] = { 0x82, 0x01, 0x64, 0x2f, 0x2f, 0x54, 0x31 };
+	// ipn 2-element
 	const uint8_t ipn[] = { 0x82, 0x02, 0x82, 0x18, 0x2a, 0x18, 0x48 };
 	const uint8_t ipn2[] = { 0x82, 0x02, 0x82, 0x18, 0x2a, 0x00 };
-	const uint8_t ipn3[] = { 0x82, 0x02, 0x82, 0x00, 0x00};
+	const uint8_t ipn3[] = { 0x82, 0x02, 0x82, 0x00, 0x00 }; // ipn 2-elem null
 	const uint8_t ipn4[] = {
 		0x82, 0x02, 0x82,
 		0x1b, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
 		0x1b, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
 	};
+	// ipn 3-element
+	const uint8_t ipn_31[] = { 0x82, 0x02, 0x83, 0x00, 0x18, 0x2a, 0x18, 0x48 };
+	const uint8_t ipn_32[] = { 0x82, 0x02, 0x83, 0x18, 0x2a, 0x00, 0x00 };
+	const uint8_t ipn_33[] = { 0x82, 0x02, 0x83, 0x00, 0x00, 0x00, 0x00 }; // ipn 3-elem null
+	const uint8_t ipn_34[] = {
+		0x82, 0x02, 0x83,
+		0x1a, 0xff, 0xff, 0xff, 0xff,
+		0x1a, 0xff, 0xff, 0xff, 0xff,
+		0x1b, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+	};
+	// dtn:none
 	const uint8_t none[] = { 0x82, 0x01, 0x00 };
 
 	eid = bundle7_eid_parse(sat_1, sizeof(sat_1));
@@ -82,7 +96,7 @@ TEST(bundle7Parser, eid_parser)
 	eid = bundle7_eid_parse(ipn3, sizeof(ipn3));
 	TEST_ASSERT_FALSE(eid_is_error(eid));
 	TEST_ASSERT(eid_is_null(eid));
-	TEST_ASSERT(eid_eq(EID_IPN_S("ipn:0.0"), eid));
+	TEST_ASSERT_EQUAL_AEID(EID_IPN_S("ipn:0.0"), eid);
 	TEST_ASSERT(eid_eq(EID_NULL_DTN, eid));
 	TEST_ASSERT(eid_eq(EID_NULL_IPN, eid));
 	eid_free(eid);
@@ -90,6 +104,26 @@ TEST(bundle7Parser, eid_parser)
 	eid = bundle7_eid_parse(ipn4, sizeof(ipn4));
 	TEST_ASSERT_FALSE(eid_is_error(eid));
 	TEST_ASSERT(eid_eq(EID_IPN_S("ipn:18446744073709551615.18446744073709551615"), eid));
+	eid_free(eid);
+
+	eid = bundle7_eid_parse(ipn_31, sizeof(ipn_31));
+	TEST_ASSERT_FALSE(eid_is_error(eid));
+	TEST_ASSERT_EQUAL_AEID(EID_IPN_3(0, 42, 72), eid);
+	eid_free(eid);
+
+	eid = bundle7_eid_parse(ipn_32, sizeof(ipn_32));
+	TEST_ASSERT_FALSE(eid_is_error(eid));
+	TEST_ASSERT_EQUAL_AEID(EID_IPN_3(42, 0, 0), eid);
+	eid_free(eid);
+
+	eid = bundle7_eid_parse(ipn_33, sizeof(ipn_33));
+	TEST_ASSERT_FALSE(eid_is_error(eid));
+	TEST_ASSERT_EQUAL_AEID(EID_IPN_S("ipn:0.0.0"), eid);
+	eid_free(eid);
+
+	eid = bundle7_eid_parse(ipn_34, sizeof(ipn_34));
+	TEST_ASSERT_FALSE(eid_is_error(eid));
+	TEST_ASSERT(eid_eq(EID_IPN(18446744073709551615ULL, 18446744073709551615ULL), eid));
 	eid_free(eid);
 
 	eid = bundle7_eid_parse(none, sizeof(none));

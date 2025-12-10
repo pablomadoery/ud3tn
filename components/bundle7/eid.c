@@ -177,21 +177,46 @@ static CborError eid_parse_ipn(CborValue *it, struct ipn_eid *eid)
 	CborValue recursed;
 	CborError err;
 	uint64_t nodenum, servicenum;
+	uint64_t allocatorid_tmp;
+	size_t array_length;
 
 	// Enter array
 	if (!cbor_value_is_array(it) || !cbor_value_is_length_known(it))
+		return CborErrorIllegalType;
+
+	// Get array length to determine EID format
+	if (cbor_value_get_array_length(it, &array_length) != CborNoError)
 		return CborErrorIllegalType;
 
 	err = cbor_value_enter_container(it, &recursed);
 	if (err)
 		return err;
 
-	// Node number
-	// -----------
-	if (!cbor_value_is_unsigned_integer(&recursed))
+	if (array_length == 2) {
+		// FQNN
+		if (!cbor_value_is_unsigned_integer(&recursed))
+			return CborErrorIllegalType;
+		cbor_value_get_uint64(&recursed, &nodenum);
+	} else if (array_length == 3) {
+		// Allocator ID
+		if (!cbor_value_is_unsigned_integer(&recursed))
+			return CborErrorIllegalType;
+		cbor_value_get_uint64(&recursed, &allocatorid_tmp);
+		// Advance to node number
+		err = cbor_value_advance_fixed(&recursed);
+		if (err)
+			return err;
+		// Assigned node number
+		if (!cbor_value_is_unsigned_integer(&recursed))
+			return CborErrorIllegalType;
+		cbor_value_get_uint64(&recursed, &nodenum);
+		if (allocatorid_tmp > UINT32_MAX || nodenum > UINT32_MAX)
+			return CborErrorIllegalType;
+		nodenum = ipn_eid_get_fqnn(allocatorid_tmp, nodenum);
+	} else {
+		// Invalid array length
 		return CborErrorIllegalType;
-
-	cbor_value_get_uint64(&recursed, &nodenum);
+	}
 
 	// Advance to service number
 	err = cbor_value_advance_fixed(&recursed);
@@ -299,10 +324,18 @@ CborError serialize_ipn(const struct ipn_eid eid, CborEncoder *encoder)
 	cbor_encode_uint(&inner, BUNDLE_V7_EID_SCHEMA_IPN);
 
 	// SSP
-	cbor_encoder_create_array(&inner, &ssp, 2);
-	cbor_encode_uint(&ssp, eid.fully_qualified_node_number);
-	cbor_encode_uint(&ssp, eid.service_number);
-	cbor_encoder_close_container(&inner, &ssp);
+	if (ipn_eid_allocator(eid) == 0 || EID_IPN_FORCE_2_ELEMENT) {
+		cbor_encoder_create_array(&inner, &ssp, 2);
+		cbor_encode_uint(&ssp, eid.fully_qualified_node_number);
+		cbor_encode_uint(&ssp, eid.service_number);
+		cbor_encoder_close_container(&inner, &ssp);
+	} else {
+		cbor_encoder_create_array(&inner, &ssp, 3);
+		cbor_encode_uint(&ssp, ipn_eid_allocator(eid));
+		cbor_encode_uint(&ssp, ipn_eid_node(eid));
+		cbor_encode_uint(&ssp, eid.service_number);
+		cbor_encoder_close_container(&inner, &ssp);
+	}
 
 	// EID container
 	cbor_encoder_close_container(encoder, &inner);

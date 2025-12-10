@@ -177,16 +177,28 @@ size_t bundle7_eid_sizeof(const struct eid eid)
 			bundle7_cbor_uint_sizeof(dtn_length - 4) +
 			(dtn_length - 4)
 		);
+	} else if (eid.scheme != EID_SCHEME_IPN) {
+		return 0;
 	}
 
 	// ipn
-	return (
-		1 + // CBOR array header
-		1 + // bundle7_cbor_uint_sizeof(BUNDLE_V7_EID_SCHEMA_IPN)
-		1 + // CBOR array header
-		bundle7_cbor_uint_sizeof(eid.ipn_eid.fully_qualified_node_number) +
-		bundle7_cbor_uint_sizeof(eid.ipn_eid.service_number)
-	);
+	if (ipn_eid_allocator(eid.ipn_eid) == 0 || EID_IPN_FORCE_2_ELEMENT)
+		return (
+			1 + // CBOR array header
+			1 + // bundle7_cbor_uint_sizeof(BUNDLE_V7_EID_SCHEMA_IPN)
+			1 + // CBOR array header
+			bundle7_cbor_uint_sizeof(eid.ipn_eid.fully_qualified_node_number) +
+			bundle7_cbor_uint_sizeof(eid.ipn_eid.service_number)
+		);
+	else
+		return (
+			1 + // CBOR array header
+			1 + // bundle7_cbor_uint_sizeof(BUNDLE_V7_EID_SCHEMA_IPN)
+			1 + // CBOR array header
+			bundle7_cbor_uint_sizeof(ipn_eid_allocator(eid.ipn_eid)) +
+			bundle7_cbor_uint_sizeof(ipn_eid_node(eid.ipn_eid)) +
+			bundle7_cbor_uint_sizeof(eid.ipn_eid.service_number)
+		);
 }
 
 
