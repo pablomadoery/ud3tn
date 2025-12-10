@@ -86,6 +86,11 @@ def main():
         help="the report-to EID of the created bundle; enables status reports",
     )
     parser.add_argument(
+        "-s", "--source",
+        default=None,
+        help="override the source EID of the created bundle (needs BDM auth.)",
+    )
+    parser.add_argument(
         "--bdm-auth",
         action="store_true",
         help=("request the BUNDLE_ADU_WITH_BDM_AUTH flag to be set, e.g., to "
@@ -122,6 +127,8 @@ def main():
         logger.fatal("--bibe-source and --bibe-destination must both be set")
         sys.exit(1)
 
+    is_bdm_auth = args.bdm_auth or (args.source is not None)
+
     if args.tcp:
         aap2_client = AAP2TCPClient(address=args.tcp)
     else:
@@ -132,7 +139,7 @@ def main():
             subscribe=False,
             secret=get_secret_from_args(args),
             auth_type=(
-                AuthType.AUTH_TYPE_DEFAULT if not args.bdm_auth
+                AuthType.AUTH_TYPE_DEFAULT if not is_bdm_auth
                 else AuthType.AUTH_TYPE_BUNDLE_DISPATCH
             ),
         )
@@ -146,10 +153,11 @@ def main():
             flags = [BundleADUFlags.BUNDLE_ADU_BPDU]
         else:
             flags = [BundleADUFlags.BUNDLE_ADU_NORMAL]
-        if args.bdm_auth:
+        if is_bdm_auth:
             flags += [BundleADUFlags.BUNDLE_ADU_WITH_BDM_AUTH]
         aap2_client.send_adu(
             BundleADU(
+                src_eid=args.source,
                 dst_eid=args.dest_eid,
                 report_to_eid=args.report_to,
                 payload_length=len(payload),

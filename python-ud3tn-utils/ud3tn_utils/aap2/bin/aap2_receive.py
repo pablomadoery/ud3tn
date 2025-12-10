@@ -27,7 +27,8 @@ from ud3tn_utils.aap2.bin.helpers import (
 logger = logging.getLogger(__name__)
 
 
-def run_aap_recv(aap2_client, max_count, output, verify_pl, newline):
+def run_aap_recv(aap2_client, max_count, output, verify_pl, verify_source,
+                 newline):
     logger.info("Waiting for bundles...")
     counter = 0
 
@@ -86,6 +87,9 @@ def run_aap_recv(aap2_client, max_count, output, verify_pl, newline):
             if verify_pl is not None and verify_pl.encode("utf-8") != payload:
                 logger.fatal("Unexpected payload != '%s'", verify_pl)
                 sys.exit(1)
+            if verify_source is not None and verify_source != msg.adu.src_eid:
+                logger.fatal("Unexpected source EID != '%s'", verify_source)
+                sys.exit(1)
         else:
             logger.warning(
                 "Received administrative record of unknown type from '%s'!",
@@ -124,6 +128,11 @@ def main():
         help="verify that the payload is equal to the provided string",
     )
     parser.add_argument(
+        "--verify-source",
+        default=None,
+        help="verify that the source EID is equal to the provided string",
+    )
+    parser.add_argument(
         "--newline",
         action="store_true",
         help="print a line feed character after every received bundle payload",
@@ -152,6 +161,7 @@ def main():
                 args.count,
                 args.output,
                 args.verify_pl,
+                args.verify_source,
                 args.newline,
             )
     finally:
