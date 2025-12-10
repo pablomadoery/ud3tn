@@ -1668,6 +1668,7 @@ static enum ud3tn_result send_bundle(
 		     next_hop, entry->cla_addr);
 		return UD3TN_FAIL;
 	}
+	// NOTE that from now on we have tx_queue.tx_queue_sem, which we need to release.
 
 	const uint64_t cla_mbs_bytes = cla_config->vtable->cla_mbs_get(
 		cla_config
@@ -1684,7 +1685,13 @@ static enum ud3tn_result send_bundle(
 
 	enum ud3tn_result result;
 
-	if (mbs_bytes != 0 && serialized_size_bytes > mbs_bytes) {
+	if (serialized_size_bytes == 0) {
+		LOGF_DEBUG(
+			"BundleProcessor: Cannot determine size of bundle %p (invalid?)",
+			bundle
+		);
+		result = UD3TN_FAIL;
+	} else if (mbs_bytes != 0 && serialized_size_bytes > mbs_bytes) {
 		LOGF_DEBUG(
 			"BundleProcessor: Bundle %p serialized size of %llu byte exceeds maximum bundle size of %llu byte",
 			bundle,
