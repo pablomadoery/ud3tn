@@ -344,8 +344,9 @@ aap2-test:
         - kill -TERM $UD3TN3_PID
         - echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
         - wait $UD3TN3_PID
-        # now test ipn EIDs with allocator
-        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -L 4 -e ipn:55555.1.0 & UD3TN4_PID=$!
+        # now test ipn EIDs with allocator (+ user-defined source EIDs afterwards)
+        - export TEST_AAP2_BDM_SECRET=very_secure_secret
+        - UBSAN_OPTIONS=print_stacktrace=1 build/posix/ud3tn -L 4 -e ipn:55555.1.0 --bdm-secret-var TEST_AAP2_BDM_SECRET & UD3TN4_PID=$!
         - while ! [ -r ./ud3tn.aap2.socket ]; do sleep 0.1; done
         - aap2-ping ipn:55555.1.9002 -t 1 -c 1
         - aap2-ping ipn:55555.1.1 -a 1 -t 1 -c 1
@@ -356,6 +357,11 @@ aap2-test:
         - aap2-ping 'ipn:!.2' -a 2 -t 1 -c 1
         - (sleep 1 && aap2-send -a 3 --secret secret ipn:55555.1.3 hello) & timeout -v 3 aap2-receive -a 3 --secret secret -c 1 --verify-pl hello
         - (sleep 1 && aap2-send -a 4 --secret secret 'ipn:!.4' hello2) & timeout -v 3 aap2-receive -a 4 --secret secret -c 1 --verify-pl hello2
+        # test user-defined source EIDs
+        - (sleep 1 && aap2-send -a 5 --secret-var TEST_AAP2_BDM_SECRET --source dtn:none 'ipn:!.6' helloNONE)
+          & timeout -v 3 aap2-receive -a 6 -c 1 --verify-pl helloNONE --verify-source dtn:none
+        - (sleep 1 && aap2-send -a 7 --secret-var TEST_AAP2_BDM_SECRET --source 'ipn:!.0' 'ipn:!.8' helloLOCAL)
+          & timeout -v 3 aap2-receive -a 8 -c 1 --verify-pl helloLOCAL --verify-source 'ipn:!.0'
         - kill -TERM $UD3TN4_PID
         - echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
         - wait $UD3TN4_PID
