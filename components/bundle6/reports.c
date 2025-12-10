@@ -61,8 +61,8 @@ static struct bundle *encapsulate_record(
 
 static struct bundle *generate_record(
 		const struct bundle * const bundle, const struct eid source_eid,
-		const struct eid dest_eid, const bool is_custody_signal,
-		const uint8_t prefix_1, const uint8_t prefix_2,
+		const struct eid dest_eid,
+		const uint8_t status_flags, const uint8_t reason_code,
 		const uint64_t timestamp_ms)
 {
 	if (eid_is_error(source_eid) || eid_is_error(dest_eid))
@@ -86,16 +86,16 @@ static struct bundle *generate_record(
 
 	/* Write record type, flags, prefixes (status flags, reason, ...) */
 	fragment = bundle_is_fragmented(bundle);
-	(*cur++) = (is_custody_signal ? 0x20 : 0x10) | (fragment ? 0x01 : 0x00);
-	(*cur++) = prefix_1;
-	if (is_custody_signal)
-		(*cur++) = prefix_2;
+	(*cur++) = 0x10 | (fragment ? 0x01 : 0x00);  // 0b0001 (status report) | 0b000x (fragment?)
+	(*cur++) = status_flags;
+	(*cur++) = reason_code;
 	/* Write fragment info if present */
 	if (fragment) {
 		cur += sdnv_write_u64(cur, bundle->fragment_offset);
 		cur += sdnv_write_u64(cur, bundle->payload_block->length);
 	}
 	/* Add a "DTN time": 1) TS, 2) Nanoseconds since start of cur. second */
+	/* NOTE this is the only timestamp as we only send a SR with a single status flag */
 	cur += sdnv_write_u64(cur, (timestamp_ms / 1000));
 	cur += sdnv_write_u32(cur, (timestamp_ms % 1000) * 1000); /* "ns" */
 	/* Copy bundle data */
@@ -129,16 +129,15 @@ struct bundle *bundle6_generate_status_report(
 	const struct bundle * const bundle,
 	const struct bundle_status_report *report,
 	const struct eid local_eid,
-	const uint64_t timestamp_s)
+	const uint64_t timestamp_ms)
 {
 	return generate_record(
 		bundle,
 		local_eid,
 		bundle->report_to,
-		true,
 		(uint8_t)(report->status),
 		(uint8_t)(report->reason),
-		timestamp_s
+		timestamp_ms
 	);
 }
 
