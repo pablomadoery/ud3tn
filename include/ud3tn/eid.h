@@ -28,7 +28,14 @@ enum eid_scheme {
  * An EID conforming to the `ipn` scheme.
  */
 struct ipn_eid {
-	uint64_t node_number;
+	union {
+		uint64_t node_number;
+		// RFC9758 3-element format
+		struct {
+			uint32_t assigned_node_number;
+			uint32_t allocator_id;
+		};
+	};
 	uint64_t service_number;
 };
 
@@ -95,6 +102,51 @@ static inline bool eid_is_null(const struct eid eid)
 	else if (eid.scheme == EID_SCHEME_IPN)
 		// RFC9758 3.4.1: processors of such ipn URIs MUST consider them as the Null ipn URI
 		return eid.ipn_eid.node_number == 0;
+	else
+		return false;
+}
+
+/**
+ * Checks if the provided EID is a LocalNode endpoint.
+ *
+ * @param eid the EID structure to be checked
+ *
+ * @return true, if the EID is valid and represents a LocalNode endpoint; false otherwise
+ * @note currently, LocalNode EIDs are only supported by the `ipn` scheme (RFC9758)
+ */
+static inline bool eid_is_localnode(const struct eid eid)
+{
+	if (eid.scheme == EID_SCHEME_DTN)
+		return false;
+	else if (eid.scheme == EID_SCHEME_IPN)
+		// RFC9758 3.4.2
+		return (
+			eid.ipn_eid.allocator_id == 0 &&
+			eid.ipn_eid.assigned_node_number == 0xFFFFFFFFUL
+		);
+	else
+		return false;
+}
+
+/**
+ * Checks if the provided EID is a private-use endpoint.
+ *
+ * @param eid the EID structure to be checked
+ *
+ * @return true, if the EID is valid and represents a private-use endpoint; false otherwise
+ * @note currently, private-use EIDs are only supported by the `ipn` scheme (RFC9758)
+ */
+static inline bool eid_is_private_use(const struct eid eid)
+{
+	if (eid.scheme == EID_SCHEME_DTN)
+		return false;
+	else if (eid.scheme == EID_SCHEME_IPN)
+		// RFC9758 3.4.3, RFC9758 9.1
+		return (
+			eid.ipn_eid.allocator_id == 0 &&
+			eid.ipn_eid.assigned_node_number >= 1 &&
+			eid.ipn_eid.assigned_node_number <= 0x3FFF
+		);
 	else
 		return false;
 }
