@@ -124,10 +124,17 @@ class EID(tuple):
             if schema == 'dtn':
                 return super().__new__(cls, (1, ssp))
             elif schema == 'ipn':
-                nodenum, servicenum = ssp.split('.')
-                return super().__new__(
-                    cls, (2, (int(nodenum), int(servicenum)))
-                )
+                parts = ssp.split('.')
+                if len(parts) == 2:
+                    nodenum, servicenum = parts
+                    return super().__new__(
+                        cls, (2, (int(nodenum), int(servicenum)))
+                    )
+                else:
+                    alloc, nodenum, servicenum = parts
+                    return super().__new__(
+                        cls, (2, (int(alloc), int(nodenum), int(servicenum)))
+                    )
         except ValueError:
             raise ValueError("Invalid EID {!r}".format(eid))
 
@@ -150,7 +157,10 @@ class EID(tuple):
         tuple element.
         """
         if self[0] == 2:
-            return "{}.{}".format(*self[1])
+            if len(self[1]) == 2:
+                return "{}.{}".format(*self[1])
+            else:
+                return "{}.{}.{}".format(*self[1])
         else:
             if self[1] == 0:
                 return "none"

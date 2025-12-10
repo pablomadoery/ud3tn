@@ -80,8 +80,13 @@ class AAP2Client(abc.ABC):
     def eid(self):
         """Return the own EID including agent ID."""
         if self.node_eid[0:3] == "ipn":
-            prefix, _ = self.node_eid.split(".")
-            return f"{prefix}.{self.agent_id}"
+            split_eid = self.node_eid.split(".")
+            if len(split_eid) == 2:
+                prefix, _ = split_eid
+                return f"{prefix}.{self.agent_id}"
+            else:
+                alloc, node, _ = split_eid
+                return f"{alloc}.{node}.{self.agent_id}"
         else:
             return f"{self.node_eid}{self.agent_id}"
 
@@ -89,8 +94,13 @@ class AAP2Client(abc.ABC):
     def eid_prefix(self):
         """Return the EID prefix."""
         if self.node_eid[0:3] == "ipn":
-            prefix, _ = self.node_eid.split(".")
-            return prefix
+            split_eid = self.node_eid.split(".")
+            if len(split_eid) == 2:
+                prefix, _ = split_eid
+                return prefix
+            else:
+                alloc, node, _ = split_eid
+                return f"{alloc}.{node}"
         else:
             return self.node_eid
 
