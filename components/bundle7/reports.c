@@ -99,8 +99,8 @@ static CborError serialize_last_fields(const struct bundle *bundle,
  *         + bytes for the last fields
  */
 static void serialize_status_info(
-	const struct bundle *bundle,
 	const struct bundle_status_report *report,
+	const bool serialize_status_time,
 	CborEncoder *encoder,
 	enum bundle_status_report_status_flags flag)
 {
@@ -109,7 +109,7 @@ static void serialize_status_info(
 	// Set assertion "true"
 	if (HAS_FLAG(report->status, flag)) {
 		// Times are reported
-		if (HAS_FLAG(bundle->proc_flags, BUNDLE_FLAG_REPORT_STATUS_TIME)) {
+		if (serialize_status_time) {
 			cbor_encoder_create_array(encoder, &recursed, 2);
 			cbor_encode_boolean(&recursed, true);
 
@@ -175,16 +175,18 @@ struct bundle *bundle7_generate_status_report(
 	//
 	// + size of last fields
 	//
-	const size_t payload_size = 49 + last_fields_size;
+	const size_t max_payload_size = 49 + last_fields_size;
+	const bool serialize_status_time = HAS_FLAG(
+		bundle->proc_flags, BUNDLE_FLAG_REPORT_STATUS_TIME);
 
 	if (last_fields_size == 0)
 		return NULL;
 
-	payload = malloc(payload_size);
+	payload = malloc(max_payload_size);
 	if (payload == NULL)
 		return NULL;
 
-	cbor_encoder_init(&container, payload, payload_size, 0);
+	cbor_encoder_init(&container, payload, max_payload_size, 0);
 
 	// Administrative Record
 	cbor_encoder_create_array(&container, &record, 2);
@@ -197,16 +199,16 @@ struct bundle *bundle7_generate_status_report(
 	// Bundle Status Information
 	cbor_encoder_create_array(&report, &status_info, 4);
 
-	serialize_status_info(bundle, prototype, &status_info,
+	serialize_status_info(prototype, serialize_status_time, &status_info,
 		BUNDLE_SR_FLAG_BUNDLE_RECEIVED);
 
-	serialize_status_info(bundle, prototype, &status_info,
+	serialize_status_info(prototype, serialize_status_time, &status_info,
 		BUNDLE_SR_FLAG_BUNDLE_FORWARDED);
 
-	serialize_status_info(bundle, prototype, &status_info,
+	serialize_status_info(prototype, serialize_status_time, &status_info,
 		BUNDLE_SR_FLAG_BUNDLE_DELIVERED);
 
-	serialize_status_info(bundle, prototype, &status_info,
+	serialize_status_info(prototype, serialize_status_time, &status_info,
 		BUNDLE_SR_FLAG_BUNDLE_DELETED);
 
 	cbor_encoder_close_container(&report, &status_info);
@@ -226,14 +228,14 @@ struct bundle *bundle7_generate_status_report(
 	cbor_encoder_close_container(&container, &record);
 
 	// Compress payload memory
-	size_t written = cbor_encoder_get_buffer_size(&container, payload);
+	const size_t written = cbor_encoder_get_buffer_size(&container, payload);
 
 	if (written == 0) {
 		free(payload);
 		return NULL;
 	}
 
-	uint8_t *compress = realloc(payload, written);
+	uint8_t *const compress = realloc(payload, written);
 
 	if (compress == NULL) {
 		// False positive in some versions of cppcheck. It is correct
