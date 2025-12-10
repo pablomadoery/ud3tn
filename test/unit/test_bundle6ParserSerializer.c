@@ -343,14 +343,10 @@ TEST(bundle6ParserSerializer, serialize_write_fail)
 TEST(bundle6ParserSerializer, serialize_and_parse_status_report)
 {
 	const uint64_t TIMESTAMP = creation_timestamp_s * 1000 + 5000;
-	const struct bundle_status_report proto = {
-		.status = BUNDLE_SR_FLAG_BUNDLE_DELETED,
-		.reason = BUNDLE_SR_REASON_NO_KNOWN_ROUTE,
-		// timestamps not used -> "current" value that is passed-in is used
-	};
 	struct bundle *const sr_bundle = bundle6_generate_status_report(
 		some_bundle,
-		&proto,
+		BUNDLE_SR_FLAG_BUNDLE_DELETED,
+		BUNDLE_SR_REASON_NO_KNOWN_ROUTE,
 		EID_DTN_UD3TN,
 		TIMESTAMP
 	);
@@ -373,8 +369,8 @@ TEST(bundle6ParserSerializer, serialize_and_parse_status_report)
 
 	TEST_ASSERT_NOT_NULL(ar);
 	TEST_ASSERT_NOT_NULL(ar->status_report);
-	TEST_ASSERT_EQUAL(proto.status, ar->status_report->status);
-	TEST_ASSERT_EQUAL(proto.reason, ar->status_report->reason);
+	TEST_ASSERT_EQUAL(BUNDLE_SR_FLAG_BUNDLE_DELETED, ar->status_report->status);
+	TEST_ASSERT_EQUAL(BUNDLE_SR_REASON_NO_KNOWN_ROUTE, ar->status_report->reason);
 	TEST_ASSERT_EQUAL_UINT64(TIMESTAMP, ar->status_report->bundle_deleted_time);
 	TEST_ASSERT_EQUAL_UINT64(0, ar->status_report->bundle_delivered_time);
 	TEST_ASSERT_EQUAL_UINT64(0, ar->status_report->bundle_forwarded_time);

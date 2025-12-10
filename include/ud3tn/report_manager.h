@@ -29,16 +29,19 @@ struct bundle_status_report *init_status_report(void);
  * destined for the Report-To EID of the provided bundle.
  *
  * @param bundle Bundle for which the status report should be created
- * @param report a structure containing the type and reason for the status report to be sent
- *                  (note that this struct is only read, not modified)
- * @param local_admin_endpoint source EID for the status report bundle
+ * @param status the status report status flags; note that only one bit must be set
+ * @param reason the status report reason code
+ * @param source source EID for the status report bundle
+ * @param status_timestamp_ms the DTN time when the SR was generated (typically the current time)
  *
  * @return a bundle representing the SR, or NULL on error
  */
 struct bundle *generate_status_report(
-	const struct bundle * const bundle,
-	const struct bundle_status_report *report,
-	const struct eid local_admin_endpoint);
+	const struct bundle *bundle,
+	enum bundle_status_report_status_flags status,
+	enum bundle_status_report_reason reason,
+	const struct eid source,
+	uint64_t status_timestamp_ms);
 
 
 /**

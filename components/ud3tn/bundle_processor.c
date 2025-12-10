@@ -1472,14 +1472,12 @@ static void send_status_report(
 	if (eid_is_error(bundle->report_to) || eid_is_null(bundle->report_to))
 		return;
 
-	struct bundle_status_report report = {
-		.status = status,
-		.reason = reason
-	};
 	struct bundle *b = generate_status_report(
 		bundle,
-		&report,
-		ctx->local_admin_endpoint
+		status,
+		reason,
+		ctx->local_admin_endpoint,
+		hal_time_get_timestamp_ms()
 	);
 
 	if (b != NULL) {

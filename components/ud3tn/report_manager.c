@@ -4,8 +4,6 @@
 #include "ud3tn/parser.h"
 #include "ud3tn/report_manager.h"
 
-#include "platform/hal_time.h"
-
 #include "bundle6/reports.h"
 #include "bundle7/reports.h"
 
@@ -60,30 +58,51 @@ struct bundle_status_report *init_status_report(void)
 
 
 struct bundle *generate_status_report(
-	const struct bundle * const bundle,
-	const struct bundle_status_report *report,
-	const struct eid local_eid)
+	const struct bundle *const bundle,
+	const enum bundle_status_report_status_flags status,
+	const enum bundle_status_report_reason reason,
+	const struct eid source,
+	const uint64_t status_timestamp_ms)
 {
-	switch (bundle->protocol_version) {
-	// RFC 5050
-	case 6:
+	if (bundle->protocol_version == 6)
 		return bundle6_generate_status_report(
 			bundle,
-			report,
-			local_eid,
-			hal_time_get_timestamp_ms()
+			status,
+			reason,
+			source,
+			status_timestamp_ms
 		);
-	// BPv7-bis
-	case 7:
-		return bundle7_generate_status_report(
-			bundle,
-			report,
-			local_eid,
-			hal_time_get_timestamp_ms()
-		);
+	else if (bundle->protocol_version != 7)
+		return NULL;
+
+	struct bundle_status_report prototype = {
+		.status = status,
+		.reason = reason,
+	};
+
+	switch (status) {
+	case BUNDLE_SR_FLAG_BUNDLE_RECEIVED:
+		prototype.bundle_received_time = status_timestamp_ms;
+		break;
+	case BUNDLE_SR_FLAG_BUNDLE_FORWARDED:
+		prototype.bundle_forwarded_time = status_timestamp_ms;
+		break;
+	case BUNDLE_SR_FLAG_BUNDLE_DELIVERED:
+		prototype.bundle_delivered_time = status_timestamp_ms;
+		break;
+	case BUNDLE_SR_FLAG_BUNDLE_DELETED:
+		prototype.bundle_deleted_time = status_timestamp_ms;
+		break;
 	default:
 		return NULL;
 	}
+
+	return bundle7_generate_status_report(
+		bundle,
+		&prototype,
+		source,
+		status_timestamp_ms
+	);
 }
 
 

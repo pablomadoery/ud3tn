@@ -129,18 +129,26 @@ static struct bundle *generate_record(
 
 
 struct bundle *bundle6_generate_status_report(
-	const struct bundle * const bundle,
-	const struct bundle_status_report *report,
-	const struct eid local_eid,
-	const uint64_t timestamp_ms)
+	const struct bundle *const bundle,
+	const enum bundle_status_report_status_flags status,
+	const enum bundle_status_report_reason reason,
+	const struct eid source,
+	const uint64_t status_timestamp_ms)
 {
+	// Enforce that exactly one bit is set
+	if (status != BUNDLE_SR_FLAG_BUNDLE_RECEIVED &&
+	    status != BUNDLE_SR_FLAG_CUSTODY_TRANSFER &&
+	    status != BUNDLE_SR_FLAG_BUNDLE_FORWARDED &&
+	    status != BUNDLE_SR_FLAG_BUNDLE_DELIVERED &&
+	    status != BUNDLE_SR_FLAG_BUNDLE_DELETED)
+		return NULL;
 	return generate_record(
 		bundle,
-		local_eid,
+		source,
 		bundle->report_to,
-		(uint8_t)(report->status),
-		(uint8_t)(report->reason),
-		timestamp_ms
+		(uint8_t)status,
+		(uint8_t)reason,
+		status_timestamp_ms
 	);
 }
 
