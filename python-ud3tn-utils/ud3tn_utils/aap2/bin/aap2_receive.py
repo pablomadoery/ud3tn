@@ -27,37 +27,46 @@ from ud3tn_utils.aap2.bin.helpers import (
 logger = logging.getLogger(__name__)
 
 
+def _recv_one_adu(aap2_client):
+    try:
+        msg = aap2_client.receive_msg()
+    except AAP2ServerDisconnected:
+        logger.warning("µD3TN has closed the connection.")
+        sys.exit(1)
+    except KeyboardInterrupt:
+        logger.info("Terminated by keyboard interrupt.")
+        sys.exit(130)  # exit status for SIGINT
+
+    msg_type = msg.WhichOneof("msg")
+    if msg_type == "keepalive":
+        logger.debug("Received keepalive message, acknowledging.")
+        aap2_client.send_response_status(
+            ResponseStatus.RESPONSE_STATUS_ACK
+        )
+        return None, None
+    elif msg_type != "adu":
+        logger.info("Received message with field '%s' set, discarding.",
+                    msg_type)
+        return None, None
+
+    adu_msg, bundle_data = aap2_client.receive_adu(msg.adu)
+    aap2_client.send_response_status(
+        ResponseStatus.RESPONSE_STATUS_SUCCESS
+    )
+
+    return adu_msg, bundle_data
+
+
 def run_aap_recv(aap2_client, max_count, output, verify_pl, verify_source,
                  newline):
     logger.info("Waiting for bundles...")
     counter = 0
 
     while True:
-        try:
-            msg = aap2_client.receive_msg()
-        except AAP2ServerDisconnected:
-            logger.warning("µD3TN has closed the connection.")
-            sys.exit(1)
-        except KeyboardInterrupt:
-            logger.info("Terminated by keyboard interrupt.")
-            sys.exit(130)  # exit status for SIGINT
+        adu_msg, bundle_data = _recv_one_adu(aap2_client)
 
-        msg_type = msg.WhichOneof("msg")
-        if msg_type == "keepalive":
-            logger.debug("Received keepalive message, acknowledging.")
-            aap2_client.send_response_status(
-                ResponseStatus.RESPONSE_STATUS_ACK
-            )
+        if adu_msg is None:
             continue
-        elif msg_type != "adu":
-            logger.info("Received message with field '%s' set, discarding.",
-                        msg_type)
-            continue
-
-        adu_msg, bundle_data = aap2_client.receive_adu(msg.adu)
-        aap2_client.send_response_status(
-            ResponseStatus.RESPONSE_STATUS_SUCCESS
-        )
 
         enc = False
         err = False
@@ -77,7 +86,7 @@ def run_aap_recv(aap2_client, max_count, output, verify_pl, verify_source,
                 "Received%s %s from '%s', payload len = %d",
                 " encapsulated" if enc else "",
                 "Status Report" if sr else "Bundle",
-                msg.adu.src_eid,
+                adu_msg.src_eid,
                 len(payload),
             )
             output.write(payload)
@@ -87,13 +96,13 @@ def run_aap_recv(aap2_client, max_count, output, verify_pl, verify_source,
             if verify_pl is not None and verify_pl.encode("utf-8") != payload:
                 logger.fatal("Unexpected payload != '%s'", verify_pl)
                 sys.exit(1)
-            if verify_source is not None and verify_source != msg.adu.src_eid:
+            if verify_source is not None and verify_source != adu_msg.src_eid:
                 logger.fatal("Unexpected source EID != '%s'", verify_source)
                 sys.exit(1)
         else:
             logger.warning(
                 "Received administrative record of unknown type from '%s'!",
-                msg.adu.src_eid
+                adu_msg.src_eid
             )
 
         counter += 1
