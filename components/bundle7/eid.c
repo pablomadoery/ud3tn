@@ -219,7 +219,7 @@ static CborError eid_parse_ipn(CborValue *it, struct ipn_eid *eid)
 	if (err)
 		return err;
 
-	eid->node_number = nodenum;
+	eid->fully_qualified_node_number = nodenum;
 	eid->service_number = servicenum;
 
 	return CborNoError;
@@ -300,7 +300,7 @@ CborError serialize_ipn(const struct ipn_eid eid, CborEncoder *encoder)
 
 	// SSP
 	cbor_encoder_create_array(&inner, &ssp, 2);
-	cbor_encode_uint(&ssp, eid.node_number);
+	cbor_encode_uint(&ssp, eid.fully_qualified_node_number);
 	cbor_encode_uint(&ssp, eid.service_number);
 	cbor_encoder_close_container(&inner, &ssp);
 

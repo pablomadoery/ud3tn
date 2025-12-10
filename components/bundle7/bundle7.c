@@ -184,7 +184,7 @@ size_t bundle7_eid_sizeof(const struct eid eid)
 		1 + // CBOR array header
 		1 + // bundle7_cbor_uint_sizeof(BUNDLE_V7_EID_SCHEMA_IPN)
 		1 + // CBOR array header
-		bundle7_cbor_uint_sizeof(eid.ipn_eid.node_number) +
+		bundle7_cbor_uint_sizeof(eid.ipn_eid.fully_qualified_node_number) +
 		bundle7_cbor_uint_sizeof(eid.ipn_eid.service_number)
 	);
 }

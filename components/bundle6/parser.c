@@ -158,7 +158,7 @@ static struct eid bundle6_create_eid_cbhe(const struct bundle6_eid_reference ref
 	return (struct eid){
 		.scheme = EID_SCHEME_IPN,
 		.ipn_eid = (struct ipn_eid){
-			.node_number = ref.scheme_offset,
+			.fully_qualified_node_number = ref.scheme_offset,
 			.service_number = ref.ssp_offset,
 		},
 	};

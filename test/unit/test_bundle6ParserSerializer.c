@@ -268,7 +268,10 @@ static void verify_and_free_ipn_cbhe_bundle(struct bundle *b, void *param)
 	TEST_ASSERT(eid_eq(
 		(struct eid){
 			.scheme = EID_SCHEME_IPN,
-			.ipn_eid = (struct ipn_eid){ .node_number = 3, .service_number = 1 },
+			.ipn_eid = (struct ipn_eid){
+				.fully_qualified_node_number = 3,
+				.service_number = 1,
+			},
 		},
 		b->destination
 	));

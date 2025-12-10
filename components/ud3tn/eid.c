@@ -62,7 +62,7 @@ struct eid eid_from_string(const char *const eid_str)
 		break;
 	case EID_SCHEME_IPN:
 		return_value.scheme = EID_SCHEME_IPN;
-		if (!eidstr_ipn_is_valid(eid_str, &return_value.ipn_eid.node_number,
+		if (!eidstr_ipn_is_valid(eid_str, &return_value.ipn_eid.fully_qualified_node_number,
 					 &return_value.ipn_eid.service_number))
 			return INVALID_EID;
 		break;
@@ -105,7 +105,7 @@ char *eid_to_string(const struct eid eid)
 		// TODO: Consider always allocating 46 bytes or caching len/value.
 		// "ipn:" + nodenum + "." + servicenum + "\0"
 		ipn_len = 4
-			+ decimal_digits(eid.ipn_eid.node_number)
+			+ decimal_digits(eid.ipn_eid.fully_qualified_node_number)
 			+ 1
 			+ decimal_digits(eid.ipn_eid.service_number)
 			+ 1;
@@ -122,7 +122,7 @@ char *eid_to_string(const struct eid eid)
 				ipn_eid,
 				ipn_len,
 				"ipn:%" PRIu64 ".%" PRIu64,
-				eid.ipn_eid.node_number,
+				eid.ipn_eid.fully_qualified_node_number,
 				eid.ipn_eid.service_number
 			) + 1 == (ssize_t)ipn_len
 		);
@@ -174,7 +174,10 @@ bool eid_eq(const struct eid eid1, const struct eid eid2)
 		return !strcmp(eid1.dtn_eid, eid2.dtn_eid);
 	case EID_SCHEME_IPN:
 		return (
-			eid1.ipn_eid.node_number == eid2.ipn_eid.node_number &&
+			(
+				eid1.ipn_eid.fully_qualified_node_number ==
+				eid2.ipn_eid.fully_qualified_node_number
+			) &&
 			eid1.ipn_eid.service_number == eid2.ipn_eid.service_number
 		);
 	case EID_SCHEME_UNKNOWN:
@@ -227,7 +230,10 @@ bool eid_node_eq(const struct eid eid1, const struct eid eid2)
 		// Compare node part
 		return memcmp(eid1.dtn_eid, eid2.dtn_eid, node1_len) == 0;
 	case EID_SCHEME_IPN:
-		return eid1.ipn_eid.node_number == eid2.ipn_eid.node_number;
+		return (
+			eid1.ipn_eid.fully_qualified_node_number ==
+			eid2.ipn_eid.fully_qualified_node_number
+		);
 	case EID_SCHEME_UNKNOWN:
 		return false;
 	}
@@ -277,7 +283,7 @@ struct eid eid_get_admin_endpoint(const struct eid eid)
 	case EID_SCHEME_IPN:
 		result_eid.scheme = EID_SCHEME_IPN,
 		result_eid.ipn_eid = (struct ipn_eid){
-			.node_number = eid.ipn_eid.node_number,
+			.fully_qualified_node_number = eid.ipn_eid.fully_qualified_node_number,
 			.service_number = 0,
 		};
 		break;
@@ -518,7 +524,7 @@ const char *eidstr_parse_ipn_ull(const char *const cur, uint64_t *const out)
 // check "ipn:node.service" EID
 bool eidstr_ipn_is_valid(
 	const char *const eid_str,
-	uint64_t *const node_out, uint64_t *const service_out)
+	uint64_t *const fqnn_out, uint64_t *const service_out)
 {
 	if (eidstr_get_eid_scheme(eid_str) != EID_SCHEME_IPN)
 		return false;
@@ -539,8 +545,8 @@ bool eidstr_ipn_is_valid(
 	if (tmp_node == 0 && tmp_service != 0)
 		tmp_service = 0;
 
-	if (node_out)
-		*node_out = tmp_node;
+	if (fqnn_out)
+		*fqnn_out = tmp_node;
 	if (service_out)
 		*service_out = tmp_service;
 

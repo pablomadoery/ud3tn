@@ -30,7 +30,7 @@ enum eid_scheme {
 struct ipn_eid {
 	// NOTE that this is the FQNN (fully qualified node number). To access the allocator ID or
 	// the assigned node number, use ipn_eid_allocator() and ipn_eid_node().
-	uint64_t node_number;
+	uint64_t fully_qualified_node_number;
 	uint64_t service_number;
 };
 
@@ -96,7 +96,7 @@ static inline bool eid_is_null(const struct eid eid)
 		return eid.dtn_eid == NULL;
 	else if (eid.scheme == EID_SCHEME_IPN)
 		// RFC9758 3.4.1: processors of such ipn URIs MUST consider them as the Null ipn URI
-		return eid.ipn_eid.node_number == 0;
+		return eid.ipn_eid.fully_qualified_node_number == 0;
 	else
 		return false;
 }
@@ -115,7 +115,7 @@ static inline bool eid_is_localnode(const struct eid eid)
 		return false;
 	else if (eid.scheme == EID_SCHEME_IPN)
 		// RFC9758 3.4.2
-		return eid.ipn_eid.node_number == 0x00000000FFFFFFFFULL;
+		return eid.ipn_eid.fully_qualified_node_number == 0x00000000FFFFFFFFULL;
 	else
 		return false;
 }
@@ -135,8 +135,8 @@ static inline bool eid_is_private_use(const struct eid eid)
 	else if (eid.scheme == EID_SCHEME_IPN)
 		// RFC9758 3.4.3, RFC9758 9.1
 		return (
-			eid.ipn_eid.node_number >= 0x0000000000000001ULL &&
-			eid.ipn_eid.node_number <= 0x0000000000003FFFULL
+			eid.ipn_eid.fully_qualified_node_number >= 0x0000000000000001ULL &&
+			eid.ipn_eid.fully_qualified_node_number <= 0x0000000000003FFFULL
 		);
 	else
 		return false;
@@ -151,7 +151,7 @@ static inline bool eid_is_private_use(const struct eid eid)
  */
 static inline uint32_t ipn_eid_allocator(struct ipn_eid ipn_eid)
 {
-	return ipn_eid.node_number >> 32;
+	return ipn_eid.fully_qualified_node_number >> 32;
 }
 
 /**
@@ -163,7 +163,7 @@ static inline uint32_t ipn_eid_allocator(struct ipn_eid ipn_eid)
  */
 static inline uint32_t ipn_eid_node(struct ipn_eid ipn_eid)
 {
-	return ipn_eid.node_number & 0x00000000FFFFFFFFULL;
+	return ipn_eid.fully_qualified_node_number & 0x00000000FFFFFFFFULL;
 }
 
 /**
@@ -320,7 +320,7 @@ const char *eidstr_parse_ipn_ull(const char *const cur, uint64_t *const out);
  * Validate the given ipn-scheme EID string.
  *
  * @param eid_str EID string
- * @param node_out An optional pointer to return the node number
+ * @param fqnn_out An optional pointer to return the fully qualified node number
  * @param service_out An optional pointer to return the service number
  *
  * @return true if the EID string is a valid ipn EID.
@@ -330,6 +330,6 @@ const char *eidstr_parse_ipn_ull(const char *const cur, uint64_t *const out);
  */
 bool eidstr_ipn_is_valid(
 	const char *const eid_str,
-	uint64_t *const node_out, uint64_t *const service_out);
+	uint64_t *const fqnn_out, uint64_t *const service_out);
 
 #endif // EID_H_INCLUDED

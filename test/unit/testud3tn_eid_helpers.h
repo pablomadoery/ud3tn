@@ -28,7 +28,7 @@
 
 #define EID_NULL_IPN (struct eid){ \
 	.scheme = EID_SCHEME_IPN, \
-	.ipn_eid = (struct ipn_eid){ .node_number = 0, .service_number = 0 }, \
+	.ipn_eid = (struct ipn_eid){ .fully_qualified_node_number = 0, .service_number = 0 }, \
 }
 
 // VALID
@@ -50,12 +50,12 @@
 
 #define EID_IPN_10 (struct eid){ \
 	.scheme = EID_SCHEME_IPN, \
-	.ipn_eid = (struct ipn_eid){ .node_number = 1, .service_number = 0 }, \
+	.ipn_eid = (struct ipn_eid){ .fully_qualified_node_number = 1, .service_number = 0 }, \
 }
 
 #define EID_IPN_11 (struct eid){ \
 	.scheme = EID_SCHEME_IPN, \
-	.ipn_eid = (struct ipn_eid){ .node_number = 1, .service_number = 1 }, \
+	.ipn_eid = (struct ipn_eid){ .fully_qualified_node_number = 1, .service_number = 1 }, \
 }
 
 // ASSERT HELPERS
@@ -69,7 +69,8 @@
 		TEST_ASSERT_EQUAL_STRING_MESSAGE(_a.dtn_eid, _b.dtn_eid, (msg)); \
 	} else if (_a.scheme == EID_SCHEME_IPN) { \
 		TEST_ASSERT_EQUAL_UINT64_MESSAGE( \
-			_a.ipn_eid.node_number, _b.ipn_eid.node_number, (msg)); \
+			_a.ipn_eid.fully_qualified_node_number, \
+			_b.ipn_eid.fully_qualified_node_number, (msg)); \
 		TEST_ASSERT_EQUAL_UINT64_MESSAGE( \
 			_a.ipn_eid.service_number, _b.ipn_eid.service_number, (msg)); \
 	} else if (_a.scheme != EID_SCHEME_UNKNOWN) { \
@@ -104,7 +105,7 @@
 #define EID_IPN(n, s) ((const struct eid) { \
 	.scheme = EID_SCHEME_IPN, \
 	.ipn_eid = (struct ipn_eid){ \
-		.node_number = n, \
+		.fully_qualified_node_number = n, \
 		.service_number = s, \
 	}, \
 })
