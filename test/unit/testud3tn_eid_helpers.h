@@ -7,6 +7,7 @@
 #include "testud3tn_unity.h"
 
 #include <stddef.h>
+#include <stdint.h>
 #include <string.h>
 
 // INVALID
@@ -110,6 +111,10 @@
 	}, \
 })
 #define EID_IPN_S(str) eid_from_string(str)
+#define EID_IPN_3(ai, an, s) (EID_IPN( \
+	((uint64_t)(ai) << 32) | ((an) & 0xFFFFFFFF), \
+	(s) \
+))
 
 #endif // TESTUD3TN_EID_HELPERS_H_
 

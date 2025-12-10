@@ -77,7 +77,7 @@ static struct bundle *generate_record(
 	if (buffer == NULL)
 		return NULL;
 
-	char *const bundle_source_eid = eid_to_string(bundle->source);
+	char *const bundle_source_eid = eid_to_string2(bundle->source, true);
 
 	if (bundle_source_eid == NULL) {
 		free(buffer);

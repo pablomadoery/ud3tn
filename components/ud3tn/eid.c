@@ -92,16 +92,21 @@ static inline size_t decimal_digits(uint64_t number)
 
 char *eid_to_string(const struct eid eid)
 {
+	return eid_to_string2(eid, (bool)(EID_IPN_FORCE_2_ELEMENT));
+}
+
+char *eid_to_string2(const struct eid eid, const bool force_ipn_2_element)
+{
 	char *ipn_eid;
 	size_t ipn_len;
 
-	switch (eid.scheme) {
-	case EID_SCHEME_DTN:
+	if (eid.scheme == EID_SCHEME_DTN) {
 		if (eid.dtn_eid)
 			return strdup(eid.dtn_eid);
 		else
 			return strdup("dtn:none");
-	case EID_SCHEME_IPN:
+	} else if (eid.scheme == EID_SCHEME_IPN && (ipn_eid_allocator(eid.ipn_eid) == 0 ||
+						    force_ipn_2_element)) {
 		// TODO: Consider always allocating 46 bytes or caching len/value.
 		// "ipn:" + nodenum + "." + servicenum + "\0"
 		ipn_len = 4
@@ -127,7 +132,36 @@ char *eid_to_string(const struct eid eid)
 			) + 1 == (ssize_t)ipn_len
 		);
 		return ipn_eid;
-	case EID_SCHEME_UNKNOWN:
+	} else if (eid.scheme == EID_SCHEME_IPN) {
+		// ipn 3-element format
+		// "ipn:" + alloc + "." + node + "." + servicenum + "\0"
+		ipn_len = 4
+			+ decimal_digits(ipn_eid_allocator(eid.ipn_eid))
+			+ 1
+			+ decimal_digits(ipn_eid_node(eid.ipn_eid))
+			+ 1
+			+ decimal_digits(eid.ipn_eid.service_number)
+			+ 1;
+		// "ipn:4294967295.4294967295.18446744073709551615\0"
+		ASSERT(ipn_len <= 10 + 10 + 20 + 7);
+
+		// Allocate string memory
+		ipn_eid = malloc(ipn_len);
+		if (ipn_eid == NULL)
+			return NULL;
+
+		ASSERT(
+			snprintf(
+				ipn_eid,
+				ipn_len,
+				"ipn:%" PRIu32 ".%" PRIu32 ".%" PRIu64,
+				ipn_eid_allocator(eid.ipn_eid),
+				ipn_eid_node(eid.ipn_eid),
+				eid.ipn_eid.service_number
+			) + 1 == (ssize_t)ipn_len
+		);
+		return ipn_eid;
+	} else if (eid.scheme ==  EID_SCHEME_UNKNOWN) {
 		return NULL;
 	}
 	ASSERT(false); // Bug: Scheme not handled!
@@ -530,15 +564,34 @@ bool eidstr_ipn_is_valid(
 		return false;
 
 	const char *cur;
-	uint64_t tmp_node, tmp_service;
+	uint64_t tmp_num1, tmp_num2;
 
-	cur = eidstr_parse_ipn_ull(&eid_str[4], &tmp_node);
+	cur = eidstr_parse_ipn_ull(&eid_str[4], &tmp_num1);
 	if (!cur || *cur != '.')
 		return false;
 
-	cur = eidstr_parse_ipn_ull(cur + 1, &tmp_service);
-	if (!cur || *cur != '\0')
+	cur = eidstr_parse_ipn_ull(cur + 1, &tmp_num2);
+	if (!cur)
 		return false;
+
+	uint64_t tmp_node, tmp_service;
+
+	if (*cur == '\0') {
+		// 2-element
+		tmp_node = tmp_num1;
+		tmp_service = tmp_num2;
+	} else if (*cur == '.') {
+		// 3-element
+		// allocator and node were parsed and must be <= 32 bits
+		if (tmp_num1 > 0xFFFFFFFFUL || tmp_num2 > 0xFFFFFFFFUL)
+			return false;
+		tmp_node = (tmp_num1 << 32) | tmp_num2;
+		cur = eidstr_parse_ipn_ull(cur + 1, &tmp_service);
+		if (!cur || *cur != '\0')
+			return false;
+	} else {
+		return false;
+	}
 
 	// RFC9758 3.4.1: this "[...] is invalid. Such ipn URIs MUST NOT be composed [...]"
 	// We handle this gracefully and read them as the Null Endpoint.

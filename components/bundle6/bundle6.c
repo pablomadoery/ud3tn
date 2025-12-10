@@ -214,16 +214,16 @@ struct bundle6_dict_descriptor *bundle6_calculate_dict(const struct bundle *cons
 	result->eid_reference_count = eid_reference_count;
 	result->dict_length_bytes = 0;
 	result->destination_eid_info = calculate_eid_info(
-		eid_to_string(bundle->destination), &result->dict_length_bytes
+		eid_to_string2(bundle->destination, true), &result->dict_length_bytes
 	);
 	result->source_eid_info = calculate_eid_info(
-		eid_to_string(bundle->source), &result->dict_length_bytes
+		eid_to_string2(bundle->source, true), &result->dict_length_bytes
 	);
 	result->report_to_eid_info = calculate_eid_info(
-		eid_to_string(bundle->report_to), &result->dict_length_bytes
+		eid_to_string2(bundle->report_to, true), &result->dict_length_bytes
 	);
 	result->custodian_eid_info = calculate_eid_info(
-		eid_to_string(bundle->current_custodian), &result->dict_length_bytes
+		eid_to_string2(bundle->current_custodian, true), &result->dict_length_bytes
 	);
 
 	// Add list of EID references
@@ -234,7 +234,7 @@ struct bundle6_dict_descriptor *bundle6_calculate_dict(const struct bundle *cons
 		cur_eid = cur_block->data->eid_refs;
 		while (cur_eid) {
 			result->eid_references[i++] = calculate_eid_info(
-				eid_to_string(cur_eid->eid), &result->dict_length_bytes
+				eid_to_string2(cur_eid->eid, true), &result->dict_length_bytes
 			);
 			cur_eid = cur_eid->next;
 		}

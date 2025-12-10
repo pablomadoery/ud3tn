@@ -22,8 +22,11 @@ static const char *const EID_STRINGS_DTN_OK_EQUAL[] = {
 static const char *const EID_STRINGS_IPN_OK_EQUAL[] = {
 	"ipn:1.0",
 	"ipn:1.1",
-	"ipn:18446744073709551615.0",
-	"ipn:18446744073709551615.18446744073709551615",
+	"ipn:1.2.3",
+	"ipn:4294967295.0",
+	"ipn:4294967295.18446744073709551615",
+	"ipn:4294967295.4294967295.18446744073709551615",
+	"ipn:1.4294967295.18446744073709551615",
 };
 
 static const char *const EID_STRINGS_INVALID[] = {
@@ -51,20 +54,37 @@ static const char *const EID_STRINGS_INVALID[] = {
 	// invalid format
 	"ipn:1",
 	"ipn:1.",
+	"ipn:1..",
+	"ipn:1..0",
+	"ipn:1.1.",
 	"ipn:1.0ABC",
+	"ipn:1.0.0ABC",
 	"ipn:1ABC.0",
 	"ipn:-1.0",
 	"ipn:1.-1",
+	"ipn:1.0.-1",
 	"ipn:",
+	"ipn:.",
+	"ipn:..",
 	"ipn",
 	"IPN:1.0",
+	"IPN:1.0.0",
 	"ipn:1:33",
+	"ipn:1.1:33",
 
 	// overflow
 	"ipn:18446744073709551616.18446744073709551616",
 	"ipn:18446744073709551615.18446744073709551616",
 	"ipn:18446744073709551616.18446744073709551615",
+	"ipn:4294967295.4294967295.18446744073709551616",
+	"ipn:4294967296.4294967295.18446744073709551615",
+	"ipn:4294967295.4294967296.18446744073709551615",
+	"ipn:4294967296.4294967295.0",
+	"ipn:4294967295.4294967296.0",
+	"ipn:0.4294967296.0",
+	"ipn:4294967295.0.18446744073709551616",
 	"ipn:0.18446744073709551616",
+	"ipn:0.0.18446744073709551616",
 	"ipn:18446744073709551616.0",
 
 	// generic - invalid formats
@@ -117,6 +137,11 @@ TEST(eid, eid_is_error)
 	TEST_ASSERT_FALSE(eid_is_error(EID_DTN("dtn://ud3tn.dtn/")));
 	TEST_ASSERT_FALSE(eid_is_error(EID_IPN(1, 0)));
 	TEST_ASSERT_FALSE(eid_is_error(EID_IPN(0, 0)));
+	TEST_ASSERT_FALSE(eid_is_error(EID_IPN(0, 1)));
+	TEST_ASSERT_FALSE(eid_is_error(EID_IPN_3(0, 0, 0)));
+	TEST_ASSERT_FALSE(eid_is_error(EID_IPN_3(0, 1, 0)));
+	TEST_ASSERT_FALSE(eid_is_error(EID_IPN_3(0, 0, 1)));
+	TEST_ASSERT_FALSE(eid_is_error(EID_IPN_3(1, 0, 1)));
 }
 
 TEST(eid, eid_get_invalid)
@@ -139,9 +164,12 @@ TEST(eid, eid_is_null)
 	TEST_ASSERT(eid_is_null(EID_NULL_IPN));
 	TEST_ASSERT(eid_is_null(EID_DTN(NULL)));
 	TEST_ASSERT(eid_is_null(EID_IPN(0, 0)));
+	TEST_ASSERT(eid_is_null(EID_IPN_3(0, 0, 0)));
 	TEST_ASSERT_FALSE(eid_is_null(EID_DTN("dtn:none"))); // not normalized -> not checked
 	TEST_ASSERT_FALSE(eid_is_null(EID_INVALID));
 	TEST_ASSERT_FALSE(eid_is_null(EID_IPN(1, 0)));
+	TEST_ASSERT_FALSE(eid_is_null(EID_IPN_3(1, 0, 0)));
+	TEST_ASSERT_FALSE(eid_is_null(EID_IPN_3(1, 1, 0)));
 }
 
 TEST(eid, eid_from_string)
@@ -191,7 +219,48 @@ TEST(eid, eid_from_string)
 	);
 	TEST_ASSERT_EQUAL_AEID(
 		EID_NULL_IPN,
+		eid_from_string("ipn:0.0.0")
+	);
+	// Non-null service numbers
+	// NOTE that we assert a normalization here and consider the input valid as per RFC9758
+	// 3.4.1: "[...] processors of such ipn URIs MUST consider them as the Null ipn URI."
+	TEST_ASSERT_EQUAL_AEID(
+		EID_NULL_IPN,
 		eid_from_string("ipn:0.18446744073709551615")
+	);
+	TEST_ASSERT_EQUAL_AEID(
+		EID_NULL_IPN,
+		eid_from_string("ipn:0.0.18446744073709551615")
+	);
+
+	// Test IPN 3-element format
+	TEST_ASSERT_EQUAL_AEID(
+		EID_IPN(18446744073709551615ULL, 18446744073709551615ULL),
+		eid_from_string("ipn:18446744073709551615.18446744073709551615")
+	);
+	TEST_ASSERT_EQUAL_AEID(
+		EID_IPN_3(4294967295UL, 4294967295UL, 18446744073709551615ULL),
+		eid_from_string("ipn:18446744073709551615.18446744073709551615")
+	);
+	TEST_ASSERT_EQUAL_AEID(
+		EID_IPN_3(4294967295UL, 4294967295UL, 18446744073709551615ULL),
+		eid_from_string("ipn:4294967295.4294967295.18446744073709551615")
+	);
+	TEST_ASSERT_EQUAL_AEID(
+		EID_IPN_3(4294967295UL, 0, 18446744073709551615ULL),
+		eid_from_string("ipn:4294967295.0.18446744073709551615")
+	);
+	TEST_ASSERT_EQUAL_AEID(
+		EID_IPN_3(1, 0, 18446744073709551615ULL),
+		eid_from_string("ipn:4294967296.18446744073709551615")
+	);
+	TEST_ASSERT_EQUAL_AEID(
+		EID_IPN_3(0, 4294967295UL, 18446744073709551615ULL),
+		eid_from_string("ipn:0.4294967295.18446744073709551615")
+	);
+	TEST_ASSERT_EQUAL_AEID(
+		EID_IPN(4294967295UL, 18446744073709551615ULL),
+		eid_from_string("ipn:0.4294967295.18446744073709551615")
 	);
 
 	char *const too_long_eid = malloc(EID_MAX_LEN + 2);
@@ -252,6 +321,38 @@ TEST(eid, eid_to_string)
 	TEST_ASSERT_EQUAL_ASTRING(
 		"ipn:0.18446744073709551615",
 		eid_to_string(EID_IPN(0, 18446744073709551615ULL))
+	);
+
+	// Test IPN 3-element format
+	TEST_ASSERT_EQUAL_ASTRING(
+		"ipn:4294967295.4294967295.18446744073709551615",
+		eid_to_string(EID_IPN_3(4294967295UL, 4294967295UL, 18446744073709551615ULL))
+	);
+	TEST_ASSERT_EQUAL_ASTRING(
+		"ipn:1.0.18446744073709551615",
+		eid_to_string(EID_IPN_3(1, 0, 18446744073709551615ULL))
+	);
+	TEST_ASSERT_EQUAL_ASTRING(
+		"ipn:1.18446744073709551615",
+		eid_to_string(EID_IPN_3(0, 1, 18446744073709551615ULL))
+	);
+	TEST_ASSERT_EQUAL_ASTRING(
+		"ipn:4294967295.18446744073709551615",
+		eid_to_string(EID_IPN_3(0, 4294967295UL, 18446744073709551615ULL))
+	);
+
+	// Test IPN 3-element with 2-element enforcement
+	TEST_ASSERT_EQUAL_ASTRING(
+		"ipn:4294967296.0",
+		eid_to_string2(EID_IPN_3(1, 0, 0), true)
+	);
+	TEST_ASSERT_EQUAL_ASTRING(
+		"ipn:18446744073709551615.18446744073709551615",
+		eid_to_string2(EID_IPN_3(4294967295UL, 4294967295UL, 18446744073709551615ULL), true)
+	);
+	TEST_ASSERT_EQUAL_ASTRING(
+		"ipn:4294967296.18446744073709551615",
+		eid_to_string2(EID_IPN_3(1, 0, 18446744073709551615ULL), true)
 	);
 }
 
@@ -599,6 +700,22 @@ TEST(eid, eid_get_agent_eid_and_eid_get_agent_id_str)
 		eid_get_agent_eid(EID_IPN(1, 2), "18446744073709551615")
 	);
 
+	TEST_ASSERT_EQUAL_AEID(
+		EID_IPN_3(1, 1, 1),
+		eid_get_agent_eid(EID_IPN_3(1, 1, 0), "1")
+	);
+	TEST_ASSERT_EQUAL_AEID(
+		EID_IPN_3(1, 1, 1),
+		eid_get_agent_eid(EID_IPN_3(1, 1, 1), "1")
+	);
+	TEST_ASSERT_EQUAL_AEID(
+		EID_IPN_3(4294967295UL, 4294967295UL, 18446744073709551615ULL),
+		eid_get_agent_eid(
+			EID_IPN_3(4294967295UL, 4294967295UL, 0),
+			"18446744073709551615"
+		)
+	);
+
 	// -- eid_get_agent_id_str --
 
 	TEST_ASSERT_NULL(eid_get_agent_id_str(EID_NULL_DTN));
@@ -617,8 +734,20 @@ TEST(eid, eid_get_agent_eid_and_eid_get_agent_id_str)
 		eid_get_agent_id_str(EID_IPN(18446744073709551615ULL, 1)
 	));
 	TEST_ASSERT_EQUAL_ASTRING(
+		"1",
+		eid_get_agent_id_str(EID_IPN(4294967295UL, 1)
+	));
+	TEST_ASSERT_EQUAL_ASTRING(
+		"1",
+		eid_get_agent_id_str(EID_IPN_3(1, 4294967295UL, 1)
+	));
+	TEST_ASSERT_EQUAL_ASTRING(
 		"18446744073709551615",
 		eid_get_agent_id_str(EID_IPN(18446744073709551615ULL, 18446744073709551615ULL)
+	));
+	TEST_ASSERT_EQUAL_ASTRING(
+		"18446744073709551615",
+		eid_get_agent_id_str(EID_IPN_3(4294967295UL, 0, 18446744073709551615ULL)
 	));
 
 	// -- Combined test: eid_get_agent_eid -> eid_get_agent_id_str --
@@ -738,11 +867,33 @@ TEST(eid, eidstr_ipn_is_valid)
 	TEST_ASSERT_EQUAL_UINT64(0, service);
 	node = service = 5555;
 	TEST_ASSERT_TRUE(eidstr_ipn_is_valid(
+		"ipn:0.1.0", &node, &service
+	));
+	TEST_ASSERT_EQUAL_UINT64(1, node);
+	TEST_ASSERT_EQUAL_UINT64(0, service);
+	node = service = 5555;
+	TEST_ASSERT_TRUE(eidstr_ipn_is_valid(
+		"ipn:1.0.18446744073709551615",
+		&node, &service
+	));
+	TEST_ASSERT_EQUAL_UINT64(4294967296ULL, node);
+	TEST_ASSERT_EQUAL_UINT64(18446744073709551615ULL, service);
+	node = service = 5555;
+	TEST_ASSERT_TRUE(eidstr_ipn_is_valid(
 		"ipn:18446744073709551615.18446744073709551615",
 		&node, &service
 	));
 	TEST_ASSERT_EQUAL_UINT64(18446744073709551615ULL, node);
 	TEST_ASSERT_EQUAL_UINT64(18446744073709551615ULL, service);
+	node = service = 5555;
+	TEST_ASSERT_TRUE(eidstr_ipn_is_valid(
+		"ipn:4294967295.4294967295.18446744073709551615",
+		&node, &service
+	));
+	TEST_ASSERT_EQUAL_UINT64(18446744073709551615ULL, node);
+	TEST_ASSERT_EQUAL_UINT64(18446744073709551615ULL, service);
+
+	// Invalid cases
 	node = service = 5555;
 	TEST_ASSERT_FALSE(eidstr_ipn_is_valid(
 		"ipn:18446744073709551616.18446744073709551616",
@@ -758,6 +909,30 @@ TEST(eid, eidstr_ipn_is_valid)
 	TEST_ASSERT_EQUAL_UINT64(5555, service);
 	TEST_ASSERT_FALSE(eidstr_ipn_is_valid(
 		"ipn:18446744073709551616.18446744073709551615",
+		&node, &service
+	));
+	TEST_ASSERT_EQUAL_UINT64(5555, node);
+	TEST_ASSERT_EQUAL_UINT64(5555, service);
+	TEST_ASSERT_FALSE(eidstr_ipn_is_valid(
+		"ipn:4294967296.4294967295.0",
+		&node, &service
+	));
+	TEST_ASSERT_EQUAL_UINT64(5555, node);
+	TEST_ASSERT_EQUAL_UINT64(5555, service);
+	TEST_ASSERT_FALSE(eidstr_ipn_is_valid(
+		"ipn:4294967295.4294967296.0",
+		&node, &service
+	));
+	TEST_ASSERT_EQUAL_UINT64(5555, node);
+	TEST_ASSERT_EQUAL_UINT64(5555, service);
+	TEST_ASSERT_FALSE(eidstr_ipn_is_valid(
+		"ipn:4294967296.0.18446744073709551615",
+		&node, &service
+	));
+	TEST_ASSERT_EQUAL_UINT64(5555, node);
+	TEST_ASSERT_EQUAL_UINT64(5555, service);
+	TEST_ASSERT_FALSE(eidstr_ipn_is_valid(
+		"ipn:0.4294967296.18446744073709551615",
 		&node, &service
 	));
 	TEST_ASSERT_EQUAL_UINT64(5555, node);
@@ -781,7 +956,9 @@ TEST(eid, eidstr_ipn_is_valid)
 	TEST_ASSERT_EQUAL_UINT64(5555, node);
 	TEST_ASSERT_EQUAL_UINT64(5555, service);
 
-	// Null Node -> Null endpoint
+	// Null Node -> Null Endpoint
+	// NOTE that we assert a normalization here and consider the input valid as per RFC9758
+	// 3.4.1: "[...] processors of such ipn URIs MUST consider them as the Null ipn URI."
 	TEST_ASSERT_TRUE(eidstr_ipn_is_valid(
 		"ipn:0.18446744073709551615",
 		&node, &service
@@ -790,7 +967,21 @@ TEST(eid, eidstr_ipn_is_valid)
 	TEST_ASSERT_EQUAL_UINT64(0, service);
 	node = service = 5555;
 	TEST_ASSERT_TRUE(eidstr_ipn_is_valid(
+		"ipn:0.0.1",
+		&node, &service
+	));
+	TEST_ASSERT_EQUAL_UINT64(0, node);
+	TEST_ASSERT_EQUAL_UINT64(0, service);
+	node = service = 5555;
+	TEST_ASSERT_TRUE(eidstr_ipn_is_valid(
 		"ipn:0.0",
+		&node, &service
+	));
+	TEST_ASSERT_EQUAL_UINT64(0, node);
+	TEST_ASSERT_EQUAL_UINT64(0, service);
+	node = service = 5555;
+	TEST_ASSERT_TRUE(eidstr_ipn_is_valid(
+		"ipn:0.0.0",
 		&node, &service
 	));
 	TEST_ASSERT_EQUAL_UINT64(0, node);

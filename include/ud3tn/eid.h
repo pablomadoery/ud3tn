@@ -12,6 +12,13 @@
  */
 #define EID_MAX_LEN (INT16_MAX - 1)
 
+#ifndef EID_IPN_FORCE_2_ELEMENT
+/**
+ * Enforce using the 2-element format for ipn EIDs in outgoing BPv7 bundles and internal strings.
+ */
+#define EID_IPN_FORCE_2_ELEMENT 0
+#endif // EID_IPN_FORCE_2_ELEMENT
+
 /**
  * The URI scheme used for an EID.
  * See: https://www.rfc-editor.org/rfc/rfc9171.html#section-9.6
@@ -197,6 +204,17 @@ struct eid eid_from_string(const char *eid_str);
  * @return A heap-allocated C string representing the EID, or NULL on error.
  */
 char *eid_to_string(const struct eid eid);
+
+/**
+ * Converts the given EID structure to its URI string representation, allowing to force using the
+ * 2-element ipn EID format (e.g. for outgoing RFC 5050 bundles).
+ *
+ * @param eid EID structure to be converted
+ * @param force_ipn_2_element if eid is an ipn-scheme EID, enforce the 2-element representation
+ *
+ * @return A heap-allocated C string representing the EID, or NULL on error.
+ */
+char *eid_to_string2(const struct eid eid, bool force_ipn_2_element);
 
 /**
  * Releases resources associated with the provided EID structure.
