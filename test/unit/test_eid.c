@@ -23,8 +23,8 @@ static const char *const EID_STRINGS_IPN_OK_EQUAL[] = {
 	"ipn:1.0",
 	"ipn:1.1",
 	"ipn:1.2.3",
-	"ipn:4294967295.0",
-	"ipn:4294967295.18446744073709551615",
+	"ipn:!.0",
+	"ipn:!.18446744073709551615",
 	"ipn:4294967295.4294967295.18446744073709551615",
 	"ipn:1.4294967295.18446744073709551615",
 };
@@ -71,6 +71,16 @@ static const char *const EID_STRINGS_INVALID[] = {
 	"IPN:1.0.0",
 	"ipn:1:33",
 	"ipn:1.1:33",
+	"ipn:!",
+	"ipn:!.",
+	"ipn:!.1.",
+	"ipn:!.1.0",
+	"ipn:!.1.1",
+	"ipn:!.!",
+	"ipn:!.!.",
+	"ipn:!.!.0",
+	"ipn:1.!",
+	"ipn:1.!.0",
 
 	// overflow
 	"ipn:18446744073709551616.18446744073709551616",
@@ -113,6 +123,9 @@ static const char *const INVALID_IPN_ULL_STRINGS[] = {
 	// signs are not allowed
 	"-7",
 	"+0",
+
+	// exclamation mark (LocalNode) is not parsed by this function
+	"!",
 
 	// overflow
 	"18446744073709551616",
@@ -170,6 +183,49 @@ TEST(eid, eid_is_null)
 	TEST_ASSERT_FALSE(eid_is_null(EID_IPN(1, 0)));
 	TEST_ASSERT_FALSE(eid_is_null(EID_IPN_3(1, 0, 0)));
 	TEST_ASSERT_FALSE(eid_is_null(EID_IPN_3(1, 1, 0)));
+	TEST_ASSERT_FALSE(eid_is_null(EID_IPN(4294967295UL, 0)));
+}
+
+TEST(eid, eid_is_localnode)
+{
+	TEST_ASSERT(eid_is_localnode(EID_IPN(4294967295UL, 0)));
+	TEST_ASSERT(eid_is_localnode(EID_IPN(4294967295UL, 18446744073709551615ULL)));
+	TEST_ASSERT(eid_is_localnode(EID_IPN(4294967295UL, 4294967295UL)));
+	TEST_ASSERT(eid_is_localnode(EID_IPN_3(0, 4294967295UL, 1)));
+	TEST_ASSERT_FALSE(eid_is_localnode(EID_INVALID));
+	TEST_ASSERT_FALSE(eid_is_localnode(EID_NULL_DTN));
+	TEST_ASSERT_FALSE(eid_is_localnode(EID_NULL_IPN));
+	TEST_ASSERT_FALSE(eid_is_localnode(EID_IPN(1, 0)));
+	TEST_ASSERT_FALSE(eid_is_localnode(EID_IPN(0, 1)));
+	TEST_ASSERT_FALSE(eid_is_localnode(EID_IPN_3(1, 0, 0)));
+	TEST_ASSERT_FALSE(eid_is_localnode(EID_IPN_3(1, 1, 0)));
+	TEST_ASSERT_FALSE(eid_is_localnode(EID_IPN_3(1, 4294967295UL, 1)));
+	TEST_ASSERT_FALSE(eid_is_localnode(EID_DTN_UD3TN));
+	TEST_ASSERT_FALSE(eid_is_localnode(EID_DTN_UD3TN_AGENT));
+	TEST_ASSERT_FALSE(eid_is_localnode(EID_DTN("dtn://a.dtn/~a")));
+}
+
+TEST(eid, eid_is_private_use)
+{
+	TEST_ASSERT(eid_is_private_use(EID_IPN_3(0, 1, 0)));
+	TEST_ASSERT(eid_is_private_use(EID_IPN_3(0, 1, 1)));
+	TEST_ASSERT(eid_is_private_use(EID_IPN_3(0, 0x3FFF, 0)));
+	TEST_ASSERT(eid_is_private_use(EID_IPN_3(0, 0x3FFF, 18446744073709551615ULL)));
+	TEST_ASSERT_FALSE(eid_is_private_use(EID_IPN_3(0, 0x4000, 1)));
+	TEST_ASSERT_FALSE(eid_is_private_use(EID_IPN_3(1, 0x3FFF, 1)));
+	TEST_ASSERT_FALSE(eid_is_private_use(EID_IPN_3(1, 1, 1)));
+	TEST_ASSERT_FALSE(eid_is_private_use(EID_INVALID));
+	TEST_ASSERT_FALSE(eid_is_private_use(EID_NULL_DTN));
+	TEST_ASSERT_FALSE(eid_is_private_use(EID_NULL_IPN));
+	TEST_ASSERT_FALSE(eid_is_private_use(EID_IPN(0, 1)));
+	TEST_ASSERT_FALSE(eid_is_private_use(EID_IPN_3(1, 0, 0)));
+	TEST_ASSERT_FALSE(eid_is_private_use(EID_IPN_3(1, 1, 0)));
+	TEST_ASSERT_FALSE(eid_is_private_use(EID_IPN_3(1, 4294967295UL, 1)));
+	TEST_ASSERT_FALSE(eid_is_private_use(EID_IPN(4294967295UL, 0)));
+	TEST_ASSERT_FALSE(eid_is_private_use(EID_IPN(4294967295UL, 18446744073709551615ULL)));
+	TEST_ASSERT_FALSE(eid_is_private_use(EID_DTN_UD3TN));
+	TEST_ASSERT_FALSE(eid_is_private_use(EID_DTN_UD3TN_AGENT));
+	TEST_ASSERT_FALSE(eid_is_private_use(EID_DTN("dtn://a.dtn/~a")));
 }
 
 TEST(eid, eid_from_string)
@@ -231,6 +287,16 @@ TEST(eid, eid_from_string)
 	TEST_ASSERT_EQUAL_AEID(
 		EID_NULL_IPN,
 		eid_from_string("ipn:0.0.18446744073709551615")
+	);
+
+	// Test IPN LocalNode EIDs
+	TEST_ASSERT_EQUAL_AEID(
+		EID_IPN(4294967295UL, 0),
+		eid_from_string("ipn:!.0")
+	);
+	TEST_ASSERT_EQUAL_AEID(
+		EID_IPN(4294967295UL, 18446744073709551615ULL),
+		eid_from_string("ipn:!.18446744073709551615")
 	);
 
 	// Test IPN 3-element format
@@ -323,6 +389,16 @@ TEST(eid, eid_to_string)
 		eid_to_string(EID_IPN(0, 18446744073709551615ULL))
 	);
 
+	// Test IPN LocalNode conversion
+	TEST_ASSERT_EQUAL_ASTRING(
+		"ipn:!.0",
+		eid_to_string(EID_IPN(4294967295UL, 0))
+	);
+	TEST_ASSERT_EQUAL_ASTRING(
+		"ipn:!.18446744073709551615",
+		eid_to_string(EID_IPN(4294967295UL, 18446744073709551615ULL))
+	);
+
 	// Test IPN 3-element format
 	TEST_ASSERT_EQUAL_ASTRING(
 		"ipn:4294967295.4294967295.18446744073709551615",
@@ -337,8 +413,8 @@ TEST(eid, eid_to_string)
 		eid_to_string(EID_IPN_3(0, 1, 18446744073709551615ULL))
 	);
 	TEST_ASSERT_EQUAL_ASTRING(
-		"ipn:4294967295.18446744073709551615",
-		eid_to_string(EID_IPN_3(0, 4294967295UL, 18446744073709551615ULL))
+		"ipn:4294967294.18446744073709551615",
+		eid_to_string(EID_IPN_3(0, 4294967294UL, 18446744073709551615ULL))
 	);
 
 	// Test IPN 3-element with 2-element enforcement
@@ -475,6 +551,12 @@ TEST(eid, eid_eq)
 	TEST_ASSERT(eid_eq(
 		EID_IPN(0, 18446744073709551615ULL),
 		EID_IPN(0, 18446744073709551615ULL)
+	));
+
+	// Test IPN LocalNode
+	TEST_ASSERT(eid_eq(
+		EID_IPN(4294967295ULL, 0),
+		EID_IPN_S("ipn:!.0")
 	));
 }
 
@@ -892,6 +974,13 @@ TEST(eid, eidstr_ipn_is_valid)
 	));
 	TEST_ASSERT_EQUAL_UINT64(18446744073709551615ULL, node);
 	TEST_ASSERT_EQUAL_UINT64(18446744073709551615ULL, service);
+	node = service = 5555;
+	TEST_ASSERT_TRUE(eidstr_ipn_is_valid(
+		"ipn:!.18446744073709551615",
+		&node, &service
+	));
+	TEST_ASSERT_EQUAL_UINT64(4294967295ULL, node);
+	TEST_ASSERT_EQUAL_UINT64(18446744073709551615ULL, service);
 
 	// Invalid cases
 	node = service = 5555;
@@ -951,6 +1040,42 @@ TEST(eid, eidstr_ipn_is_valid)
 	TEST_ASSERT_EQUAL_UINT64(5555, service);
 	TEST_ASSERT_FALSE(eidstr_ipn_is_valid(
 		"dtn:none",
+		&node, &service
+	));
+	TEST_ASSERT_EQUAL_UINT64(5555, node);
+	TEST_ASSERT_EQUAL_UINT64(5555, service);
+	TEST_ASSERT_FALSE(eidstr_ipn_is_valid(
+		"ipn:!.18446744073709551616",
+		&node, &service
+	));
+	TEST_ASSERT_EQUAL_UINT64(5555, node);
+	TEST_ASSERT_EQUAL_UINT64(5555, service);
+	TEST_ASSERT_FALSE(eidstr_ipn_is_valid(
+		"ipn:!.0.1",
+		&node, &service
+	));
+	TEST_ASSERT_EQUAL_UINT64(5555, node);
+	TEST_ASSERT_EQUAL_UINT64(5555, service);
+	TEST_ASSERT_FALSE(eidstr_ipn_is_valid(
+		"ipn:!.!",
+		&node, &service
+	));
+	TEST_ASSERT_EQUAL_UINT64(5555, node);
+	TEST_ASSERT_EQUAL_UINT64(5555, service);
+	TEST_ASSERT_FALSE(eidstr_ipn_is_valid(
+		"ipn:!.!.0",
+		&node, &service
+	));
+	TEST_ASSERT_EQUAL_UINT64(5555, node);
+	TEST_ASSERT_EQUAL_UINT64(5555, service);
+	TEST_ASSERT_FALSE(eidstr_ipn_is_valid(
+		"ipn:1.!.0",
+		&node, &service
+	));
+	TEST_ASSERT_EQUAL_UINT64(5555, node);
+	TEST_ASSERT_EQUAL_UINT64(5555, service);
+	TEST_ASSERT_FALSE(eidstr_ipn_is_valid(
+		"ipn:1.!",
 		&node, &service
 	));
 	TEST_ASSERT_EQUAL_UINT64(5555, node);
@@ -1016,6 +1141,8 @@ TEST_GROUP_RUNNER(eid)
 	RUN_TEST_CASE(eid, eid_get_invalid);
 	RUN_TEST_CASE(eid, eid_get_null);
 	RUN_TEST_CASE(eid, eid_is_null);
+	RUN_TEST_CASE(eid, eid_is_localnode);
+	RUN_TEST_CASE(eid, eid_is_private_use);
 	RUN_TEST_CASE(eid, eid_from_string);
 	RUN_TEST_CASE(eid, eid_to_string);
 	RUN_TEST_CASE(eid, eid_free);

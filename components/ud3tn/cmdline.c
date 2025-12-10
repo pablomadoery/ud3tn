@@ -388,6 +388,25 @@ static struct eid process_local_node_id(const char *const eid_str)
 		return eid_get_invalid();
 
 	const struct eid eid_struct = eid_from_string(eid_str);
+
+	if (eid_struct.scheme == EID_SCHEME_IPN) {
+		// LocalNode EIDs and ipn EIDs with nonzero service number are invalid
+		if (eid_is_localnode(eid_struct) || eid_struct.ipn_eid.service_number != 0) {
+			eid_free(eid_struct);
+			return eid_get_invalid();
+		}
+	} else {
+		// EIDs with an agent ID (i.e. dtn demux) cannot be used as admin. endpoint
+		char *const agent = eid_get_agent_id_str(eid_struct);
+
+		if (agent != NULL) {
+			free(agent);
+			eid_free(eid_struct);
+			return eid_get_invalid();
+		}
+	}
+
+	// Normalize the administrative endpoint
 	const struct eid eid_admin_ep = eid_get_admin_endpoint(eid_struct);
 
 	eid_free(eid_struct);

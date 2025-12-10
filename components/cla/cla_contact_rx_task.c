@@ -49,6 +49,18 @@ static void bundle_send(struct bundle *bundle, void *param)
 		config->vtable->cla_name_get()
 	);
 
+	if (eid_is_localnode(bundle->source) || eid_is_localnode(bundle->destination) ||
+	    eid_is_localnode(bundle->report_to)) {
+		// TODO: As soon as we decide to allow putting bundles for local delivery in
+		// storage (which uses the storage "CLA"), this must be checked additionally here.
+		LOGF_DEBUG(
+			"CLA: Bundle %p uses a LocalNode EID, discarding silently.",
+			bundle
+		);
+		bundle_free(bundle);
+		return;
+	}
+
 	if (!bundle_is_valid(bundle)) {
 		LOGF_DEBUG(
 			"CLA: Validation of bundle %p failed, discarding silently.",

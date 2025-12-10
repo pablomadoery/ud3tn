@@ -774,7 +774,10 @@ enum ud3tn_result bundle_processor_bundle_dispatch(
 static bool bundle_endpoint_is_local(
 	const struct bp_context *const ctx, const struct bundle *bundle)
 {
-	return eid_node_eq(ctx->local_admin_endpoint, bundle->destination);
+	return (
+		eid_node_eq(ctx->local_admin_endpoint, bundle->destination) ||
+		eid_is_localnode(bundle->destination)
+	);
 }
 
 /* 5.4 */
