@@ -115,7 +115,7 @@ def test_aap2_send_receive_any():
         assert (
             response.response_status == ResponseStatus.RESPONSE_STATUS_SUCCESS
         )
-        # Send 1 (from other EID - ipn:5555.0)
+        # Send 2 (from other EID - ipn:5555.0)
         payload2 = b"testbundle2"
         rpc_client.send_adu(
             BundleADU(
@@ -124,6 +124,20 @@ def test_aap2_send_receive_any():
                 payload_length=len(payload2),
             ),
             payload2,
+        )
+        response = rpc_client.receive_response()
+        assert (
+            response.response_status == ResponseStatus.RESPONSE_STATUS_SUCCESS
+        )
+        # Send 3 (from LocalNode EID)
+        payload3 = b"testbundle3"
+        rpc_client.send_adu(
+            BundleADU(
+                src_eid="ipn:!.5555",
+                dst_eid=sub_client.eid,
+                payload_length=len(payload3),
+            ),
+            payload3,
         )
         response = rpc_client.receive_response()
         assert (
@@ -149,6 +163,16 @@ def test_aap2_send_receive_any():
         )
         assert bundle_data == payload2
         assert adu_msg.src_eid == "ipn:5555.0"
+        # Receive 3
+        msg = sub_client.receive_msg()
+        assert msg is not None
+        assert msg.WhichOneof("msg") == "adu"
+        adu_msg, bundle_data = sub_client.receive_adu(msg.adu)
+        sub_client.send_response_status(
+            ResponseStatus.RESPONSE_STATUS_SUCCESS
+        )
+        assert bundle_data == payload3
+        assert adu_msg.src_eid == "ipn:!.5555"
 
 
 @pytest.mark.skipif(not TEST_AAP2, reason="TEST_AAP2 disabled via environment")
