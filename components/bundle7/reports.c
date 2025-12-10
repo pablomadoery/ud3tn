@@ -446,8 +446,7 @@ error_t parse_status_report(struct record_parser *state, CborValue *it)
 		return ERROR_CBOR;
 
 	// Allocate the bundle status report
-	state->record->status_report = malloc(
-		sizeof(struct bundle_status_report));
+	state->record->status_report = init_status_report();
 
 	if (state->record->status_report == NULL)
 		return ERROR_MEMORY;
@@ -659,20 +658,11 @@ struct bundle_administrative_record *bundle7_parse_administrative_record(
 		return NULL;
 
 	// Initialize administrative record
-	struct bundle_administrative_record *record = malloc(
-		sizeof(struct bundle_administrative_record));
+	struct bundle_administrative_record *record = init_administrative_record();
 
 	// Could not allocate enough memory
 	if (record == NULL)
 		return NULL;
-
-	record->bundle_source_eid = eid_get_null();
-	record->flags = BUNDLE_AR_FLAG_NONE;
-	record->start_of_record_ptr = NULL;
-	record->event_timestamp   = 0;
-	record->event_nanoseconds = 0;
-	record->status_report = NULL;
-	record->bpdu = NULL;
 
 	struct record_parser state = {
 		.record = record,

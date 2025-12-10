@@ -236,6 +236,8 @@ struct bundle_unique_identifier {
 #endif // BIBE_AR_TYPE_CODE
 
 enum bundle_administrative_record_type {
+	// unknown type
+	BUNDLE_AR_UNKNOWN = 0,
 	// administrative record is a status report
 	BUNDLE_AR_STATUS_REPORT  = 1,
 	// administrative record is a custody signal
@@ -293,6 +295,8 @@ struct bundle_status_report {
 	uint64_t bundle_forwarded_time;
 	uint64_t bundle_delivered_time;
 	uint64_t bundle_deleted_time;
+	// BPv6
+	uint64_t bundle_custody_accepted_time;
 
 	enum bundle_status_report_reason reason;
 
@@ -345,8 +349,6 @@ struct bundle_administrative_record {
 
 	uint64_t fragment_offset;
 	uint64_t fragment_length;
-	uint64_t event_timestamp;
-	uint32_t event_nanoseconds;
 
 	uint64_t bundle_creation_timestamp_ms;
 	uint64_t bundle_sequence_number;

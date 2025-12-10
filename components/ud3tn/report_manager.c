@@ -13,6 +13,52 @@
 #include <stdint.h>
 
 
+struct bundle_administrative_record *init_administrative_record(void)
+{
+	struct bundle_administrative_record *const record = malloc(
+		sizeof(struct bundle_administrative_record)
+	);
+
+	if (!record)
+		return NULL;
+
+	record->type = BUNDLE_AR_UNKNOWN;
+	record->flags = BUNDLE_AR_FLAG_NONE;
+	record->start_of_record_ptr = NULL;
+	record->status_report = NULL;
+	record->bpdu = NULL;
+
+	record->fragment_offset = 0;
+	record->fragment_length = 0;
+
+	record->bundle_creation_timestamp_ms = 0;
+	record->bundle_sequence_number = 0;
+
+	record->bundle_source_eid = eid_get_null();
+
+	return record;
+}
+
+
+struct bundle_status_report *init_status_report(void)
+{
+	struct bundle_status_report *const report = malloc(sizeof(struct bundle_status_report));
+
+	if (!report)
+		return NULL;
+
+	report->status = BUNDLE_SR_FLAG_NONE;
+	report->reason = BUNDLE_SR_REASON_NO_INFO;
+	report->bundle_received_time = 0;
+	report->bundle_forwarded_time = 0;
+	report->bundle_delivered_time = 0;
+	report->bundle_deleted_time = 0;
+	report->bundle_custody_accepted_time = 0;
+
+	return report;
+}
+
+
 struct bundle *generate_status_report(
 	const struct bundle * const bundle,
 	const struct bundle_status_report *report,
