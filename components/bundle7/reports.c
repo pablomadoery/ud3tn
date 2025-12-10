@@ -28,8 +28,7 @@
 static inline size_t record_get_last_fields_size(const struct bundle *bundle)
 {
 	// Source EID
-	size_t payload_size = bundle7_eid_get_max_serialized_size(
-		bundle->source);
+	size_t payload_size = bundle7_eid_sizeof(bundle->source);
 
 	// Creation Timestamp
 	payload_size += 1 // array header

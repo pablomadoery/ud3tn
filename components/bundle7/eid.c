@@ -333,36 +333,6 @@ CborError serialize_ipn(const char *eid, CborEncoder *encoder)
 }
 
 
-size_t bundle7_eid_get_max_serialized_size(const char *eid)
-{
-	// dtn:none
-	if (eid == NULL || eid[0] == '\0')
-		return 3;
-
-	// We use "string length + cbor_encode_uint(string length - 4)" as an
-	// upper bound of the required buffer size.
-	//
-	// schema:
-	//     "ipn:" / "dtn:" > 1byte CBOR array header + 1byte schema number
-	//
-	//     This means that there are 2 byte remaining unused.
-	//
-	// ipn:
-	//     SSP string representation is always longer than numerical
-	//     representation. The dot "." string literal reservers the space
-	//     for the CBOR array header
-	//
-	// dtn:
-	//     The CBOR encoded SSP requires an header encoding the string
-	//     length. Therefore we add the size of this header to the bound.
-	//     The SSP is "string length - 4" bytes long.
-	//
-	const size_t length = strlen(eid);
-
-	return length + bundle7_cbor_uint_sizeof(length);
-}
-
-
 uint8_t *bundle7_eid_serialize_alloc(const char *eid, size_t *length)
 {
 	size_t buffer_size = bundle7_eid_get_max_serialized_size(eid);

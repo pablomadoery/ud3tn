@@ -41,13 +41,6 @@ CborError bundle7_eid_parse_cbor(CborValue *it, char **eid);
 // BPv7 Endpoint Identifier (EID) Serializer
 // -----------------------------------------
 
-/**
- * Returns an upper bound for the maximal length of the CBOR encoded
- * version of the EID. This size can be used for buffer initializations if an
- * EID needs to be serialized.
- */
-size_t bundle7_eid_get_max_serialized_size(const char *eid);
-
 
 /**
  * Creates a CBOR encoded EID from given string representation.

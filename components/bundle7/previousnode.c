@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
+#include "bundle7/bundle7.h"
 #include "bundle7/eid.h"
 #include "bundle7/previousnode.h"
 
@@ -20,7 +21,7 @@ struct bundle_block_list *bundle7_previous_node_create_entry(const char *local_n
 		return NULL;
 
 	struct bundle_block_list *const bbl_entry = bundle_block_entry_create(prev_node);
-	const size_t eid_len = bundle7_eid_get_max_serialized_size(local_node_id);
+	const size_t eid_len = bundle7_eid_sizeof(local_node_id);
 
 	if (!bbl_entry || eid_len == 0) {
 		bundle_block_free(prev_node);
