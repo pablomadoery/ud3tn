@@ -28,14 +28,9 @@ enum eid_scheme {
  * An EID conforming to the `ipn` scheme.
  */
 struct ipn_eid {
-	union {
-		uint64_t node_number;
-		// RFC9758 3-element format
-		struct {
-			uint32_t assigned_node_number;
-			uint32_t allocator_id;
-		};
-	};
+	// NOTE that this is the FQNN (fully qualified node number). To access the allocator ID or
+	// the assigned node number, use ipn_eid_allocator() and ipn_eid_node().
+	uint64_t node_number;
 	uint64_t service_number;
 };
 
@@ -120,10 +115,7 @@ static inline bool eid_is_localnode(const struct eid eid)
 		return false;
 	else if (eid.scheme == EID_SCHEME_IPN)
 		// RFC9758 3.4.2
-		return (
-			eid.ipn_eid.allocator_id == 0 &&
-			eid.ipn_eid.assigned_node_number == 0xFFFFFFFFUL
-		);
+		return eid.ipn_eid.node_number == 0x00000000FFFFFFFFULL;
 	else
 		return false;
 }
@@ -143,12 +135,48 @@ static inline bool eid_is_private_use(const struct eid eid)
 	else if (eid.scheme == EID_SCHEME_IPN)
 		// RFC9758 3.4.3, RFC9758 9.1
 		return (
-			eid.ipn_eid.allocator_id == 0 &&
-			eid.ipn_eid.assigned_node_number >= 1 &&
-			eid.ipn_eid.assigned_node_number <= 0x3FFF
+			eid.ipn_eid.node_number >= 0x0000000000000001ULL &&
+			eid.ipn_eid.node_number <= 0x0000000000003FFFULL
 		);
 	else
 		return false;
+}
+
+/**
+ * Obtains the ipn allocator identifier for the provided struct ipn_eid.
+ *
+ * @param ipn_eid the ipn EID
+ *
+ * @return the allocator identifier
+ */
+static inline uint32_t ipn_eid_allocator(struct ipn_eid ipn_eid)
+{
+	return ipn_eid.node_number >> 32;
+}
+
+/**
+ * Obtains the ipn assigned node number for the provided struct ipn_eid.
+ *
+ * @param ipn_eid the ipn EID
+ *
+ * @return the assigned node number
+ */
+static inline uint32_t ipn_eid_node(struct ipn_eid ipn_eid)
+{
+	return ipn_eid.node_number & 0x00000000FFFFFFFFULL;
+}
+
+/**
+ * Obtains the 64-bit fully qualified node number (FQNN) for the provided allocator and node.
+ *
+ * @param allocator_id the allocator identifier
+ * @param node_number the node number
+ *
+ * @return the fully qualified node number, as it is part of struct ipn_eid
+ */
+static inline uint64_t ipn_eid_get_fqnn(const uint32_t allocator_id, const uint32_t node_number)
+{
+	return ((uint64_t)allocator_id << 32) | (uint64_t)node_number;
 }
 
 /**
