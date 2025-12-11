@@ -370,7 +370,7 @@ static inline void handle_signal(
 				&agent_feedback
 			);
 
-		if (aaps->agent.auth_fib)
+		if (aaps->agent.auth_fib && aaps->agent.is_subscriber)
 			fib_foreach(ctx->fib, send_fib_to_agent, ctx, NULL);
 		free(aaps);
 		break;
