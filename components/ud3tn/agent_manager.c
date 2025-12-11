@@ -381,6 +381,14 @@ agent_no_t agent_deregister(struct agent_manager *am, agent_no_t agent_no)
 agent_no_t agent_forward(struct agent_manager *am, const char *sink_identifier,
 			 struct bundle_adu data, const void *bp_context)
 {
+	if (!sink_identifier) {
+		LOG_DEBUG(
+			"AgentManager: The NULL sink is currently not supported!"
+		);
+		bundle_adu_free_members(data);
+		return AGENT_NO_INVALID;
+	}
+
 	struct agent *const ag_ptr = agent_search_by_sink(
 		&am->trx_sub_entry_node,
 		sink_identifier
