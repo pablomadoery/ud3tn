@@ -458,9 +458,24 @@ static void inform_link_status_change(
 		ctx,
 		cla_addr
 	);
-	if (status == FIB_LINK_STATUS_DOWN)
+	if (status == FIB_LINK_STATUS_DOWN) {
+		struct fib_link *const link = fib_lookup_cla_addr(ctx->fib, cla_addr);
+		const struct fib_entry entry = { .cla_addr = cla_addr };
+
+		// After Link deletion (by request), there is no node mapping anymore, but we need
+		// to report the CLA link being down anyway.
+		if (link && !link->reflist)
+			agent_send_fib_info(
+				ctx->agent_manager,
+				&entry,
+				NULL,
+				status,
+				ctx
+			);
+
 		// This MAY drop the Link, but only if the refcnt is zero.
 		fib_remove_link(ctx->fib, cla_addr);
+	}
 }
 
 void bundle_processor_execute_bdm_dispatch(
