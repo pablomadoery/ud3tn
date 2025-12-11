@@ -81,7 +81,7 @@ static inline void handle_signal(
 static void inform_link_status_change(
 	struct bp_context *const ctx,
 	const char *cla_addr,
-	enum fib_link_status);
+	enum fib_link_status status);
 static bool send_fib_to_agent(
 	void *context, const char *node_id,
 	const struct fib_entry *entry,
@@ -646,7 +646,8 @@ void bundle_processor_handle_fib_update_request(
 				)
 			);
 
-			// Treat as successful establishment to trigger agents.
+			// Always treat as successful establishment to trigger agents, as this will
+			// also notify agents other than the one that triggered the change.
 			if (lur == CLA_LINK_UPDATE_UNCHANGED ||
 			    lur == CLA_LINK_UPDATE_PERFORMED)
 				inform_link_status_change(
@@ -675,11 +676,24 @@ void bundle_processor_handle_fib_update_request(
 			);
 			// This will call fib_remove_link via
 			// BP_SIGNAL_LINK_DOWN.
-			cla_config->vtable->cla_end_scheduled_contact(
-				cla_config,
-				fib_request->node_id,
-				fib_request->cla_addr
+			const enum cla_link_update_result lur = (
+				cla_config->vtable->cla_end_scheduled_contact(
+					cla_config,
+					fib_request->node_id,
+					fib_request->cla_addr
+				)
 			);
+
+			// Note that we notify the agents even if there are no changes, as we do it
+			// with FIB_REQUEST_CREATE_LINK. This will also notify agents other than
+			// the one that triggered the change.
+			if (lur == CLA_LINK_UPDATE_UNCHANGED ||
+			    lur == CLA_LINK_UPDATE_PERFORMED)
+				inform_link_status_change(
+					ctx,
+					fib_request->cla_addr,
+					FIB_LINK_STATUS_DOWN
+				);
 		}
 
 		bool drop_assoc = true;
