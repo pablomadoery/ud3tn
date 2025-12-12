@@ -71,6 +71,7 @@ bool bundle7_is_valid(const struct bundle *bundle)
 	bool has_bundle_age_block = false;
 	bool has_hop_count_block = false;
 	bool has_block_integrity_block = false;
+	bool any_block_requests_status_reporting = false;
 	bool taken_block_numbers[MAX_VALIDATED_BLOCK_NUMBER] = {false};
 
 	while (cur) {
@@ -109,6 +110,9 @@ bool bundle7_is_valid(const struct bundle *bundle)
 			// arbitrary (RFC 9172, 3.6), this is non-trivial.
 			has_block_integrity_block = true;
 		}
+		// Status reporting is not possible in some cases (e.g. Null source)
+		if (HAS_FLAG(cur->data->flags, BUNDLE_BLOCK_FLAG_REPORT_IF_UNPROC))
+			any_block_requests_status_reporting = true;
 		// Reserved for primary block that is not part of the block list
 		if (cur->data->number == 0)
 			return false;
@@ -136,6 +140,16 @@ bool bundle7_is_valid(const struct bundle *bundle)
 		// Will be optimized away if BUNDLE7_ALLOW_NO_PRIMARY_CRC_NO_BIB is set
 		if (!BUNDLE7_ALLOW_NO_PRIMARY_CRC_NO_BIB)
 			return false;
+
+	/**
+	 * From RFC 9171, 4.2.4:
+	 * > For each bundle whose bundle processing control flags indicate that the bundle's
+	 * > ADU is an administrative record, or whose source node ID is the null endpoint ID
+	 * > as defined below, the value of the "Transmit status report if block can't be
+	 * > processed" flag in every canonical block of the bundle MUST be zero.
+	 */
+	if (any_block_requests_status_reporting && (has_null_source || is_admin_record))
+		return false;
 
 	return true;
 }
