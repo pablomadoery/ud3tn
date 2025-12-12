@@ -7,11 +7,11 @@ pkgs.mkShell rec {
   hardeningDisable = [ "all" ];
 
   # Derive build inputs from custom packages
-  inputsFrom = [
-    self.packages.${pkgs.system}.pyd3tn
-    self.packages.${pkgs.system}.python-ud3tn-utils
-    self.packages.${pkgs.system}.ud3tn
-    self.packages.${pkgs.system}.mkdocs-html
+  inputsFrom = with self.packages.${pkgs.stdenv.hostPlatform.system}; [
+    pyd3tn
+    python-ud3tn-utils
+    ud3tn
+    mkdocs-html
   ];
 
   # Prepare a virtual python enviroment for development

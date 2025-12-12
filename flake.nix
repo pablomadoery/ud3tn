@@ -44,7 +44,7 @@
       formatter = forAllSystems ({ pkgs, ... }: pkgs.nixpkgs-fmt);
 
       overlays.default = final: prev: {
-        inherit (self.packages.${final.system}) ud3tn pyd3tn python-ud3tn-utils;
+        inherit (self.packages.${final.stdenv.hostPlatform.system}) ud3tn pyd3tn python-ud3tn-utils;
       };
 
       nixosModules.default = import ./nix/module.nix;
