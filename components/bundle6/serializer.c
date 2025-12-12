@@ -57,23 +57,8 @@ enum ud3tn_result bundle6_serialize(
 	/* Write version field */
 	write_bytes(ok, 1, &(bundle->protocol_version));
 	/* Write SDNV values up to dictionary length */
-	serialize_u32(ok, buffer, bundle->proc_flags & (
-		/* Only RFC 5050 flags */
-		BUNDLE_FLAG_IS_FRAGMENT
-		| BUNDLE_FLAG_ADMINISTRATIVE_RECORD
-		| BUNDLE_FLAG_MUST_NOT_BE_FRAGMENTED
-		| BUNDLE_V6_FLAG_CUSTODY_TRANSFER_REQUESTED
-		| BUNDLE_V6_FLAG_SINGLETON_ENDPOINT
-		| BUNDLE_FLAG_ACKNOWLEDGEMENT_REQUESTED
-		| BUNDLE_V6_FLAG_NORMAL_PRIORITY
-		| BUNDLE_V6_FLAG_EXPEDITED_PRIORITY
-		| BUNDLE_FLAG_REPORT_RECEPTION
-		| BUNDLE_V6_FLAG_REPORT_CUSTODY_ACCEPTANCE
-		| BUNDLE_FLAG_REPORT_FORWARDING
-		| BUNDLE_FLAG_REPORT_DELIVERY
-		| BUNDLE_FLAG_REPORT_DELETION
-	));
-	serialize_u32(ok, buffer, bundle->primary_block_length);
+	serialize_u64(ok, buffer, bundle->proc_flags);
+	serialize_u64(ok, buffer, bundle->primary_block_length);
 	serialize_u16(ok, buffer,
 		      dict_desc->destination_eid_info.dict_scheme_offset);
 	serialize_u16(ok, buffer,
@@ -109,7 +94,7 @@ enum ud3tn_result bundle6_serialize(
 
 	while (ok && cur_entry != NULL) {
 		write_bytes(ok, 1, &cur_entry->data->type);
-		serialize_u32(ok, buffer, cur_entry->data->flags);
+		serialize_u64(ok, buffer, cur_entry->data->flags);
 		if (HAS_FLAG(cur_entry->data->flags,
 			BUNDLE_V6_BLOCK_FLAG_HAS_EID_REF_FIELD)
 		) {

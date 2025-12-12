@@ -115,12 +115,6 @@ static inline void feed_crc(struct crc_stream *crc,
 		crc_feed_bytes(crc, buffer, length);
 }
 
-static uint32_t bundle7_filter_protocol_proc_flags(const struct bundle *bundle)
-{
-	uint32_t flags = bundle->proc_flags & BP_V7_FLAGS;
-	return flags;
-}
-
 enum ud3tn_result bundle7_serialize(
 	struct bundle *bundle,
 	enum ud3tn_result (*write)(void *cla_obj, const void *, const size_t),
@@ -152,12 +146,10 @@ enum ud3tn_result bundle7_serialize(
 
 	cbor_encoder_init(&encoder, buffer + 2, BUFFER_SIZE - 2, 0);
 	cbor_encode_uint(&encoder, bundle->protocol_version);
-	cbor_encode_uint(&encoder,
-		bundle7_filter_protocol_proc_flags(bundle));
+	cbor_encode_uint(&encoder, bundle->proc_flags);
 	cbor_encode_uint(&encoder, bundle->crc_type);
 
-	if (write(cla_obj, buffer,
-		  cbor_encoder_get_buffer_size(&encoder, buffer)) != UD3TN_OK)
+	if (write(cla_obj, buffer, cbor_encoder_get_buffer_size(&encoder, buffer)) != UD3TN_OK)
 		goto fail;
 	feed_crc(&crc, bundle->crc_type, buffer + 1,
 		cbor_encoder_get_buffer_size(&encoder, buffer + 1));
@@ -204,14 +196,13 @@ enum ud3tn_result bundle7_serialize(
 	// CRC checksum for primary block
 	if (bundle->crc_type != BUNDLE_CRC_TYPE_NONE) {
 		feed_crc(&crc, bundle->crc_type, buffer,
-			cbor_encoder_get_buffer_size(&encoder, buffer));
+			 cbor_encoder_get_buffer_size(&encoder, buffer));
 
 		// Calculate and encode CRC checksum for primary block.
 		write_crc(&encoder, bundle->crc_type, &crc);
 	}
 
-	if (write(cla_obj, buffer,
-		  cbor_encoder_get_buffer_size(&encoder, buffer)) != UD3TN_OK)
+	if (write(cla_obj, buffer, cbor_encoder_get_buffer_size(&encoder, buffer)) != UD3TN_OK)
 		goto fail;
 
 	// ----------------
@@ -231,9 +222,7 @@ enum ud3tn_result bundle7_serialize(
 		cbor_encoder_init(&encoder, buffer + 1, BUFFER_SIZE - 1, 0);
 		cbor_encode_uint(&encoder, block->type);
 		cbor_encode_uint(&encoder, block->number);
-		cbor_encode_uint(&encoder,
-			bundle7_convert_to_protocol_block_flags(
-				block));
+		cbor_encode_uint(&encoder, block->flags);
 		cbor_encode_uint(&encoder, block->crc_type);
 
 		const size_t bytes_before_length = cbor_encoder_get_buffer_size(
@@ -266,8 +255,7 @@ enum ud3tn_result bundle7_serialize(
 			write_crc(&encoder, block->crc_type, &crc);
 
 			if (write(cla_obj, buffer,
-				  cbor_encoder_get_buffer_size(&encoder, buffer)
-				  ) != UD3TN_OK)
+				  cbor_encoder_get_buffer_size(&encoder, buffer)) != UD3TN_OK)
 				goto fail;
 		}
 

@@ -167,8 +167,7 @@ CborError primary_proc_flags(struct bundle7_parser *state, CborValue *it)
 		return CborErrorIllegalType;
 
 	cbor_value_get_uint64(it, &flags);
-
-	state->bundle->proc_flags = (uint32_t)flags & BP_V7_FLAGS;
+	state->bundle->proc_flags = flags;
 	state->next = crc_type_field;
 	return cbor_value_advance_fixed(it);
 }
@@ -473,13 +472,7 @@ CborError block_proc_flags(struct bundle7_parser *state, CborValue *it)
 		return CborErrorIllegalType;
 
 	cbor_value_get_uint64(it, &flags);
-
-	BLOCK(state)->flags = (((uint8_t)flags) & (
-		BUNDLE_BLOCK_FLAG_MUST_BE_REPLICATED |
-		BUNDLE_BLOCK_FLAG_DISCARD_IF_UNPROC |
-		BUNDLE_BLOCK_FLAG_REPORT_IF_UNPROC |
-		BUNDLE_BLOCK_FLAG_DELETE_BUNDLE_IF_UNPROC
-	));
+	BLOCK(state)->flags = flags;
 
 	state->next = block_crc_type;
 	return cbor_value_advance_fixed(it);

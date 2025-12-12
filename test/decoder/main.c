@@ -213,7 +213,7 @@ static void print_bundle(const struct bundle *const bundle)
 			"  - sequence no.: %" PRIu64 "\n"
 			"  - expires at:   %" PRIu64 "\n"
 			"  - payload len.: %" PRIu64 "\n"
-			"  - proc. flags:  0x%04x\n"
+			"  - proc. flags:  0x%" PRIx64 "\n"
 		),
 		bundle->protocol_version,
 		src_eid ? src_eid : "<null>",
@@ -234,8 +234,8 @@ static void print_bundle(const struct bundle *const bundle)
 
 	while (blocks) {
 		printf((
-				"  - block no. %d of type = %d (%s)\n"
-				"  - flags:  0x%04x\n"
+				"  - block no. %" PRIu64 " of type = %d (%s)\n"
+				"  - flags:  0x%" PRIx64 "\n"
 				"  - length: %" PRIu64 "\n"
 			),
 			blocks->data->number,

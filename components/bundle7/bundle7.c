@@ -202,19 +202,6 @@ size_t bundle7_eid_sizeof(const struct eid eid)
 }
 
 
-uint16_t bundle7_convert_to_protocol_block_flags(
-	const struct bundle_block *block)
-{
-	// Convert RFC 5050 flags to BPv7-bis flags
-	uint8_t flags = block->flags & (BUNDLE_BLOCK_FLAG_MUST_BE_REPLICATED
-		| BUNDLE_BLOCK_FLAG_DISCARD_IF_UNPROC
-		| BUNDLE_BLOCK_FLAG_REPORT_IF_UNPROC
-		| BUNDLE_BLOCK_FLAG_DELETE_BUNDLE_IF_UNPROC);
-
-	return flags;
-}
-
-
 void bundle7_recalculate_primary_block_length(struct bundle *bundle)
 {
 	// Primary Block
@@ -257,11 +244,10 @@ void bundle7_recalculate_primary_block_length(struct bundle *bundle)
 
 size_t bundle7_block_get_serialized_size(const struct bundle_block *block)
 {
-	uint16_t flags = bundle7_convert_to_protocol_block_flags(block);
 	size_t size = 1 // CBOR array header
 		+ bundle7_cbor_uint_sizeof(block->type)
 		+ bundle7_cbor_uint_sizeof(block->number)
-		+ bundle7_cbor_uint_sizeof(flags)
+		+ bundle7_cbor_uint_sizeof(block->flags)
 		+ bundle7_cbor_uint_sizeof(block->crc_type)
 		+ bundle7_cbor_uint_sizeof(block->length)
 		// Block-specific data

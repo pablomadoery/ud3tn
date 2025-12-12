@@ -27,6 +27,6 @@ struct bundle *bundle6_create_local(
 	void *payload, size_t payload_length,
 	const struct eid source, const struct eid destination, const struct eid report_to,
 	uint64_t creation_time_ms, uint64_t sequence_number,
-	uint64_t lifetime_ms, enum bundle_proc_flags proc_flags);
+	uint64_t lifetime_ms, uint64_t proc_flags);
 
 #endif // BUNDLE6_CREATE_H_INCLUDED

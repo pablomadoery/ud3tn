@@ -561,7 +561,7 @@ struct bundle_adu bundle_adu_init(const struct bundle *bundle)
 	memset(&bundle_adu, 0, sizeof(struct bundle_adu));
 
 	bundle_adu.protocol_version = bundle->protocol_version;
-	bundle_adu.proc_flags = bundle->proc_flags & ~BUNDLE_FLAG_IS_FRAGMENT;
+	bundle_adu.proc_flags = WITHOUT_FLAG(bundle->proc_flags, BUNDLE_FLAG_IS_FRAGMENT);
 	bundle_adu.source = eid_dup(bundle->source);
 	bundle_adu.destination = eid_dup(bundle->destination);
 	bundle_adu.payload = NULL;

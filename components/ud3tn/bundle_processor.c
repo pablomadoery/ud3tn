@@ -989,8 +989,8 @@ static void bundle_receive(struct bp_context *const ctx, struct bundle *bundle)
 			);
 			switch (res) {
 			case BUNDLE_HRESULT_OK:
-				(*e)->data->flags |=
-					BUNDLE_V6_BLOCK_FLAG_FWD_UNPROC;
+				if (bundle->protocol_version == 6)
+					(*e)->data->flags |= BUNDLE_V6_BLOCK_FLAG_FWD_UNPROC;
 				break;
 			case BUNDLE_HRESULT_DELETED:
 				LOGF_DEBUG(

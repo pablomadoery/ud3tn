@@ -55,7 +55,7 @@ static enum ud3tn_result write(void *cla_obj, const void *data,
 	snprintf(buf, sizeof(buf), "Offset was: %zu", output_bytes);
 
 	if (len)
-		TEST_ASSERT_EQUAL_INT8_ARRAY_MESSAGE(
+		TEST_ASSERT_EQUAL_UINT8_ARRAY_MESSAGE(
 			cbor_simple_bundle + output_bytes,
 			data, len, buf);
 
@@ -73,10 +73,7 @@ static struct bundle *create_simple_bundle(void)
 
 	bundle->protocol_version = 7;
 	bundle->proc_flags = BUNDLE_FLAG_MUST_NOT_BE_FRAGMENTED
-		| BUNDLE_FLAG_REPORT_DELIVERY
-		// this is a RFC 5050 flag and should be ignored
-		// by the serializer
-		| BUNDLE_V6_FLAG_NORMAL_PRIORITY;
+		| BUNDLE_FLAG_REPORT_DELIVERY;
 	bundle->crc_type = BUNDLE_CRC_TYPE_NONE;
 
 	bundle->destination = eid_from_string("dtn://GS2/");
