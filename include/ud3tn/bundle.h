@@ -103,13 +103,18 @@ enum bundle_retention_constraints {
 };
 
 enum bundle_block_type {
-	BUNDLE_BLOCK_TYPE_RESERVED          = 0,
-	BUNDLE_BLOCK_TYPE_PAYLOAD           = 1,
-	BUNDLE_BLOCK_TYPE_PREVIOUS_NODE     = 6,
-	BUNDLE_BLOCK_TYPE_BUNDLE_AGE        = 7,
-	BUNDLE_BLOCK_TYPE_HOP_COUNT         = 10,
+	BUNDLE_BLOCK_TYPE_RESERVED              = 0,
+	// BPv6 and BPv7
+	BUNDLE_BLOCK_TYPE_PAYLOAD               = 1,
+	// BPv7 - RFC 9171
+	BUNDLE_BLOCK_TYPE_PREVIOUS_NODE         = 6,
+	BUNDLE_BLOCK_TYPE_BUNDLE_AGE            = 7,
+	BUNDLE_BLOCK_TYPE_HOP_COUNT             = 10,
+	// BPSec - RFC 9172
+	BUNDLE_BLOCK_TYPE_BLOCK_INTEGRITY       = 11,
+	BUNDLE_BLOCK_TYPE_BLOCK_CONFIDENTIALITY = 12,
 	// The block type registry only defines block types 0-255.
-	BUNDLE_BLOCK_TYPE_MAX               = 255,
+	BUNDLE_BLOCK_TYPE_MAX                   = 255,
 };
 
 enum bundle_block_flags {
