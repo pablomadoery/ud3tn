@@ -166,7 +166,6 @@
 #CPPFLAGS += -DBUNDLE7_ALLOW_NO_PRIMARY_CRC_NO_BIB=1
 
 # Produce (insert) "previous node" extension blocks for all BPv7 bundles.
-# Set to 1 by default as it is a "SHOULD" requirement in BPv7.
 #CPPFLAGS += -DBUNDLE7_TX_PRODUCE_PREVIOUS_NODE_BLOCK=0
 
 # Whether or not to close an active connection after the end of a contact.
