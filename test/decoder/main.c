@@ -172,6 +172,14 @@ static enum ud3tn_result parse_until_done(
 	return UD3TN_OK;
 }
 
+static bool is_at_eof(FILE *fp)
+{
+	uint8_t buf;
+
+	// First attempt a read - if we are right at the last byte and did not try to read past it.
+	return (fread(&buf, 1, 1, fp) == 0) && !!feof(fp);
+}
+
 // GENERIC BUNDLE HELPERS
 
 static const char *block_type_to_string(enum bundle_block_type type)
@@ -380,14 +388,25 @@ static size_t invoke_spp_parser(
 	const uint8_t *const buffer, const size_t length)
 {
 	struct spp_parser *packetSPP_parser = (struct spp_parser *)parser;
+
+	// We are already in the data-parsing state -> discard data, check if done, and return.
+	if (packetSPP_parser->state == SPP_PARSER_STATE_DATA_SUBPARSER) {
+		if (length > packetSPP_parser->data_length) {
+			packetSPP_parser->base.status = PARSER_STATUS_ERROR; // under-reported
+			return 0;
+		}
+		packetSPP_parser->data_length -= length;
+		if (packetSPP_parser->data_length == 0)
+			packetSPP_parser->base.status = PARSER_STATUS_DONE;
+		return length;
+	}
+
 	const size_t spp_read = spp_parser_read(packetSPP_parser, buffer, length);
 
-	if (packetSPP_parser->state == SPP_PARSER_STATE_DATA_SUBPARSER) {
-		packetSPP_parser->base.status = PARSER_STATUS_DONE;
+	if (packetSPP_parser->state == SPP_PARSER_STATE_DATA_SUBPARSER)
 		ASSERT(spp_parser_get_meta(packetSPP_parser, &spp_result));
-	} else if (packetSPP_parser->state == SPP_PARSER_STATE_SH_ANCILLARY_SUBPARSER) {
+	else if (packetSPP_parser->state == SPP_PARSER_STATE_SH_ANCILLARY_SUBPARSER)
 		packetSPP_parser->base.status = PARSER_STATUS_ERROR;
-	}
 
 	return spp_read;
 }
@@ -412,7 +431,7 @@ static int parse_spp(FILE *const fp)
 		&packetSPP_parser
 	);
 
-	if (rc != UD3TN_OK) {
+	if (rc != UD3TN_OK || !is_at_eof(fp)) {
 		fprintf(stderr, "Failed parsing file as SPP packet.\n");
 		spp_free_context(context_spp);
 		return RC_PARSER_ERROR;
@@ -431,15 +450,21 @@ static int parse_spp(FILE *const fp)
 			"SPP packet\n"
 			"  - apid: %" PRIu16 "\n"
 			"  - segment number: %" PRIu16 "\n"
-			"  - dtn timestamp:   %" PRIu64 "\n"
+			"  - dtn timestamp: %" PRIu64 "\n"
 			"  - dtn counter: %" PRIu32 "\n"
-			"  - segment status:  %04x\n"
+			"  - segment status: %04x\n"
+			"  - data length: %zu\n"
+			"  - has secondary header: %d\n"
+			"  - is request: %d\n"
 		),
 		spp_result.apid,
 		spp_result.segment_number,
 		spp_result.dtn_timestamp,
 		spp_result.dtn_counter,
-		spp_result.segment_status
+		spp_result.segment_status,
+		packetSPP_parser.header.data_length,
+		packetSPP_parser.header.has_secondary_header,
+		packetSPP_parser.header.is_request
 	);
 
 	return 0;
