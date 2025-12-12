@@ -94,6 +94,8 @@ static void bundle_expired(
 	const struct bp_context *const ctx, struct bundle *bundle);
 static void bundle_receive(
 	struct bp_context *const ctx, struct bundle *bundle);
+static bool block_type_can_be_processed(
+	const uint8_t protocol_version, const enum bundle_block_type type);
 static enum bundle_handling_result handle_unknown_block_flags(
 	const struct bp_context *const ctx,
 	const struct bundle *bundle, enum bundle_block_flags flags);
@@ -981,7 +983,7 @@ static void bundle_receive(struct bp_context *const ctx, struct bundle *bundle)
 	/* 5.6-3 Handle blocks */
 	e = &bundle->blocks;
 	while (*e != NULL) {
-		if ((*e)->data->type != BUNDLE_BLOCK_TYPE_PAYLOAD) {
+		if (!block_type_can_be_processed(bundle->protocol_version, (*e)->data->type)) {
 			res = handle_unknown_block_flags(
 				ctx,
 				bundle,
@@ -1017,6 +1019,25 @@ static void bundle_receive(struct bp_context *const ctx, struct bundle *bundle)
 
 	/* 5.6-5 */
 	bundle_dispatch(ctx, bundle);
+}
+
+static bool block_type_can_be_processed(
+	const uint8_t protocol_version, const enum bundle_block_type type)
+{
+	// For BPv6 we can only process the payload block.
+	if (protocol_version == 6)
+		return type == BUNDLE_BLOCK_TYPE_PAYLOAD;
+
+	// BPv7
+	switch (type) {
+	case BUNDLE_BLOCK_TYPE_PAYLOAD:
+	case BUNDLE_BLOCK_TYPE_PREVIOUS_NODE:
+	case BUNDLE_BLOCK_TYPE_BUNDLE_AGE:
+	case BUNDLE_BLOCK_TYPE_HOP_COUNT:
+		return true;
+	default:
+		return false;
+	}
 }
 
 /* 5.6-3 */
