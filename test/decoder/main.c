@@ -315,7 +315,12 @@ static int parse_bpv7(FILE *const fp)
 
 	bundle_free(result);
 
-	return validation_ok ? 0 : RC_VALIDATION_ERROR;
+	const bool eof = is_at_eof(fp);
+
+	if (!eof)
+		fprintf(stderr, "WARNING: File pointer not at EOF.\n");
+
+	return (validation_ok && eof) ? 0 : RC_VALIDATION_ERROR;
 }
 
 // BPv6
@@ -376,7 +381,12 @@ static int parse_bpv6(FILE *const fp)
 
 	bundle_free(result);
 
-	return validation_ok ? 0 : RC_VALIDATION_ERROR;
+	const bool eof = is_at_eof(fp);
+
+	if (!eof)
+		fprintf(stderr, "WARNING: File pointer not at EOF.\n");
+
+	return (validation_ok && eof) ? 0 : RC_VALIDATION_ERROR;
 }
 
 // SPP
@@ -529,7 +539,12 @@ static int parse_aap(FILE *const fp)
 		break;
 	}
 
-	return 0;
+	const bool eof = is_at_eof(fp);
+
+	if (!eof)
+		fprintf(stderr, "WARNING: File pointer not at EOF.\n");
+
+	return eof ? 0 : RC_VALIDATION_ERROR;
 }
 
 // MAIN LOGIC
