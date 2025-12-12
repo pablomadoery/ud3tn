@@ -162,6 +162,9 @@
 # into the bundle transmission queue.
 #CPPFLAGS += -DBUNDLE_SEND_TIMEOUT_MS=10
 
+# Accept bundles that have no CRC for the primary block and no BIB.
+#CPPFLAGS += -DBUNDLE7_ALLOW_NO_PRIMARY_CRC_NO_BIB=1
+
 # Produce (insert) "previous node" extension blocks for all BPv7 bundles.
 # Set to 1 by default as it is a "SHOULD" requirement in BPv7.
 #CPPFLAGS += -DBUNDLE7_TX_PRODUCE_PREVIOUS_NODE_BLOCK=0

@@ -37,6 +37,7 @@ bool bundle7_is_valid(const struct bundle *bundle)
 
 	const bool is_admin_record = !!(bundle->proc_flags & BUNDLE_FLAG_ADMINISTRATIVE_RECORD);
 	const bool has_null_source = eid_is_null(bundle->source);
+	const bool has_primary_crc = bundle->crc_type != BUNDLE_CRC_TYPE_NONE;
 
 	/**
 	 * From RFC 9171, 4.2.3:
@@ -69,6 +70,7 @@ bool bundle7_is_valid(const struct bundle *bundle)
 	bool has_previous_node_block = false;
 	bool has_bundle_age_block = false;
 	bool has_hop_count_block = false;
+	bool has_block_integrity_block = false;
 	bool taken_block_numbers[MAX_VALIDATED_BLOCK_NUMBER] = {false};
 
 	while (cur) {
@@ -101,6 +103,11 @@ bool bundle7_is_valid(const struct bundle *bundle)
 			if (has_hop_count_block)
 				return false;
 			has_hop_count_block = true;
+		} else if (cur->data->type == BUNDLE_BLOCK_TYPE_BLOCK_INTEGRITY) {
+			// TODO: Decode the security targets array to check whether the block
+			// actually targets the primary block. As the order in that CBOR array is
+			// arbitrary (RFC 9172, 3.6), this is non-trivial.
+			has_block_integrity_block = true;
 		}
 		// Reserved for primary block that is not part of the block list
 		if (cur->data->number == 0)
@@ -123,6 +130,12 @@ bool bundle7_is_valid(const struct bundle *bundle)
 	// contain exactly one (1) occurrence of this type of block
 	if (bundle->creation_timestamp_ms == 0 && !has_bundle_age_block)
 		return false;
+	// From RFC 9171, 4.3.1: A CRC SHALL be present in the primary block unless the bundle
+	// includes a BPSec Block Integrity Block [BPSEC] whose target is the primary block
+	if (!has_primary_crc && !has_block_integrity_block)
+		// Will be optimized away if BUNDLE7_ALLOW_NO_PRIMARY_CRC_NO_BIB is set
+		if (!BUNDLE7_ALLOW_NO_PRIMARY_CRC_NO_BIB)
+			return false;
 
 	return true;
 }

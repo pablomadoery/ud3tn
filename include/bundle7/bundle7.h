@@ -15,6 +15,10 @@
 #define DEFAULT_BPV7_CRC_TYPE BUNDLE_CRC_TYPE_16
 #endif // DEFAULT_CRC_TYPE
 
+#ifndef BUNDLE7_ALLOW_NO_PRIMARY_CRC_NO_BIB
+#define BUNDLE7_ALLOW_NO_PRIMARY_CRC_NO_BIB 1
+#endif // BUNDLE7_ALLOW_NO_PRIMARY_CRC_NO_BIB
+
 /**
  * Perform basic validation of the provided bundle.
  *
