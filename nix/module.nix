@@ -1,38 +1,50 @@
 # SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
 
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   cfg = config.services.ud3tn;
 
-  mkClaOptions = { defaultPort, enable ? true, addActiveOption ? false }: {
-    enable = lib.mkOption {
-      description = "Whether to enable the CLA.";
-      default = enable;
-      type = lib.types.bool;
-    };
+  mkClaOptions =
+    {
+      defaultPort,
+      enable ? true,
+      addActiveOption ? false,
+    }:
+    {
+      enable = lib.mkOption {
+        description = "Whether to enable the CLA.";
+        default = enable;
+        type = lib.types.bool;
+      };
 
-    host = lib.mkOption {
-      description = "IP address / host name that the CLA should listen on.";
-      default = "*";
-      type = lib.types.str;
-    };
+      host = lib.mkOption {
+        description = "IP address / host name that the CLA should listen on.";
+        default = "*";
+        type = lib.types.str;
+      };
 
-    port = lib.mkOption {
-      description = "Port number that the CLA should listen on.";
-      default = defaultPort;
-      type = lib.types.port;
+      port = lib.mkOption {
+        description = "Port number that the CLA should listen on.";
+        default = defaultPort;
+        type = lib.types.port;
+      };
+    }
+    // lib.optionalAttrs addActiveOption {
+      active = lib.mkOption {
+        description = ''
+          If true the provided host name or IP address and port number are used for initiating a TCP
+          connection.
+        '';
+        default = false;
+        type = lib.types.bool;
+      };
     };
-  } // lib.optionalAttrs addActiveOption {
-    active = lib.mkOption {
-      description = ''
-        If true the provided host name or IP address and port number are used for initiating a TCP
-        connection.
-      '';
-      default = false;
-      type = lib.types.bool;
-    };
-  };
 
   ud3tnOptions = {
     options = {
@@ -42,7 +54,13 @@ let
         host = lib.mkOption {
           description = "IP / hostname of the application agent service.";
           default = null;
-          example = [ "127.0.0.1" "localhost" "::" "::1" "dtn.example" ];
+          example = [
+            "127.0.0.1"
+            "localhost"
+            "::"
+            "::1"
+            "dtn.example"
+          ];
           type = with lib.types; nullOr str;
         };
 
@@ -51,13 +69,19 @@ let
           default = null;
           type = with lib.types; nullOr port;
         };
-      };      
+      };
 
       aap2 = {
         host = lib.mkOption {
           description = "IP / hostname of the application agent v2 service.";
           default = null;
-          example = [ "127.0.0.1" "localhost" "::" "::1" "dtn.example" ];
+          example = [
+            "127.0.0.1"
+            "localhost"
+            "::"
+            "::1"
+            "dtn.example"
+          ];
           type = with lib.types; nullOr str;
         };
 
@@ -86,12 +110,18 @@ let
       bpVersion = lib.mkOption {
         description = "Bundle protocol version of bundles created via AAP/AAP2.";
         default = 7;
-        type = lib.types.enum [ 6 7 ];
+        type = lib.types.enum [
+          6
+          7
+        ];
       };
 
       cla = {
         mtcp = mkClaOptions { defaultPort = 4224; };
-        smtcp = mkClaOptions { defaultPort = 4222; addActiveOption = true; };
+        smtcp = mkClaOptions {
+          defaultPort = 4222;
+          addActiveOption = true;
+        };
         sqlite = {
           enable = lib.mkOption {
             description = "Whether to enable the SQLiteCLA.";
@@ -100,13 +130,20 @@ let
           };
         };
         tcpclv3 = mkClaOptions { defaultPort = 4556; };
-        tcpspp = mkClaOptions { defaultPort = 4223; enable = false; addActiveOption = true; };
+        tcpspp = mkClaOptions {
+          defaultPort = 4223;
+          enable = false;
+          addActiveOption = true;
+        };
       };
 
       nodeId = lib.mkOption {
         description = "Local node identifier.";
         default = "dtn://ud3tn.dtn/";
-        example = [ "dtn://ud3tn.dtn/" "ipn:1.0" ];
+        example = [
+          "dtn://ud3tn.dtn/"
+          "ipn:1.0"
+        ];
         type = lib.types.str;
       };
 
@@ -125,7 +162,11 @@ let
       logLevel = lib.mkOption {
         description = "Higher or lower log level 1|2|3 specifies more or less detailed output.";
         default = 1;
-        type = lib.types.enum [ 1 2 3 ];
+        type = lib.types.enum [
+          1
+          2
+          3
+        ];
       };
 
       maxBundleSize = lib.mkOption {
@@ -153,30 +194,39 @@ let
     };
   };
 
-  mkPortList = _: cfg: (
-    (lib.attrsets.mapAttrsToList (_: cla: (lib.mkIf cfg.enable cla.port)) (lib.attrsets.filterAttrs (_: v: v ? "port") cfg.cla))
-  );
+  mkPortList =
+    _: cfg:
+
+    (lib.attrsets.mapAttrsToList (_: cla: (lib.mkIf cfg.enable cla.port)) (
+      lib.attrsets.filterAttrs (_: v: v ? "port") cfg.cla
+    ));
 
   mkNetworkingConfig = _: cfg: {
     firewall.allowedTCPPorts = lib.mkIf cfg.openFirewall (mkPortList _ cfg);
   };
 
-  mkServiceConfig = name: cfg:
+  mkServiceConfig =
+    name: cfg:
     let
-      mkClaStr = clas: (lib.concatStrings (
-        lib.attrsets.mapAttrsToList
-          (
-            name: cla@{ enable, host, port, ... }: (
-              lib.optionalString enable (
-                "${name}:${host},${toString port}"
-                + lib.optionalString (cla ? "active") ",${lib.boolToString cla.active}"
-                + ";"
-              )
-            )
-          )
-          (lib.attrsets.filterAttrs (_: v: v ? "host" && v ? "port") clas)
-        ++ lib.optional (clas.sqlite.enable) "sqlite:/var/lib/ud3tn@${name}/u3dtn.sqlite;"
-      ));
+      mkClaStr =
+        clas:
+        (lib.concatStrings (
+          lib.attrsets.mapAttrsToList (
+            name:
+            cla@{
+              enable,
+              host,
+              port,
+              ...
+            }:
+            (lib.optionalString enable (
+              "${name}:${host},${toString port}"
+              + lib.optionalString (cla ? "active") ",${lib.boolToString cla.active}"
+              + ";"
+            ))
+          ) (lib.attrsets.filterAttrs (_: v: v ? "host" && v ? "port") clas)
+          ++ lib.optional (clas.sqlite.enable) "sqlite:/var/lib/ud3tn@${name}/u3dtn.sqlite;"
+        ));
     in
     {
       "ud3tn@${name}" = lib.mkIf cfg.enable {
@@ -198,12 +248,14 @@ let
             ]
             # If a UNIX and a TCP socket parameter is provided, μD3TN favours the UNIX socket, so
             # the --aap-socket parameter is only set if neither aap.host nor aap.port is defined
-            ++ lib.optional (cfg.aap.host == null && cfg.aap.port == null)
-              "--aap-socket /run/ud3tn@${name}/aap.socket"
+            ++ lib.optional (
+              cfg.aap.host == null && cfg.aap.port == null
+            ) "--aap-socket /run/ud3tn@${name}/aap.socket"
             ++ lib.optional (cfg.aap.host != null) "--aap-host ${cfg.aap.host}"
             ++ lib.optional (cfg.aap.port != null) "--aap-port ${toString cfg.aap.port}"
-            ++ lib.optional (cfg.aap2.host == null && cfg.aap2.port == null)
-                "--aap2-socket /run/ud3tn@${name}/aap2.socket"
+            ++ lib.optional (
+              cfg.aap2.host == null && cfg.aap2.port == null
+            ) "--aap2-socket /run/ud3tn@${name}/aap2.socket"
             ++ lib.optional (cfg.aap2.host != null) "--aap2-host ${cfg.aap2.host}"
             ++ lib.optional (cfg.aap2.port != null) "--aap2-port ${toString cfg.aap2.port}"
             ++ lib.optional cfg.allowRemoteConfig "--allow-remote-config"
@@ -273,20 +325,18 @@ in
   };
 
   config = {
-    assertions = [{
-      assertion = (lib.lists.allUnique (lib.lists.flatten (lib.attrsets.mapAttrsToList mkPortList cfg)));
-      message = ''
-        Colliding port definitions.
-        Make sure that you configure different ports when operating multiple μD3TN instances.
-      '';
-    }];
+    assertions = [
+      {
+        assertion = (lib.lists.allUnique (lib.lists.flatten (lib.attrsets.mapAttrsToList mkPortList cfg)));
+        message = ''
+          Colliding port definitions.
+          Make sure that you configure different ports when operating multiple μD3TN instances.
+        '';
+      }
+    ];
 
-    networking = lib.mkMerge (
-      lib.attrsets.mapAttrsToList mkNetworkingConfig cfg
-    );
+    networking = lib.mkMerge (lib.attrsets.mapAttrsToList mkNetworkingConfig cfg);
 
-    systemd.services = lib.mkMerge (
-      lib.attrsets.mapAttrsToList mkServiceConfig cfg
-    );
+    systemd.services = lib.mkMerge (lib.attrsets.mapAttrsToList mkServiceConfig cfg);
   };
 }
