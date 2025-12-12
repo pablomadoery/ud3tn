@@ -21,13 +21,6 @@
       );
     in
     {
-      apps = forAllSystems ({ pkgs, ... }: {
-        default = {
-          type = "app";
-          program = "${self.packages.${pkgs.system}.ud3tn}/bin/ud3tn";
-        };
-      });
-
       packages = forAllSystems ({ pkgs, ... }:
         import ./nix/packages.nix { inherit pkgs; }
       );
