@@ -549,7 +549,7 @@ enum cla_begin_packet_result mtcp_begin_packet(struct cla_link *link,
 
 	const struct cla_tcp_link *const tcp_link = (struct cla_tcp_link *)link;
 
-	const size_t BUFFER_SIZE = 9; // max. for uint64_t
+	enum { BUFFER_SIZE = 9U }; // max. for uint64_t
 	uint8_t buffer[BUFFER_SIZE];
 
 	const size_t hdr_len = mtcp_encode_header(buffer, BUFFER_SIZE, length);
