@@ -2,10 +2,11 @@
 
 {
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
   };
 
-  outputs = { self, nixpkgs }:
+  outputs =
+    { self, nixpkgs }:
     let
       systems = [
         "aarch64-darwin"
@@ -14,37 +15,37 @@
         "x86_64-linux"
       ];
 
-      forAllSystems = fn: nixpkgs.lib.genAttrs systems (
-        system: fn rec {
-          pkgs = import nixpkgs { inherit system; };
-        }
-      );
+      forAllSystems =
+        fn:
+        nixpkgs.lib.genAttrs systems (
+          system:
+          fn {
+            pkgs = import nixpkgs { inherit system; };
+          }
+        );
     in
     {
-      apps = forAllSystems ({ pkgs, ... }: {
-        default = {
-          type = "app";
-          program = "${self.packages.${pkgs.system}.ud3tn}/bin/ud3tn";
-        };
-      });
+      packages = forAllSystems ({ pkgs, ... }: import ./nix/packages.nix { inherit pkgs; });
 
-      packages = forAllSystems ({ pkgs, ... }:
-        import ./nix/packages.nix { inherit pkgs; }
+      checks = forAllSystems (
+        { pkgs, ... }:
+        import ./nix/tests {
+          pkgs = pkgs.extend self.overlays.default;
+          nixosModules = self.nixosModules;
+        }
       );
 
-      checks = forAllSystems ({ pkgs, ... }: import ./nix/tests {
-        pkgs = pkgs.extend self.overlays.default;
-        nixosModules = self.nixosModules;
-      });
+      devShells = forAllSystems (
+        { pkgs, ... }:
+        {
+          default = import ./nix/shell.nix { inherit pkgs self; };
+        }
+      );
 
-      devShells = forAllSystems ({ pkgs, ... }: {
-        default = import ./nix/shell.nix { inherit pkgs self; };
-      });
-
-      formatter = forAllSystems ({ pkgs, ... }: pkgs.nixpkgs-fmt);
+      formatter = forAllSystems ({ pkgs, ... }: pkgs.nixfmt-tree);
 
       overlays.default = final: prev: {
-        inherit (self.packages.${final.system}) ud3tn pyd3tn python-ud3tn-utils;
+        inherit (self.packages.${final.stdenv.hostPlatform.system}) ud3tn pyd3tn python-ud3tn-utils;
       };
 
       nixosModules.default = import ./nix/module.nix;

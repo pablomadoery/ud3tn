@@ -75,7 +75,7 @@ Most common Nix commands are:
 - Build & run µD3TN:
 
     ```sh
-    AAP2_SECRET=my-very-secure-ud3tn-admin-secret nix run '.?submodules=1#' -- --bdm-secret-var AAP2_SECRET
+    AAP2_SECRET=my-very-secure-ud3tn-admin-secret nix run '.?submodules=1#ud3tn' -- --bdm-secret-var AAP2_SECRET -L 3
     ```
 
     Note that Nix by default creates optimized release builds of µD3TN. Thus, the above mentioned remarks on release builds apply and an AAP 2.0 secret has to be specified.

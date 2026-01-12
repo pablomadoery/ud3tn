@@ -35,23 +35,32 @@ rec {
     '';
   };
 
-  pyd3tn = with pkgs.python3Packages; buildPythonPackage {
-    pname = "pyd3tn";
-    inherit version;
-    src = ../pyd3tn;
-    format = "pyproject";
-    nativeBuildInputs = [ setuptools ];
-    propagatedBuildInputs = [ cbor2 ];
-  };
+  pyd3tn =
+    with pkgs.python3Packages;
+    buildPythonPackage {
+      pname = "pyd3tn";
+      inherit version;
+      src = ../pyd3tn;
+      format = "pyproject";
+      nativeBuildInputs = [ setuptools ];
+      propagatedBuildInputs = [ cbor2 ];
+    };
 
-  python-ud3tn-utils = with pkgs.python3Packages; buildPythonPackage {
-    pname = "python-ud3tn-utils";
-    inherit version;
-    src = ../python-ud3tn-utils;
-    format = "pyproject";
-    nativeBuildInputs = [ setuptools ];
-    propagatedBuildInputs = [ cbor2 jsonschema protobuf pyd3tn ];
-  };
+  python-ud3tn-utils =
+    with pkgs.python3Packages;
+    buildPythonPackage {
+      pname = "python-ud3tn-utils";
+      inherit version;
+      src = ../python-ud3tn-utils;
+      format = "pyproject";
+      nativeBuildInputs = [ setuptools ];
+      propagatedBuildInputs = [
+        cbor2
+        jsonschema
+        protobuf
+        pyd3tn
+      ];
+    };
 
   mkdocs-html = pkgs.stdenv.mkDerivation {
     pname = "mkdocs-html";
@@ -66,17 +75,20 @@ rec {
       "mkdocs.yaml"
     ];
 
-    nativeBuildInputs = with pkgs; [
-      doxygen
-      pandoc
-      protobuf
-      protoc-gen-doc
-    ] ++ (with python3Packages; [
-      mkdocs
-      mkdocs-material
-      mkdocstrings
-      mkdocstrings-python
-    ]);
+    nativeBuildInputs =
+      with pkgs;
+      [
+        doxygen
+        pandoc
+        protobuf
+        protoc-gen-doc
+      ]
+      ++ (with python3Packages; [
+        mkdocs
+        mkdocs-material
+        mkdocstrings
+        mkdocstrings-python
+      ]);
 
     buildPhase = ''
       mkdir -p doc/references/protobuf

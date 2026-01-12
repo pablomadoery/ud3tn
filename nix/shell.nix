@@ -2,21 +2,24 @@
 
 { pkgs, self, ... }:
 
-pkgs.mkShell rec {
+pkgs.mkShell {
 
   hardeningDisable = [ "all" ];
 
   # Derive build inputs from custom packages
-  inputsFrom = [
-    self.packages.${pkgs.system}.pyd3tn
-    self.packages.${pkgs.system}.python-ud3tn-utils
-    self.packages.${pkgs.system}.ud3tn
-    self.packages.${pkgs.system}.mkdocs-html
+  inputsFrom = with self.packages.${pkgs.stdenv.hostPlatform.system}; [
+    pyd3tn
+    python-ud3tn-utils
+    ud3tn
+    mkdocs-html
   ];
 
   # Prepare a virtual python enviroment for development
   venvDir = "./.venv";
-  buildInputs = with pkgs.python3Packages; [ python venvShellHook ];
+  buildInputs = with pkgs.python3Packages; [
+    python
+    venvShellHook
+  ];
   postVenvCreation = ''
     unset SOURCE_DATE_EPOCH
     pip install -e ./pyd3tn
@@ -24,18 +27,21 @@ pkgs.mkShell rec {
   '';
   postShellHook = "unset SOURCE_DATE_EPOCH";
 
-  packages = with pkgs; [
-    clang-tools
-    cppcheck
-    jansson
-    llvmPackages.libcxxClang
-    nixpkgs-fmt
-    pandoc
-    protobuf
-    protoc-gen-doc
-    python3Packages.flake8
-    python3Packages.pytest
-    python3Packages.pytest-asyncio
-    sqlite
-  ] ++ lib.optional (stdenv.isLinux) gdb;
+  packages =
+    with pkgs;
+    [
+      clang-tools
+      cppcheck
+      jansson
+      llvmPackages.libcxxClang
+      nixpkgs-fmt
+      pandoc
+      protobuf
+      protoc-gen-doc
+      python3Packages.flake8
+      python3Packages.pytest
+      python3Packages.pytest-asyncio
+      sqlite
+    ]
+    ++ lib.optional (stdenv.isLinux) gdb;
 }

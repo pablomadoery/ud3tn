@@ -12,63 +12,65 @@
       ];
     };
 
-    ud3tnMachine = { ... }: {
-      environment.systemPackages = with pkgs; [
-        (python3.withPackages (_: [ python-ud3tn-utils ]))
-      ];
+    ud3tnMachine =
+      { ... }:
+      {
+        environment.systemPackages = with pkgs; [
+          (python3.withPackages (_: [ python-ud3tn-utils ]))
+        ];
 
-      networking.firewall.allowedTCPPorts = [
-        2345 # AAP ud3tn@b
-        5432 # AAP2 ud3tn@b
-      ];
+        networking.firewall.allowedTCPPorts = [
+          2345 # AAP ud3tn@b
+          5432 # AAP2 ud3tn@b
+        ];
 
-      services.ud3tn.a = {
-        enable = true;
-        bdmSecretFile = "${pkgs.writeText "ud3tn-bdm-secret" "very_secure_secret"}";
-      };
-
-      services.ud3tn.b = {
-        enable = true;
-        openFirewall = true;
-        aap = {
-          host = "0.0.0.0";
-          port = 2345;
+        services.ud3tn.a = {
+          enable = true;
+          bdmSecretFile = "${pkgs.writeText "ud3tn-bdm-secret" "very_secure_secret"}";
         };
-        aap2 = {
-          host = "::0";
-          port = 5432;
-        };
-        allowRemoteConfig = true;
-        bdmSecretFile = "${pkgs.writeText "ud3tn-bdm-secret" "very_secure_secret"}";
-        bpVersion = 6;
-        cla = {
-          mtcp = {
+
+        services.ud3tn.b = {
+          enable = true;
+          openFirewall = true;
+          aap = {
             host = "0.0.0.0";
-            port = 3456;
+            port = 2345;
           };
-          smtcp = {
-            host = "localhost";
-            port = 4567;
-            active = false;
+          aap2 = {
+            host = "::0";
+            port = 5432;
           };
-          tcpclv3 = {
-            host = "::";
-            port = 5678;
+          allowRemoteConfig = true;
+          bdmSecretFile = "${pkgs.writeText "ud3tn-bdm-secret" "very_secure_secret"}";
+          bpVersion = 6;
+          cla = {
+            mtcp = {
+              host = "0.0.0.0";
+              port = 3456;
+            };
+            smtcp = {
+              host = "localhost";
+              port = 4567;
+              active = false;
+            };
+            tcpclv3 = {
+              host = "::";
+              port = 5678;
+            };
+            tcpspp = {
+              host = "::1";
+              port = 6789;
+              active = true;
+            };
           };
-          tcpspp = {
-            host = "::1";
-            port = 6789;
-            active = true;
-          };
+          nodeId = "dtn://ud3tn-b.dtn/";
+          lifetime = 43200;
+          logLevel = 3;
+          maxBundleSize = 4294967295; # u32_max
+          statusReports = true;
+          externalDispatch = true;
         };
-        nodeId = "dtn://ud3tn-b.dtn/";
-        lifetime = 43200;
-        logLevel = 3;
-        maxBundleSize = 4294967295; # u32_max
-        statusReports = true;
-        externalDispatch = true;
       };
-    };
   };
 
   testScript = ''
@@ -78,7 +80,7 @@
 
     ud3tnMachine.wait_for_unit("ud3tn@a.service")
     ud3tnMachine.wait_for_unit("ud3tn@b.service")
-    
+
     with subtest("aap2-ping"):
       print("Try to ping ud3tn@a via AAP2 UNIX socket from the ud3tn node itself")
       ud3tnMachine.succeed(
@@ -95,7 +97,7 @@
         "-c3 "
         "dtn://ud3tn-b.dtn/echo"
       )
-    
+
     with subtest("aap-ping"):
       print("Try to ping ud3tn@a via AAP UNIX socket from the ud3tn node itself")
       ud3tnMachine.succeed(
