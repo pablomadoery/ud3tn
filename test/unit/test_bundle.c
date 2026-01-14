@@ -60,16 +60,16 @@ TEST(bundle, bundle_reset)
 	bundle->total_adu_length = 3;
 	bundle->primary_block_length = 8;
 
-	struct bundle_block_list *bundle_block_list = malloc(sizeof(struct bundle_block_list));
-
-	bundle_block_list->data = NULL;
-	bundle_block_list->next = NULL;
-
-	bundle->blocks = bundle_block_list;
-
 	struct bundle_block *payload_block = bundle_block_create(BUNDLE_BLOCK_TYPE_PAYLOAD);
 
 	bundle->payload_block = payload_block;
+
+	struct bundle_block_list *bundle_block_list = malloc(sizeof(struct bundle_block_list));
+
+	bundle_block_list->data = payload_block;
+	bundle_block_list->next = NULL;
+
+	bundle->blocks = bundle_block_list;
 
 	TEST_ASSERT_NOT_NULL(bundle->blocks);
 	TEST_ASSERT_NOT_NULL(bundle->payload_block);
@@ -331,16 +331,10 @@ TEST(bundle, bundle_recalculate_header_length)
 	bundle->total_adu_length = 3;
 	bundle->primary_block_length = 8;
 
-	struct bundle_block_list *bundle_block_list = malloc(sizeof(struct bundle_block_list));
-
-	bundle_block_list->data = bundle_block_create(0);
-	bundle_block_list->next = NULL;
-
-	bundle->blocks = bundle_block_list;
-
 	struct bundle_block *payload_block = bundle_block_create(BUNDLE_BLOCK_TYPE_PAYLOAD);
 
 	bundle->payload_block = payload_block;
+	bundle->blocks = bundle_block_entry_create(payload_block);
 
 	TEST_ASSERT_NOT_NULL(bundle->blocks);
 	TEST_ASSERT_NOT_NULL(bundle->payload_block);
@@ -539,7 +533,7 @@ TEST(bundle, bundle_list_entry_create)
 
 	TEST_ASSERT_EQUAL(bundle_list->data, bundle);
 	TEST_ASSERT_NULL(bundle_list->next);
-	bundle_free(bundle);
+	bundle_list_entry_free(bundle_list);
 }
 
 TEST(bundle, bundle_list_entry_free)
@@ -567,9 +561,10 @@ TEST(bundle, bundle_block_find_first_by_type)
 	struct bundle_block *payload2 = bundle_block_create(BUNDLE_BLOCK_TYPE_PAYLOAD);
 	struct bundle_block *hop_c = bundle_block_create(BUNDLE_BLOCK_TYPE_HOP_COUNT);
 	struct bundle_block *test_block = NULL;
-	uint8_t data = 5;
 
-	payload1->data = &data;
+	payload1->data = malloc(1);
+	payload2->data = malloc(1);
+	hop_c->data = malloc(1);
 	blocks = bundle_block_entry_create(payload1);
 	blocks->next = bundle_block_entry_create(payload2);
 	blocks->next->next = bundle_block_entry_create(hop_c);
@@ -587,6 +582,9 @@ TEST(bundle, bundle_block_find_first_by_type)
 	test_block = bundle_block_find_first_by_type(blocks,
 						     BUNDLE_BLOCK_TYPE_PREVIOUS_NODE);
 	TEST_ASSERT_NULL(test_block);
+
+	while (blocks)
+		blocks = bundle_block_entry_free(blocks);
 }
 
 TEST(bundle, bundle_block_entry_create)
@@ -601,6 +599,7 @@ TEST(bundle, bundle_block_entry_create)
 
 	TEST_ASSERT_EQUAL(b, bundle_block_list->data);
 	TEST_ASSERT_NULL(bundle_block_list->next);
+	bundle_block_entry_free(bundle_block_list);
 }
 
 TEST(bundle, bundle_block_entry_free)
@@ -645,6 +644,9 @@ TEST(bundle, bundle_block_dup)
 				      block->length);
 	TEST_ASSERT_EQUAL(block->eid_refs, bundle_block_duplication->eid_refs);
 	TEST_ASSERT_EQUAL(block->crc_type, bundle_block_duplication->crc_type);
+
+	bundle_block_free(block);
+	bundle_block_free(bundle_block_duplication);
 }
 
 TEST(bundle, bundle_block_entry_dup)
@@ -664,6 +666,9 @@ TEST(bundle, bundle_block_entry_dup)
 
 	TEST_ASSERT_EQUAL_UINT8_ARRAY(e->data, copy->data, DATA_LENGTH);
 	TEST_ASSERT_EQUAL(e->next, copy->next);
+
+	bundle_block_entry_free(e);
+	bundle_block_entry_free(copy);
 }
 
 TEST(bundle, bundle_block_list_dup)
@@ -671,8 +676,6 @@ TEST(bundle, bundle_block_list_dup)
 	struct bundle_block_list *blocks = NULL;
 
 	TEST_ASSERT_NULL(bundle_block_list_dup(blocks));
-
-	blocks = malloc(sizeof(struct bundle_block_list));
 
 	struct bundle_block_list *prev = NULL;
 	struct bundle_block_list *entry = NULL;
@@ -727,6 +730,11 @@ TEST(bundle, bundle_block_list_dup)
 	struct bundle_block_list *bundle_block_list_dpl = bundle_block_list_dup(blocks);
 
 	TEST_ASSERT_NOT_NULL(bundle_block_list_dpl);
+
+	while (blocks)
+		blocks = bundle_block_entry_free(blocks);
+	while (bundle_block_list_dpl)
+		bundle_block_list_dpl = bundle_block_entry_free(bundle_block_list_dpl);
 }
 
 TEST(bundle, bundle_get_fragment_min_size)
@@ -845,10 +853,7 @@ TEST(bundle, bundle_get_expiration_time_s)
 	TEST_ASSERT_NOT_NULL(block->data);
 	memcpy(block->data, bundle_age, sizeof(bundle_age));
 
-	struct bundle_block_list *blocks = bundle_block_entry_create(block);
-
-	bundle->blocks = blocks;
-	bundle->blocks->next = NULL;
+	bundle->blocks = bundle_block_entry_create(block);
 	bundle->lifetime_ms = 0;
 	TEST_ASSERT_EQUAL(0, bundle_get_expiration_time_s(bundle));
 	bundle->lifetime_ms = 86400;
@@ -858,6 +863,8 @@ TEST(bundle, bundle_get_expiration_time_s)
 	uint64_t res = ((86400 - bundle_age_ms + 0 + 500) / 1000);
 
 	TEST_ASSERT_EQUAL(res, bundle_get_expiration_time_s(bundle));
+
+	bundle_free(bundle);
 }
 
 TEST(bundle, bundle_age_update)
@@ -872,10 +879,8 @@ TEST(bundle, bundle_age_update)
 	bundle->lifetime_ms = 86400;
 
 	struct bundle_block *block = bundle_block_create(BUNDLE_BLOCK_TYPE_BUNDLE_AGE);
-	struct bundle_block_list *blocks = bundle_block_entry_create(block);
 
-	bundle->blocks = blocks;
-	bundle->blocks->next = NULL;
+	bundle->blocks = bundle_block_entry_create(block);
 	TEST_ASSERT_EQUAL(UD3TN_FAIL, bundle_age_update(bundle, 0));
 
 	uint8_t bundle_age[1] = { 0x00 };
@@ -889,6 +894,8 @@ TEST(bundle, bundle_age_update)
 	memcpy(block->data, bundle_age, sizeof(bundle_age));
 
 	TEST_ASSERT_EQUAL(UD3TN_OK, bundle_age_update(bundle, 5));
+
+	bundle_free(bundle);
 }
 
 TEST(bundle, bundle_get_unique_identifier)
@@ -912,6 +919,7 @@ TEST(bundle, bundle_get_unique_identifier)
 	block->data = malloc(sizeof(payload));
 	TEST_ASSERT_NOT_NULL(block->data);
 	memcpy(block->data, payload, sizeof(payload));
+	bundle->blocks = bundle_block_entry_create(block);
 	bundle->payload_block = block;
 
 	bundle_id->creation_timestamp_ms = 0;
@@ -974,6 +982,7 @@ TEST(bundle, bundle_is_equal)
 	block->data = malloc(sizeof(payload));
 	TEST_ASSERT_NOT_NULL(block->data);
 	memcpy(block->data, payload, sizeof(payload));
+	bundle->blocks = bundle_block_entry_create(block);
 	bundle->payload_block = block;
 
 	bundle->source = eid_from_string("ipn:243.350");
@@ -994,8 +1003,6 @@ TEST(bundle, bundle_is_equal)
 	bundle_id->fragment_offset = 5;
 	TEST_ASSERT_FALSE(bundle_is_equal(bundle, bundle_id));
 
-	bundle->payload_block = NULL;
-	bundle_block_free(block);
 	bundle_free_unique_identifier(bundle_id);
 	free(bundle_id);
 	bundle_free(bundle);
@@ -1021,6 +1028,7 @@ TEST(bundle, bundle_adu_init)
 	block->data = malloc(sizeof(payload));
 	TEST_ASSERT_NOT_NULL(block->data);
 	memcpy(block->data, payload, sizeof(payload));
+	bundle->blocks = bundle_block_entry_create(block);
 	bundle->payload_block = block;
 
 	struct bundle_adu adu = bundle_adu_init(bundle);
@@ -1031,8 +1039,6 @@ TEST(bundle, bundle_adu_init)
 	TEST_ASSERT_EQUAL(bundle->protocol_version, adu.protocol_version);
 	TEST_ASSERT(eid_eq(bundle->source, adu.source));
 
-	bundle->payload_block = NULL;
-	bundle_block_free(block);
 	bundle_adu_free_members(adu);
 	bundle_free(bundle);
 }
@@ -1067,12 +1073,12 @@ TEST(bundle, bundle_to_adu)
 
 	bundle->bdm_auth_validated = true;
 
-	struct bundle_block *block = malloc(sizeof(struct bundle_block));
-	struct bundle_block_list *blocks = NULL;
+	struct bundle_block *block = bundle_block_create(BUNDLE_BLOCK_TYPE_PAYLOAD);
+	struct bundle_block_list *blocks = bundle_block_entry_create(block);
 
-	block = bundle_block_create(BUNDLE_BLOCK_TYPE_PAYLOAD);
-	blocks = bundle_block_entry_create(block);
 	bundle->blocks = blocks;
+	bundle->payload_block = block;
+
 	uint8_t payload[6] = {
 		0x82, 0x01, 0x63, 0x47, 0x53, 0x34
 	};
@@ -1083,8 +1089,6 @@ TEST(bundle, bundle_to_adu)
 	block->data = malloc(sizeof(payload));
 	TEST_ASSERT_NOT_NULL(block->data);
 	memcpy(block->data, payload, sizeof(payload));
-
-	bundle->payload_block = block;
 
 	struct bundle_adu adu = bundle_to_adu(bundle);
 

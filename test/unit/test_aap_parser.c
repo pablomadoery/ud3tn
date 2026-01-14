@@ -8,6 +8,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define MAX_PARSE_METHOD_CALLS 100
@@ -26,6 +27,7 @@ TEST_SETUP(aap_parser)
 TEST_TEAR_DOWN(aap_parser)
 {
 	aap_parser_reset(&parser);
+	free(parser.basedata);
 }
 
 /*
@@ -62,6 +64,8 @@ static size_t parse(const uint8_t *const input, const size_t length)
 
 TEST(aap_parser, init_and_reset)
 {
+	free(parser.basedata); // free the pre-initialized parser
+
 	aap_parser_init(&parser);
 
 	// After initialization

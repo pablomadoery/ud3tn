@@ -10,6 +10,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define ENC_BUNDLE_LEN 90
@@ -68,6 +69,8 @@ TEST(bibe_parser, parse_bpdu)
 		bpdu.encapsulated_bundle,
 		ENC_BUNDLE_LEN
 	);
+
+	free(bpdu.encapsulated_bundle);
 }
 
 TEST_GROUP_RUNNER(bibe_parser)

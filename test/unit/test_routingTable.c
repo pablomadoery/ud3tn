@@ -139,6 +139,13 @@ TEST(routingTable, routing_table_invalid_cla)
 	TEST_ASSERT_FALSE(routing_table_add_node(node1_no_cla1, rescheduler));
 	TEST_ASSERT_FALSE(routing_table_replace_node(node1_no_cla2, rescheduler));
 	TEST_ASSERT_FALSE(routing_table_delete_node(node11, rescheduler));
+
+	free_node(node12);
+	free_node(node13);
+	free_node(node14);
+	free_node(node2);
+	free_node(node3);
+	free_node(node4);
 }
 
 TEST(routingTable, routing_table_add_delete)
@@ -247,6 +254,9 @@ TEST(routingTable, routing_table_add_delete)
 		node_create("node2"), rescheduler));
 	TEST_ASSERT_TRUE(routing_table_delete_node(
 		node_create("node3"), rescheduler));
+	free_node(node13);
+	free_node(node1_no_cla1);
+	free_node(node1_no_cla2);
 }
 
 TEST(routingTable, routing_table_replace)
@@ -273,8 +283,12 @@ TEST(routingTable, routing_table_replace)
 		rescheduler
 	));
 	free_node(node12);
+	free_node(node13);
 	free_node(node2);
 	free_node(node3);
+	free_node(node4);
+	free_node(node1_no_cla1);
+	free_node(node1_no_cla2);
 }
 
 TEST_GROUP_RUNNER(routingTable)

@@ -282,6 +282,10 @@ static void parse_bundle_chunked(const size_t chunk_size)
 
 	TEST_ASSERT_EQUAL(len_simple_bundle,
 			  bundle_get_serialized_size(bundle));
+
+	bundle7_parser_reset(&state);
+	bundle_free(state.bundle);
+	free(parser);
 }
 
 TEST(bundle7Parser, bundle_parser)
@@ -354,6 +358,8 @@ TEST(bundle7Parser, crc16_verification)
 	// Clear bundle
 	bundle_free(bundle);
 	bundle = NULL;
+
+	free(parser);
 }
 
 // ------------------------------
@@ -415,6 +421,8 @@ TEST(bundle7Parser, crc32_verification)
 	// Clear bundle
 	bundle_free(bundle);
 	bundle = NULL;
+
+	free(parser);
 }
 
 // --------------------
@@ -448,6 +456,8 @@ TEST(bundle7Parser, invalid_crc_handling)
 	// and the bundle must not be send callback must not be called
 	TEST_ASSERT_NULL(state.bundle);
 	TEST_ASSERT_NULL(bundle);
+
+	free(parser);
 }
 
 static const uint8_t cbor_status_report[] = {
@@ -518,7 +528,7 @@ TEST(bundle7Parser, status_report_parser)
 	TEST_ASSERT_EQUAL(BUNDLE_SR_REASON_NO_INFO,
 		record->status_report->reason);
 
-	// free_administrative_record(record);
+	free_administrative_record(record);
 	bundle_free(bundle);
 }
 

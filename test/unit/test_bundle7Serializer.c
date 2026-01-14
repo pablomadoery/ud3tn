@@ -616,6 +616,8 @@ TEST(bundle7Serializer, hop_count)
 	TEST_ASSERT_EQUAL(sizeof(cbor_hop_count), written);
 	TEST_ASSERT_EQUAL_INT8_ARRAY(cbor_hop_count, buffer,
 		sizeof(cbor_hop_count));
+
+	free(buffer);
 }
 
 // 42000
@@ -633,6 +635,8 @@ TEST(bundle7Serializer, bundle_age)
 	TEST_ASSERT_EQUAL(sizeof(cbor_bundle_age), written);
 	TEST_ASSERT_EQUAL_INT8_ARRAY(cbor_bundle_age, buffer,
 		sizeof(cbor_bundle_age));
+
+	free(buffer);
 }
 
 static const char *text_previous_node = "ipn:1.0";

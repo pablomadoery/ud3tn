@@ -36,9 +36,9 @@ TEST(bundle7Create, create_bundle)
 
 	struct bundle *b = bundle7_create_local(
 		payload, sizeof(test_payload),
-		eid_dup(EID_DTN_UD3TN_AGENT),
-		eid_dup(EID_DTN_UD3TN_AGENT2),
-		eid_dup(EID_IPN_10),
+		EID_DTN_UD3TN_AGENT,
+		EID_DTN_UD3TN_AGENT2,
+		EID_IPN_10,
 		creation_timestamp_ms, 1, 42000,
 		BUNDLE_FLAG_REPORT_DELIVERY);
 
