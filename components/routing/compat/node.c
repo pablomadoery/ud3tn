@@ -169,6 +169,7 @@ static enum ud3tn_result endpoint_list_remove(
 		if (strcmp((*cur_entry)->eid, eid) == 0) {
 			tmp = *cur_entry;
 			*cur_entry = (*cur_entry)->next;
+			free(tmp->eid);
 			free(tmp);
 			return UD3TN_OK;
 		}
