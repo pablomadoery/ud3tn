@@ -227,9 +227,13 @@ bool fib_remove_node(struct fib *const fib, const char *const node_id,
 		struct fib_link_reflist *e = link->reflist;
 
 		while (e) {
-			htab_remove(&fib->node_htab, e->node_id);
+			struct fib_entry *ref_node = htab_get(&fib->node_htab, e->node_id);
 			struct fib_link_reflist *const tmp = e;
 
+			if (ref_node != entry) {
+				htab_remove(&fib->node_htab, e->node_id);
+				free_fib_entry(ref_node);
+			}
 			e = e->next;
 			free(tmp);
 		}
