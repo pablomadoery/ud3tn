@@ -65,7 +65,13 @@ void fib_free(struct fib *const fib)
 
 		while (el) {
 			struct fib_link *entry = el->value;
+			struct fib_link_reflist *rl = entry->reflist, *next_rl;
 
+			while (rl) {
+				next_rl = rl->next;
+				free(rl);
+				rl = next_rl;
+			}
 			free(entry);
 			el = el->next;
 		}
