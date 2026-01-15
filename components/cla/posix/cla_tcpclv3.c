@@ -42,6 +42,8 @@ struct tcpclv3_config {
 	struct htab_entrylist *param_htab_elem[CLA_TCP_PARAM_HTAB_SLOT_COUNT];
 	struct htab param_htab;
 	Semaphore_t param_htab_sem;
+
+	bool launched;
 };
 
 enum TCPCLV3_STATE {
@@ -520,7 +522,7 @@ static void tcpclv3_listener_task(void *p)
 		hal_semaphore_release(tcpclv3_config->param_htab_sem);
 	}
 
-	LOG_ERROR("TCPCLv3: Unxepected failure to accept connection - abort!");
+	LOG_ERROR("TCPCLv3: Unexpected failure to accept connection - abort!");
 	abort();
 }
 
@@ -530,17 +532,35 @@ static void tcpclv3_listener_task(void *p)
 
 static enum ud3tn_result tcpclv3_launch(struct cla_config *const config)
 {
-	return hal_task_create(
+	const enum ud3tn_result result = hal_task_create(
 		tcpclv3_listener_task,
 		config,
 		true,
 		NULL
 	);
+	struct tcpclv3_config *const tcpclv3_config = (struct tcpclv3_config *)config;
+
+	if (result == UD3TN_OK)
+		tcpclv3_config->launched = true;
+
+	return result;
 }
 
 static enum ud3tn_result tcpclv3_terminate(struct cla_config *const config)
 {
-	(void)config;
+	struct tcpclv3_config *const tcpclv3_config = (struct tcpclv3_config *)config;
+
+	// TODO: Implement stopping ALL tasks and subtasks!
+	// At the moment, we do not support stopping them gracefully.
+	if (tcpclv3_config->launched)
+		return UD3TN_FAIL;
+
+	close(tcpclv3_config->base.socket);
+	hal_semaphore_take_blocking(tcpclv3_config->param_htab_sem);
+	htab_trunc(&tcpclv3_config->param_htab);
+	hal_semaphore_delete(tcpclv3_config->param_htab_sem);
+	free(config);
+
 	LOG_DEBUG("TCPCLv3: Terminated gracefully");
 	return UD3TN_OK;
 }

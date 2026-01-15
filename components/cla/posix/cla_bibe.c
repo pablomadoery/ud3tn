@@ -296,7 +296,13 @@ static enum ud3tn_result bibe_launch(struct cla_config *const config)
 
 static enum ud3tn_result bibe_terminate(struct cla_config *const config)
 {
-	(void)config;
+	struct bibe_config *const bibe_config = (struct bibe_config *)config;
+
+	hal_semaphore_take_blocking(bibe_config->param_htab_sem);
+	htab_trunc(&bibe_config->param_htab);
+	hal_semaphore_delete(bibe_config->param_htab_sem);
+	free(config);
+
 	LOG_DEBUG("BIBE: Terminated gracefully");
 	return UD3TN_OK;
 }

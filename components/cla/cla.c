@@ -47,7 +47,8 @@ const struct available_cla_list_entry AVAILABLE_CLAS[] = {
 };
 
 
-static void cla_register(struct cla_config *config);
+static enum ud3tn_result cla_register(struct cla_config *config);
+static enum ud3tn_result cla_unregister(struct cla_config *config);
 
 static enum ud3tn_result initialize_single(
 	char *cur_cla_config,
@@ -104,10 +105,20 @@ static enum ud3tn_result initialize_single(
 		return UD3TN_FAIL;
 	}
 
-	cla_register(data);
-	data->vtable->cla_launch(data);
-	LOGF_DEBUG("CLA: Activated CLA \"%s\".", data->vtable->cla_name_get());
+	if (cla_register(data) != UD3TN_OK) {
+		LOGF_ERROR("CLA: FATAL: Could not globally register CLA \"%s\"", cla_name);
+		data->vtable->cla_terminate(data);
+		return UD3TN_FAIL;
+	}
 
+	if (data->vtable->cla_launch(data) != UD3TN_OK) {
+		LOGF_ERROR("CLA: FATAL: Could not launch CLA \"%s\"", cla_name);
+		cla_unregister(data);
+		data->vtable->cla_terminate(data);
+		return UD3TN_FAIL;
+	}
+
+	LOGF_DEBUG("CLA: Activated CLA \"%s\".", cla_name);
 	return UD3TN_OK;
 }
 
@@ -384,18 +395,30 @@ void cla_terminate_all(void)
 	}
 }
 
-static void cla_register(struct cla_config *config)
+static enum ud3tn_result cla_register(struct cla_config *config)
 {
 	const char *name = config->vtable->cla_name_get();
 
 	for (size_t i = 0; i < ARRAY_SIZE(AVAILABLE_CLAS); i++) {
 		if (strcmp(AVAILABLE_CLAS[i].name, name) == 0) {
 			global_instances[i] = config;
-			return;
+			return UD3TN_OK;
 		}
 	}
-	LOGF_ERROR("CLA: FATAL: Could not globally register CLA \"%s\"", name);
-	abort();
+	return UD3TN_FAIL;
+}
+
+static enum ud3tn_result cla_unregister(struct cla_config *config)
+{
+	const char *name = config->vtable->cla_name_get();
+
+	for (size_t i = 0; i < ARRAY_SIZE(AVAILABLE_CLAS); i++) {
+		if (strcmp(AVAILABLE_CLAS[i].name, name) == 0) {
+			global_instances[i] = NULL;
+			return UD3TN_OK;
+		}
+	}
+	return UD3TN_FAIL;
 }
 
 struct cla_config *cla_config_get(const char *cla_addr)
