@@ -864,7 +864,7 @@ static aap2_ResponseStatus process_link_msg(
 	aap2_Link * const msg)
 {
 	LOGF_DEBUG(
-		"AAP2Agent: Received FIB update request wih LinkStatus %d for peer: node_id = \"%s\", cla_addr = \"%s\".",
+		"AAP2Agent: Received FIB update request with LinkStatus %d for peer: node_id = \"%s\", cla_addr = \"%s\".",
 		msg->status,
 		msg->peer_node_id ? msg->peer_node_id : "(null)",
 		msg->peer_cla_addr ? msg->peer_cla_addr : "(null)"
