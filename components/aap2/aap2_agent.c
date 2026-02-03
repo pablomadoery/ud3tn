@@ -959,8 +959,12 @@ static int process_aap_message(
 		);
 		break;
 	case aap2_AAPMessage_link_tag:
-		if (!config->fib_auth)
+		if (!config->fib_auth) {
+			response.response_status = (
+				aap2_ResponseStatus_RESPONSE_STATUS_UNAUTHORIZED
+			);
 			break;
+		}
 		response.response_status = process_link_msg(
 			config,
 			&msg->msg.link
