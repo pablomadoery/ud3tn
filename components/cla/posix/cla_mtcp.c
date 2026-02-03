@@ -331,9 +331,27 @@ size_t mtcp_forward_to_specific_parser(struct cla_link *link,
 	size_t result = 0;
 
 	// Decode MTCP CBOR byte string header if not done already
-	if (!(mtcp_link->mtcp_parser.flags & PARSER_FLAG_DATA_SUBPARSER))
-		return mtcp_parser_parse(&mtcp_link->mtcp_parser,
-					 buffer, length);
+	if (!(mtcp_link->mtcp_parser.flags & PARSER_FLAG_DATA_SUBPARSER)) {
+		// Override MTCP parser usage for ION "simple TCP" compatibility.
+		if (CLA_MTCP_ION_STCP_COMPATIBILITY) {
+			if (length < 4)
+				return 0; // Need more bytes!
+
+			const uint32_t payload_len = (
+				(uint32_t)buffer[0] << 24 |
+				(uint32_t)buffer[1] << 16 |
+				(uint32_t)buffer[2] << 8 |
+				(uint32_t)buffer[3]
+			);
+
+			mtcp_link->mtcp_parser.flags = PARSER_FLAG_DATA_SUBPARSER;
+			mtcp_link->mtcp_parser.next_bytes = payload_len;
+
+			return 4;
+		}
+
+		return mtcp_parser_parse(&mtcp_link->mtcp_parser, buffer, length);
+	}
 
 	// We do not allow to parse more than the stated length...
 	if (length > mtcp_link->mtcp_parser.next_bytes)
@@ -551,8 +569,17 @@ enum cla_begin_packet_result mtcp_begin_packet(struct cla_link *link,
 
 	enum { BUFFER_SIZE = 9U }; // max. for uint64_t
 	uint8_t buffer[BUFFER_SIZE];
+	size_t hdr_len;
 
-	const size_t hdr_len = mtcp_encode_header(buffer, BUFFER_SIZE, length);
+	if (CLA_MTCP_ION_STCP_COMPATIBILITY) {
+		buffer[0] = (uint8_t)((length >> 24) & 0xFF);
+		buffer[1] = (uint8_t)((length >> 16) & 0xFF);
+		buffer[2] = (uint8_t)((length >> 8) & 0xFF);
+		buffer[3] = (uint8_t)(length & 0xFF);
+		hdr_len = 4;
+	} else {
+		hdr_len = mtcp_encode_header(buffer, BUFFER_SIZE, length);
+	}
 
 	if (tcp_send_all(tcp_link->connection_socket, buffer, hdr_len) == -1) {
 		LOG_WARN("MTCP: Error during sending. Data discarded.");

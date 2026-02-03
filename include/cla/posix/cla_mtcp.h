@@ -15,6 +15,11 @@
 #define CLA_MTCP_CLOSE_AFTER_CONTACT 1
 #endif // CLA_MTCP_CLOSE_AFTER_CONTACT
 
+// Use the ION STCP header format (a 32-bit unsigned integer length field)
+#ifndef CLA_MTCP_ION_STCP_COMPATIBILITY
+#define CLA_MTCP_ION_STCP_COMPATIBILITY 0
+#endif // CLA_MTCP_ION_STCP_COMPATIBILITY
+
 struct cla_config *mtcp_create(
 	const char *const options[], const size_t option_count,
 	const struct bundle_agent_interface *bundle_agent_interface);
