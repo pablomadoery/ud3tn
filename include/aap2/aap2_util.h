@@ -12,6 +12,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif // __cplusplus
+
 // SENDING
 
 /**
@@ -73,6 +77,9 @@ struct aap2_bundle_adu_flags {
 };
 // Number of flags that may be set
 #define AAP2_BUNDLE_ADU_FLAGS_COUNT (_aap2_BundleADUFlags_MAX)
+#ifdef __cplusplus
+#define _Static_assert static_assert
+#endif // __cplusplus
 _Static_assert(AAP2_BUNDLE_ADU_FLAGS_COUNT == 3, "do not forget to update aap2.options");
 
 /**
@@ -93,5 +100,9 @@ size_t aap2_set_adu_flags(aap2_BundleADUFlags *flags_field, struct aap2_bundle_a
  */
 struct aap2_bundle_adu_flags aap2_get_adu_flags(const aap2_BundleADUFlags *flags_field,
 						size_t flags_count);
+
+#ifdef __cplusplus
+}
+#endif // __cplusplus
 
 #endif // AAP2_UTIL_H_INCLUDED
