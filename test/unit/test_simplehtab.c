@@ -77,7 +77,7 @@ TEST(simplehtab, htab_trunc)
 
 TEST(simplehtab, htab_add_many)
 {
-	const int count = 32;
+	enum { count = 32 };
 	void *element = malloc(4);
 	char *keys[count];
 	uint16_t i;
