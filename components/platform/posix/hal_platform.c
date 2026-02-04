@@ -38,3 +38,8 @@ void hal_platform_init(int argc, char *argv[])
 		LOG_ERROR("Error: Cannot allocate memory for restart buffer");
 	}
 }
+
+void hal_platform_teardown(void)
+{
+	free(restart_args);
+}
