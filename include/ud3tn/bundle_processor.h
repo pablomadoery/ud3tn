@@ -4,6 +4,7 @@
 
 #include "ud3tn/agent_manager.h"
 #include "ud3tn/bundle.h"
+#include "ud3tn/eid.h"
 #include "ud3tn/fib.h"
 
 #include "platform/hal_types.h"
@@ -23,7 +24,7 @@
 
 // Interface to the bundle agent, provided to other agents and the CLA.
 struct bundle_agent_interface {
-	char *local_eid;
+	struct eid local_admin_endpoint;
 	QueueIdentifier_t bundle_signaling_queue;
 };
 
@@ -78,7 +79,7 @@ struct bundle_processor_signal {
 struct bundle_processor_task_parameters {
 	QueueIdentifier_t signaling_queue;
 	struct agent_manager *agent_manager;
-	const char *local_eid;
+	struct eid local_admin_endpoint;
 	uint64_t maximum_bundle_size_bytes;
 	bool status_reporting;
 	bool allow_remote_configuration;

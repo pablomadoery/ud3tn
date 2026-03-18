@@ -14,6 +14,7 @@
 #include "ud3tn/bundle.h"
 #include "ud3tn/bundle_processor.h"
 #include "ud3tn/common.h"
+#include "ud3tn/eid.h"
 #include "ud3tn/result.h"
 
 #include <stdbool.h>
@@ -28,7 +29,7 @@ static const int rate_sleep_time_ms;
 static const int PRODUCE_PREVIOUS_NODE_BLOCK = BUNDLE7_TX_PRODUCE_PREVIOUS_NODE_BLOCK;
 
 // BPv7 5.4-4 / RFC5050 5.4-5
-static void prepare_bundle_for_forwarding(struct bundle *bundle, const char *local_node_id)
+static void prepare_bundle_for_forwarding(struct bundle *bundle, const struct eid local_node_id)
 {
 	struct bundle_block_list **blocks = &bundle->blocks;
 
@@ -132,7 +133,7 @@ static void cla_contact_tx_task(void *param)
 
 		prepare_bundle_for_forwarding(
 			b,
-			link->config->bundle_agent_interface->local_eid
+			link->config->bundle_agent_interface->local_admin_endpoint
 		);
 		LOGF_DEBUG(
 			"TX: Sending bundle %p via CLA %s",

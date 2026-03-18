@@ -3,6 +3,7 @@
 #define AGENT_MANAGER_H_INCLUDED
 
 #include "ud3tn/bundle.h"
+#include "ud3tn/eid.h"
 #include "ud3tn/fib.h"
 
 #include <stdbool.h>
@@ -94,14 +95,14 @@ struct agent_manager;
 /**
  * Allocate and initialize the agent manager.
  *
- * @param ud3tn_nid The local node ID to be used by all agents.
+ * @param local_admin_endpoint The local administrative-endpoint node ID to be used.
  * @param adm_secret The pre-shared secret to be used for registering
  *                   agents that can modify the FIB or dispatch bundles.
  *                   NULL if no secret should be needed (prints a warning).
  *
  * @not_thread_safe
  */
-struct agent_manager *agent_manager_create(const char *const local_nid,
+struct agent_manager *agent_manager_create(const struct eid local_admin_endpoint,
 					   const char *const adm_secret);
 
 /**

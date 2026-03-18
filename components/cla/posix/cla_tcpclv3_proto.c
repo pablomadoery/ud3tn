@@ -6,6 +6,7 @@
 #include "platform/hal_io.h"
 
 #include "ud3tn/common.h"
+#include "ud3tn/eid.h"
 #include "ud3tn/parser.h"
 
 #include <stddef.h>
@@ -16,9 +17,14 @@
 // HANDSHAKING
 
 char *cla_tcpclv3_generate_contact_header(
-	const char *const local_eid, size_t *len)
+	const struct eid local_admin_endpoint, size_t *len)
 {
-	const size_t local_eid_len = strlen(local_eid);
+	char *const local_eid_str = eid_to_string(local_admin_endpoint);
+
+	if (!local_eid_str)
+		return NULL;
+
+	const size_t local_eid_len = strlen(local_eid_str);
 
 	char sdnv_buffer[MAX_SDNV_SIZE];
 	const size_t sdnv_len =
@@ -28,8 +34,10 @@ char *cla_tcpclv3_generate_contact_header(
 	const size_t header_len = 8 + sdnv_len + local_eid_len;
 	char *const header_packet = malloc(header_len);
 
-	if (!header_packet)
+	if (!header_packet) {
+		free(local_eid_str);
 		return NULL;
+	}
 
 	// Write magic into packet (string "dtn!").
 	header_packet[0] = 'd';
@@ -52,9 +60,10 @@ char *cla_tcpclv3_generate_contact_header(
 	memcpy(&header_packet[8], sdnv_buffer, sdnv_len);
 
 	// Add eid value.
-	memcpy(&header_packet[8 + sdnv_len], local_eid, local_eid_len);
+	memcpy(&header_packet[8 + sdnv_len], local_eid_str, local_eid_len);
 
 	*len = header_len;
+	free(local_eid_str);
 	return header_packet;
 }
 

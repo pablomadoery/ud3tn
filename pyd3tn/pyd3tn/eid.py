@@ -9,6 +9,7 @@ def get_node_id(eid: str) -> str:
 
     Returns:
         For ipn EIDs, this returns "ipn:N.0" whereas "N" is the node number.
+        Note that LocalNode EIDs are not supported and raise a ValueError.
         For dtn EIDs, "dtn://node/" is returned, wheras "node" is the node
         name. On error, a ValueError is raised.
     """
@@ -21,10 +22,17 @@ def get_node_id(eid: str) -> str:
         return "dtn://" + split_eid[2] + "/"
     elif eid[0:4] == "ipn:":
         split_eid = eid.split(".")
-        if (len(split_eid) != 2 or not split_eid[0][4:].isdigit() or
-                not split_eid[1].isdigit()):
+        if len(split_eid) == 2:
+            if not split_eid[0][4:].isdigit() or not split_eid[1].isdigit():
+                raise ValueError("Invalid ipn EID format.")
+            return split_eid[0] + ".0"
+        elif len(split_eid) == 3:
+            if (not split_eid[0][4:].isdigit() or not split_eid[1].isdigit()
+                    or not split_eid[2].isdigit()):
+                raise ValueError("Invalid ipn EID format.")
+            return split_eid[0] + "." + split_eid[1] + ".0"
+        else:
             raise ValueError("Invalid ipn EID format.")
-        return split_eid[0] + ".0"
     elif eid == "dtn:none":
         return eid
     else:
@@ -50,12 +58,19 @@ def test_get_node_id():
     assert "ipn:1.0" == get_node_id("ipn:1.0")
     assert "ipn:1.0" == get_node_id("ipn:1.1")
     assert "ipn:1.0" == get_node_id("ipn:1.42424242")
+    assert "ipn:0.0.0" == get_node_id("ipn:0.0.0")
+    assert "ipn:1.1.0" == get_node_id("ipn:1.1.42424242")
+    assert "ipn:0.1.0" == get_node_id("ipn:0.1.42424242")
     with pytest.raises(ValueError):
         get_node_id("ipn:1:33")
     with pytest.raises(ValueError):
         get_node_id("ipn:1.")
     with pytest.raises(ValueError):
         get_node_id("ipn:1")
+    with pytest.raises(ValueError):
+        get_node_id("ipn:!.0")
+    with pytest.raises(ValueError):
+        get_node_id("ipn:1.1.1.1")
     with pytest.raises(ValueError):
         get_node_id("invalid:scheme")
 
@@ -123,7 +138,8 @@ def validate_ipn_eid(eid):
     allowed_chars = r'^[0-9]+$'
     if not re.match(allowed_chars, alloc_id):
         raise ValueError("Invalid allocator identifier for IPN scheme.")
-    if not re.match(allowed_chars, node_num):
+    if not re.match(allowed_chars, node_num) and not (
+            node_num == "!" and len(eid_parts) == 2):
         raise ValueError("Invalid node name for IPN scheme.")
     if not re.match(allowed_chars, service):
         raise ValueError("Invalid service name for IPN scheme.")
@@ -136,6 +152,7 @@ def test_validate_eid():
     assert "dtn://ud3tn/a/" == validate_eid("dtn://ud3tn/a/")
     assert "dtn://ud3tn/a/b" == validate_eid("dtn://ud3tn/a/b")
     assert "dtn://ud3tn/" == validate_eid("dtn://ud3tn/")
+    assert "dtn://ud3tn" == validate_eid("dtn://ud3tn")
     with pytest.raises(ValueError):
         validate_eid("dtn:///")
     with pytest.raises(ValueError):
@@ -155,6 +172,7 @@ def test_validate_eid():
     assert "ipn:999999999999.888888888888.777777777777" == validate_eid(
         "ipn:999999999999.888888888888.777777777777"
     )
+    assert "ipn:!.1" == validate_eid("ipn:!.1")
     with pytest.raises(ValueError):
         validate_eid("ipn:0.1.")
     with pytest.raises(ValueError):
@@ -165,5 +183,11 @@ def test_validate_eid():
         validate_eid("ipn:1.")
     with pytest.raises(ValueError):
         validate_eid("ipn:1")
+    with pytest.raises(ValueError):
+        validate_eid("ipn:0.!.1")
+    with pytest.raises(ValueError):
+        validate_eid("ipn:0.!")
+    with pytest.raises(ValueError):
+        validate_eid("ipn:!.1.0")
     with pytest.raises(ValueError):
         validate_eid("invalid:scheme")

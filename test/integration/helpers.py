@@ -47,7 +47,8 @@ SPP_USE_CRC = os.environ.get("TCPSPP_CRC_ENABLED", "1") == "1"
 TCP_TIMEOUT = 1.
 
 
-def validate_bundle7(bindata, expected_payload=None):
+def validate_bundle7(bindata, expected_payload=None,
+                     expected_source=None, expected_dest=None):
     b = Bundle.parse(bindata)
     print("Received bundle: {}".format(repr(b)))
     crc_valid = True
@@ -71,15 +72,41 @@ def validate_bundle7(bindata, expected_payload=None):
     assert crc_valid
     if expected_payload:
         assert b.payload_block.data == expected_payload
+    if expected_source:
+        assert str(b.primary_block.source) == expected_source
+    if expected_dest:
+        assert str(b.primary_block.destination) == expected_dest
     return b
 
 
-def validate_bundle6(bindata, expected_payload=None):
+def _check_eid_ssp_in_bindata(bindata, eid):
+    if eid[0:4] == "ipn:":
+        parts = eid[4:].split(".")
+        if len(parts) == 2:
+            assert eid[4:].encode("ascii") in bindata
+        elif len(parts) == 3:
+            two_elem_ssp = (
+                str(int(parts[0]) << 32 | int(parts[1])) +
+                "." + parts[2]
+            )
+            assert two_elem_ssp.encode("ascii") in bindata
+    elif eid[0:4] == "dtn:":
+        assert eid[4:].encode("ascii") in bindata
+    else:
+        raise ValueError
+
+
+def validate_bundle6(bindata, expected_payload=None,
+                     expected_source=None, expected_dest=None):
     assert bindata[0] == 0x06
     print("Received RFC 5050 binary data: {}".format(repr(bindata)))
     # TODO: Add a proper validation
     if expected_payload:
         assert expected_payload in bindata
+    if expected_source:
+        _check_eid_ssp_in_bindata(bindata, expected_source)
+    if expected_dest:
+        _check_eid_ssp_in_bindata(bindata, expected_dest)
     return bindata
 
 

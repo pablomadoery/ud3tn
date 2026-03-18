@@ -52,10 +52,18 @@ void start_tasks(const struct ud3tn_cmdline_options *const opt)
 
 	LOG_LEVEL = opt->log_level;
 
-	LOGF_INFO("INIT: Configured to use EID \"%s\" and BPv%d",
-	     opt->eid, opt->bundle_version);
+	char *const node_id_str = eid_to_string(opt->node_id);
 
-	bundle_agent_interface.local_eid = opt->eid;
+	if (!node_id_str) {
+		LOG_ERROR("INIT: Cannot convert node ID to string!");
+		abort();
+	}
+
+	LOGF_INFO("INIT: Configured to use EID \"%s\" and BPv%d",
+	     node_id_str, opt->bundle_version);
+	free(node_id_str);
+
+	bundle_agent_interface.local_admin_endpoint = opt->node_id;
 
 	/* Initialize queues to communicate with the subsystems */
 	bundle_agent_interface.bundle_signaling_queue = hal_queue_create(
@@ -70,7 +78,7 @@ void start_tasks(const struct ud3tn_cmdline_options *const opt)
 	// NOTE: Must be called before launching the BP which calls the function
 	// to register agents from its thread.
 	struct agent_manager *am = agent_manager_create(
-		bundle_agent_interface.local_eid,
+		bundle_agent_interface.local_admin_endpoint,
 		opt->aap2_bdm_secret
 	);
 
@@ -88,8 +96,8 @@ void start_tasks(const struct ud3tn_cmdline_options *const opt)
 	}
 	bundle_processor_task_params->signaling_queue =
 			bundle_agent_interface.bundle_signaling_queue;
-	bundle_processor_task_params->local_eid =
-			bundle_agent_interface.local_eid;
+	bundle_processor_task_params->local_admin_endpoint =
+			bundle_agent_interface.local_admin_endpoint;
 	bundle_processor_task_params->maximum_bundle_size_bytes = opt->mbs;
 	bundle_processor_task_params->status_reporting =
 			opt->status_reporting;

@@ -83,7 +83,8 @@ struct aap2_agent_comm_config {
 	bool fib_auth;
 
 	bool is_subscriber;
-	char *registered_eid;
+	struct eid registered_eid;
+	char *registered_sink_id;
 	agent_no_t registered_agent_no;
 	char *secret;
 	int keepalive_timeout_ms;
@@ -152,7 +153,8 @@ static int spawn_conn_task(struct aap2_agent_config *const config,
 	child_config->dispatch_auth = false;
 	child_config->fib_auth = false;
 	child_config->is_subscriber = false;
-	child_config->registered_eid = NULL;
+	child_config->registered_eid = eid_get_invalid();
+	child_config->registered_sink_id = NULL;
 	child_config->registered_agent_no = AGENT_NO_INVALID;
 	child_config->secret = NULL;
 	child_config->keepalive_timeout_ms = -1; // infinite
@@ -323,13 +325,6 @@ static void agent_msg_recv(struct bundle_adu data, void *param,
 	struct aap2_agent_comm_config *const config = (
 		(struct aap2_agent_comm_config *)param
 	);
-
-	LOGF_DEBUG(
-		"AAP2Agent: Got Bundle for EID \"%s\" from \"%s\", forwarding.",
-		config->registered_eid,
-		data.source
-	);
-
 	struct aap2_agent_command cmd = {
 		.type = AAP2_ACMD_ADU,
 		.bundle_adu = data,
@@ -350,8 +345,8 @@ static bool agent_dispatch(struct bundle *const bundle,
 		(struct aap2_agent_comm_config *)param
 	);
 
-	LOGF_DEBUG("AAP2Agent: Got Bundle dispatch request for bundle %p with dst = \"%s\" and reason code %d, triggering BDM.",
-		   bundle, bundle->destination, (int)reason);
+	LOGF_DEBUG("AAP2Agent: Got Bundle dispatch request for bundle %p with reason code %d, triggering BDM.",
+		   bundle, (int)reason);
 
 	struct dispatch_info dispatch_info = {
 		.bundle = bundle,
@@ -496,16 +491,13 @@ static agent_no_t register_sink(const char *sink_identifier, bool is_subscriber,
 
 static void deregister_sink(struct aap2_agent_comm_config *config)
 {
-	if (config->registered_eid == NULL)
+	if (eid_is_error(config->registered_eid) || !config->registered_sink_id)
 		return;
 
-	const char *agent_id = get_agent_id_ptr(
-		config->registered_eid
-	);
-
 	LOGF_INFO(
-		"AAP2Agent: De-registering agent ID \"%s\".",
-		agent_id
+		"AAP2Agent: De-registering agent no. %llu with sink_id %s.",
+		config->registered_agent_no,
+		config->registered_sink_id
 	);
 
 	// NOTE: This may return AGENT_NO_INVALID is the agent was auto-removed,
@@ -520,13 +512,15 @@ static void deregister_sink(struct aap2_agent_comm_config *config)
 			.auth_fib = config->fib_auth,
 			.auth_bdm = config->dispatch_auth,
 			.is_subscriber = config->is_subscriber,
-			.sink_identifier = agent_id,
+			.sink_identifier = NULL,
 			.agent_no = config->registered_agent_no,
 		}
 	);
 
-	free(config->registered_eid);
-	config->registered_eid = NULL;
+	eid_free(config->registered_eid);
+	config->registered_eid = eid_get_invalid();
+	free(config->registered_sink_id);
+	config->registered_sink_id = NULL;
 	free(config->secret);
 	config->secret = NULL;
 }
@@ -570,7 +564,9 @@ static aap2_ResponseStatus process_configure_msg(
 	// Clean up a previous registration in case there is one.
 	deregister_sink(config);
 
-	if (validate_eid(msg->endpoint_id) != UD3TN_OK) {
+	const struct eid eid = eid_from_string(msg->endpoint_id);
+
+	if (eid_is_error(eid)) {
 		LOGF_INFO(
 			"AAP2Agent: Invalid EID provided: \"%s\"",
 			msg->endpoint_id
@@ -578,18 +574,27 @@ static aap2_ResponseStatus process_configure_msg(
 		return aap2_ResponseStatus_RESPONSE_STATUS_INVALID_REQUEST;
 	}
 
-	const char *sink_id = get_agent_id_ptr(
-		msg->endpoint_id
-	);
+	if (!eid_node_eq(config->parent->bundle_agent_interface->local_admin_endpoint, eid)) {
+		LOGF_INFO(
+			"AAP2Agent: Provided EID cannot be registered here: \"%s\"",
+			msg->endpoint_id
+		);
+		eid_free(eid);
+		return aap2_ResponseStatus_RESPONSE_STATUS_INVALID_REQUEST;
+	}
+
+	char *const sink_id = eid_get_agent_id_str(eid);
 
 	if (!sink_id) {
 		LOGF_WARN(
 			"AAP2Agent: Cannot obtain sink for EID: \"%s\"",
 			msg->endpoint_id
 		);
+		eid_free(eid);
 		return aap2_ResponseStatus_RESPONSE_STATUS_INVALID_REQUEST;
 	}
 
+	// NOTE: sink_id and secret have to remain valid until deregistration!
 	const agent_no_t reg_agent_no = register_sink(
 		sink_id,
 		msg->is_subscriber,
@@ -601,12 +606,14 @@ static aap2_ResponseStatus process_configure_msg(
 
 	if (reg_agent_no == AGENT_NO_INVALID) {
 		LOG_INFO("AAP2Agent: Registration request declined.");
+		eid_free(eid);
+		free(sink_id);
 		return aap2_ResponseStatus_RESPONSE_STATUS_UNAUTHORIZED;
 	}
 
-	config->registered_eid = msg->endpoint_id;
+	config->registered_eid = eid;
+	config->registered_sink_id = sink_id;
 	config->registered_agent_no = reg_agent_no;
-	msg->endpoint_id = NULL; // take over freeing
 	config->secret = msg->secret;
 	msg->secret = NULL; // take over freeing
 
@@ -691,7 +698,7 @@ static aap2_ResponseStatus process_adu_msg(
 		return aap2_ResponseStatus_RESPONSE_STATUS_INVALID_REQUEST;
 	}
 
-	if (!config->registered_eid) {
+	if (eid_is_error(config->registered_eid)) {
 		LOG_WARN("AAP2Agent: No agent ID registered, dropping!");
 		free(payload_data);
 		return aap2_ResponseStatus_RESPONSE_STATUS_NOT_FOUND;
@@ -744,21 +751,54 @@ static aap2_ResponseStatus process_adu_msg(
 			BUNDLE_FLAG_REPORT_STATUS_TIME
 		);
 
+	const char *src_eid_str;
+	struct eid src_eid;
+
+	if (msg->src_eid && msg->src_eid[0] != '\0') {
+		src_eid_str = msg->src_eid;
+		src_eid = eid_from_string(src_eid_str);
+		// TODO: Consider adding a flag that allows any client to send anonymous bundles.
+		if (!config->dispatch_auth && !eid_eq(config->registered_eid, src_eid)) {
+			LOG_WARN("AAP2Agent: Client not authorized to send ADU with another EID!");
+			free(payload_data);
+			return aap2_ResponseStatus_RESPONSE_STATUS_INVALID_REQUEST;
+		}
+	} else {
+		src_eid_str = NULL; // check this and call eid_free(src_eid) if it is != NULL
+		src_eid = config->registered_eid;
+	}
+
+	struct bundle *bundle;
+	const struct eid dst_eid = eid_from_string(msg->dst_eid);
+	const struct eid report_to_eid = (
+		msg->report_to_eid
+		? eid_from_string(msg->report_to_eid)
+		: eid_get_null()
+	);
+
+	if (eid_is_error(dst_eid) || eid_is_error(report_to_eid)) {
+		LOG_WARN("AAP2Agent: Invalid destination or report-to EID provided!");
+		if (src_eid_str)
+			eid_free(src_eid);
+		eid_free(dst_eid);
+		eid_free(report_to_eid);
+		free(payload_data);
+		return aap2_ResponseStatus_RESPONSE_STATUS_INVALID_REQUEST;
+	}
+
 	const uint64_t time_ms = hal_time_get_timestamp_ms();
 	const uint64_t seqnum = allocate_sequence_number(
 		config,
 		time_ms
 	);
 
-	struct bundle *bundle;
-
 	if (config->parent->bp_version == 6)
 		bundle = bundle6_create_local(
 			payload_data,
 			payload_length,
-			config->registered_eid,
-			msg->dst_eid,
-			msg->report_to_eid,
+			src_eid,
+			dst_eid,
+			report_to_eid,
 			time_ms, seqnum,
 			config->parent->lifetime_ms,
 			flags
@@ -767,14 +807,20 @@ static aap2_ResponseStatus process_adu_msg(
 		bundle = bundle7_create_local(
 			payload_data,
 			payload_length,
-			config->registered_eid,
-			msg->dst_eid,
-			msg->report_to_eid,
+			src_eid,
+			dst_eid,
+			report_to_eid,
 			time_ms,
 			seqnum,
 			config->parent->lifetime_ms,
 			flags
 		);
+
+	if (src_eid_str)
+		eid_free(src_eid);
+	eid_free(dst_eid);
+	eid_free(report_to_eid);
+	// payload is moved into bundle
 
 	if (!bundle) {
 		LOG_WARN("AAP2Agent: Bundle creation failed!");
@@ -801,7 +847,7 @@ static aap2_ResponseStatus process_adu_msg(
 
 	LOGF_DEBUG("AAP2Agent: Injected new bundle %p.", bundle);
 
-	response->bundle_headers.src_eid = strdup(config->registered_eid);
+	response->bundle_headers.src_eid = eid_to_string(config->registered_eid);
 	response->bundle_headers.dst_eid = msg->dst_eid;
 	msg->dst_eid = NULL;
 	response->bundle_headers.payload_length = payload_length;
@@ -905,10 +951,8 @@ static int process_aap_message(
 		break;
 	case aap2_AAPMessage_keepalive_tag:
 		LOGF_DEBUG(
-			"AAP2Agent: Received KEEPALIVE from \"%s\"",
-			config->registered_eid
-			? config->registered_eid
-			: "<not registered>"
+			"AAP2Agent: Received KEEPALIVE from client with agent no. \"%llu\"",
+			config->registered_agent_no
 		);
 		response.response_status = (
 			aap2_ResponseStatus_RESPONSE_STATUS_ACK
@@ -978,9 +1022,9 @@ static int send_bundle_from_queue(struct aap2_agent_comm_config *const config,
 	aap2_AAPMessage msg = aap2_AAPMessage_init_default;
 
 	msg.which_msg = aap2_AAPMessage_adu_tag;
-	msg.msg.adu.dst_eid = data.destination;
-	msg.msg.adu.src_eid = data.source;
-	msg.msg.adu.report_to_eid = "";
+	msg.msg.adu.dst_eid = eid_to_string(data.destination);
+	msg.msg.adu.src_eid = eid_to_string(data.source);
+	msg.msg.adu.report_to_eid = NULL;
 	msg.msg.adu.payload_length = data.length;
 	msg.msg.adu.creation_timestamp_ms = data.bundle_creation_timestamp_ms;
 	msg.msg.adu.sequence_number = data.bundle_sequence_number;
@@ -995,7 +1039,7 @@ static int send_bundle_from_queue(struct aap2_agent_comm_config *const config,
 		&msg
 	);
 
-	// NOTE: We do not "release" msg as there is nothing to deallocate here.
+	pb_release(aap2_AAPMessage_fields, &msg);
 
 	if (send_result < 0) {
 		bundle_adu_free_members(data);
@@ -1121,8 +1165,8 @@ static int dispatch_from_queue(struct aap2_agent_comm_config *const config,
 	aap2_DispatchEvent *req = &msg.msg.dispatch_event;
 
 	msg.which_msg = aap2_AAPMessage_dispatch_event_tag;
-	req->bundle.src_eid = data.bundle->source;
-	req->bundle.dst_eid = data.bundle->destination;
+	req->bundle.src_eid = eid_to_string(data.bundle->source);
+	req->bundle.dst_eid = eid_to_string(data.bundle->destination);
 	req->bundle.creation_timestamp_ms = data.bundle->creation_timestamp_ms;
 	req->bundle.sequence_number = data.bundle->sequence_number;
 	req->bundle.payload_length = data.bundle->payload_block->length;
@@ -1185,8 +1229,7 @@ static int dispatch_from_queue(struct aap2_agent_comm_config *const config,
 		&msg
 	);
 
-	free(data.orig_node_id);
-	free(data.orig_cla_addr);
+	pb_release(aap2_AAPMessage_fields, &msg);
 
 	if (send_result < 0)
 		goto failure;
@@ -1342,8 +1385,7 @@ static int send_fib_update_from_queue(
 		&msg
 	);
 
-	free(data.cla_addr);
-	free(data.node_id);
+	pb_release(aap2_AAPMessage_fields, &msg);
 
 	if (send_result < 0)
 		return send_result;
@@ -1388,6 +1430,7 @@ static void shutdown_queue(const struct bundle_agent_interface *bai,
 {
 	struct aap2_agent_command cmd;
 	struct dispatch_result *dispatch_result;
+	char *tmp_eid;
 
 	// NOTE: It is already ensured that nothing will continue writing into
 	// the queue when this function is called, as the sink was de-registered
@@ -1397,15 +1440,17 @@ static void shutdown_queue(const struct bundle_agent_interface *bai,
 		default:
 			break;
 		case AAP2_ACMD_ADU:
+			tmp_eid = eid_to_string(cmd.bundle_adu.source);
 			LOGF_WARN(
-				"AAP2Agent: Dropping unsent bundle from '%s'.",
-				cmd.bundle_adu.source
+				"AAP2Agent: Dropping unsent bundle ADU from \"%s\".",
+				tmp_eid
 			);
+			free(tmp_eid);
 			bundle_adu_free_members(cmd.bundle_adu);
 			break;
 		case AAP2_ACMD_FIB:
 			LOGF_WARN(
-				"AAP2Agent: Dropping FIB update for '%s', agent disconnected.",
+				"AAP2Agent: Dropping FIB update for \"%s\", agent disconnected.",
 				cmd.fib_assoc.node_id
 			);
 			free(cmd.fib_assoc.node_id);
@@ -1448,15 +1493,19 @@ static void aap2_agent_comm_task(void *const param)
 		goto done;
 	}
 
-	char *local_eid = config->parent->bundle_agent_interface->local_eid;
+	char *const local_eid = eid_to_string(
+		config->parent->bundle_agent_interface->local_admin_endpoint
+	);
 	aap2_AAPMessage msg = aap2_AAPMessage_init_default;
 
 	msg.which_msg = aap2_AAPMessage_welcome_tag;
 	msg.msg.welcome.node_id = local_eid;
 
-	if (aap2_send_message(config->socket_fd, aap2_AAPMessage_fields, &msg))
+	if (aap2_send_message(config->socket_fd, aap2_AAPMessage_fields, &msg)) {
+		pb_release(aap2_AAPMessage_fields, &msg);
 		goto done;
-	// NOTE: We do not "release" msg as there is nothing to deallocate here.
+	}
+	pb_release(aap2_AAPMessage_fields, &msg);
 
 	aap2_AAPMessage request;
 	struct aap2_agent_command cmd;

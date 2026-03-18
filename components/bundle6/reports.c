@@ -18,7 +18,7 @@
 
 static struct bundle *encapsulate_record(
 	const struct bundle * const bundle,
-	const char *source_eid, const char *dest_eid,
+	const struct eid source_eid, const struct eid dest_eid,
 	uint8_t *payload, const int payload_len, const uint64_t timestamp_ms)
 {
 	// Lifetime
@@ -31,7 +31,7 @@ static struct bundle *encapsulate_record(
 
 	struct bundle *result = bundle6_create_local(
 		payload, payload_len,
-		source_eid, dest_eid, NULL,
+		source_eid, dest_eid, eid_get_null(),
 		timestamp_ms, 1,
 		exp_time_ms - timestamp_ms, BUNDLE_FLAG_ADMINISTRATIVE_RECORD);
 
@@ -60,11 +60,14 @@ static struct bundle *encapsulate_record(
 
 
 static struct bundle *generate_record(
-		const struct bundle * const bundle, const char *source_eid,
-		const char *dest_eid, const bool is_custody_signal,
+		const struct bundle * const bundle, const struct eid source_eid,
+		const struct eid dest_eid, const bool is_custody_signal,
 		const uint8_t prefix_1, const uint8_t prefix_2,
 		const uint64_t timestamp_ms)
 {
+	if (eid_is_error(source_eid) || eid_is_error(dest_eid))
+		return NULL;
+
 	uint8_t *buffer = (uint8_t *)malloc(ADMINISTRATVE_RECORD_MAX_SIZE);
 	uint8_t *cur = buffer;
 	bool fragment;
@@ -73,6 +76,13 @@ static struct bundle *generate_record(
 
 	if (buffer == NULL)
 		return NULL;
+
+	char *const bundle_source_eid = eid_to_string2(bundle->source, true);
+
+	if (bundle_source_eid == NULL) {
+		free(buffer);
+		return NULL;
+	}
 
 	/* Write record type, flags, prefixes (status flags, reason, ...) */
 	fragment = bundle_is_fragmented(bundle);
@@ -92,12 +102,12 @@ static struct bundle *generate_record(
 	cur += sdnv_write_u64(cur, bundle->creation_timestamp_ms / 1000);
 	cur += sdnv_write_u64(cur, bundle->sequence_number);
 	/* Bundle source EID (length + data) */
-	eid_length = strlen(bundle->source);
+	eid_length = strlen(bundle_source_eid);
 	cur += sdnv_write_u32(cur, eid_length);
 	cur_length = cur - buffer;
 	buffer = realloc(buffer, cur_length + eid_length);
 	cur = buffer + cur_length;
-	memcpy(cur, bundle->source, eid_length);
+	memcpy(cur, bundle_source_eid, eid_length);
 	cur += eid_length;
 	/* Build the bundle around our generated payload */
 	ret = encapsulate_record(
@@ -110,6 +120,7 @@ static struct bundle *generate_record(
 	);
 	if (ret == NULL)
 		free(buffer);
+	free(bundle_source_eid);
 	return ret;
 }
 
@@ -117,7 +128,7 @@ static struct bundle *generate_record(
 struct bundle *bundle6_generate_status_report(
 	const struct bundle * const bundle,
 	const struct bundle_status_report *report,
-	const char *local_eid,
+	const struct eid local_eid,
 	const uint64_t timestamp_s)
 {
 	return generate_record(
@@ -135,7 +146,7 @@ struct bundle *bundle6_generate_status_report(
 struct bundle *bundle6_generate_custody_signal(
 	const struct bundle * const bundle,
 	const struct bundle_custody_signal *signal,
-	const char *local_eid,
+	const struct eid local_eid,
 	const uint64_t timestamp_ms)
 {
 	return generate_record(
@@ -174,6 +185,8 @@ struct record_parser {
 	} stage;
 	struct sdnv_state sdnv_state;
 	struct bundle_administrative_record *record;
+	uint16_t record_bundle_source_str_length;
+	char *record_bundle_source_str;
 	uint16_t current_index, bytes_remaining;
 };
 
@@ -192,8 +205,9 @@ static enum ud3tn_result record_parser_init(struct record_parser *parser)
 	parser->record->event_nanoseconds = 0;
 	parser->record->bundle_creation_timestamp_ms = 0;
 	parser->record->bundle_sequence_number = 0;
-	parser->record->bundle_source_eid_length = 0;
-	parser->record->bundle_source_eid = NULL;
+	parser->record->bundle_source_eid = eid_get_null();
+	parser->record_bundle_source_str = NULL;
+	parser->record_bundle_source_str_length = 0;
 	return UD3TN_OK;
 }
 
@@ -320,29 +334,31 @@ static void record_parser_read_byte(struct record_parser *parser, uint8_t byte)
 		break;
 	case RP_EXPECT_BUNDLE_SOURCE_LENGTH:
 		sdnv_read_u16(&parser->sdnv_state,
-			&parser->record->bundle_source_eid_length,
+			&parser->record_bundle_source_str_length,
 			byte);
 		if (record_parser_wait_for_sdnv(
 			parser, RP_EXPECT_BUNDLE_SOURCE_EID)
 		) {
-			parser->record->bundle_source_eid =
-				malloc(parser->record
-					->bundle_source_eid_length + 1);
-			if (!parser->record->bundle_source_eid)
+			parser->record_bundle_source_str =
+				malloc(parser->record_bundle_source_str_length + 1);
+			if (!parser->record_bundle_source_str)
 				parser->status = PARSER_STATUS_ERROR;
 			parser->current_index = 0;
-			parser->bytes_remaining = parser->record
-					->bundle_source_eid_length;
+			parser->bytes_remaining = parser->record_bundle_source_str_length;
 		}
 		break;
 	case RP_EXPECT_BUNDLE_SOURCE_EID:
 		parser->bytes_remaining--;
-		parser->record->bundle_source_eid
-			[parser->current_index++] = (char)byte;
+		parser->record_bundle_source_str[parser->current_index++] = (char)byte;
 		if (parser->bytes_remaining == 0) {
-			parser->record->bundle_source_eid
-			[parser->current_index] = '\0';
-			parser->status = PARSER_STATUS_DONE;
+			parser->record_bundle_source_str[parser->current_index] = '\0';
+			parser->record->bundle_source_eid = eid_from_string(
+				parser->record_bundle_source_str
+			);
+			if (!eid_is_error(parser->record->bundle_source_eid))
+				parser->status = PARSER_STATUS_DONE;
+			else
+				parser->status = PARSER_STATUS_ERROR;
 		}
 		break;
 	default:
@@ -367,6 +383,8 @@ struct bundle_administrative_record *bundle6_parse_administrative_record(
 		i++;
 		cur_byte++;
 	}
+	free(parser.record_bundle_source_str);
+	parser.record_bundle_source_str = NULL;
 	if (parser.status == PARSER_STATUS_DONE)
 		return parser.record;
 	free_administrative_record(parser.record);

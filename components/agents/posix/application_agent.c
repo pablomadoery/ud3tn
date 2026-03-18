@@ -201,12 +201,6 @@ static void agent_msg_recv(struct bundle_adu data, void *param,
 		(struct application_agent_comm_config *)param
 	);
 
-	LOGF_DEBUG(
-		"AppAgent: Got Bundle for sink \"%s\" from \"%s\", forwarding.",
-		config->registered_agent_id,
-		data.source
-	);
-
 	if (pipeq_write_all(config->bundle_pipe_fd[1],
 			    &data, sizeof(struct bundle_adu)) <= 0) {
 		LOG_ERRNO("AppAgent", "write()", errno);
@@ -304,7 +298,7 @@ static int16_t process_aap_message(
 	case AAP_MESSAGE_SENDBUNDLE:
 	case AAP_MESSAGE_SENDBIBE:
 		LOGF_DEBUG(
-			"AppAgent: Received %s (l = %zu) for %s via AAP.",
+			"AppAgent: Received %s (l = %zu) for \"%s\" via AAP.",
 			(
 				msg.type == AAP_MESSAGE_SENDBIBE
 				? "BIBE BPDU"
@@ -354,11 +348,19 @@ static int16_t process_aap_message(
 		const struct bundle_agent_interface *const bai = (
 			config->parent->bundle_agent_interface
 		);
+		struct eid dst_eid = eid_from_string(msg.eid);
+
+		if (eid_is_error(dst_eid)) {
+			LOG_ERROR("AppAgent: Invalid destination EID provided!");
+			response.type = AAP_MESSAGE_NACK;
+			break;
+		}
+
 		struct bundle *bundle = agent_create_bundle(
 			config->parent->bp_version,
-			bai->local_eid,
+			bai->local_admin_endpoint,
 			config->registered_agent_id,
-			msg.eid,
+			dst_eid,
 			time_ms,
 			seqnum,
 			config->parent->lifetime_ms,
@@ -370,6 +372,8 @@ static int16_t process_aap_message(
 				: 0
 			)
 		);
+
+		eid_free(dst_eid);
 		// Pointer responsibility was taken by agent_create_bundle
 		msg.payload = NULL;
 
@@ -489,19 +493,28 @@ static ssize_t receive_from_socket(
 
 static int send_bundle(const int socket_fd, struct bundle_adu data)
 {
+	char *const source_eid = eid_to_string(data.source);
+
+	if (!source_eid) {
+		LOG_ERROR("AppAgent: Failed to convert source EID!");
+		bundle_adu_free_members(data);
+		return -1;
+	}
+
 	const struct aap_message bundle_msg = {
 		.type = (
 			data.proc_flags == BUNDLE_FLAG_ADMINISTRATIVE_RECORD
 			? AAP_MESSAGE_RECVBIBE
 			: AAP_MESSAGE_RECVBUNDLE
 		),
-		.eid = data.source,
-		.eid_length = strlen(data.source),
+		.eid = source_eid,
+		.eid_length = strlen(source_eid),
 		.payload = data.payload,
 		.payload_length = data.length,
 	};
 	const int send_result = send_message(socket_fd, &bundle_msg);
 
+	free(source_eid);
 	bundle_adu_free_members(data);
 	return send_result;
 }
@@ -517,10 +530,7 @@ static void shutdown_bundle_pipe(int bundle_pipe_fd[2])
 			break;
 		}
 
-		LOGF_WARN(
-			"AppAgent: Dropping unsent bundle from '%s'.",
-			data.source
-		);
+		LOG_WARN("AppAgent: Dropping unsent bundle.");
 		bundle_adu_free_members(data);
 	}
 
@@ -534,7 +544,9 @@ static void application_agent_comm_task(void *const param)
 		(struct application_agent_comm_config *)param
 	);
 
-	char *local_eid = config->parent->bundle_agent_interface->local_eid;
+	char *const local_eid = eid_to_string(
+		config->parent->bundle_agent_interface->local_admin_endpoint
+	);
 	const struct aap_message welcome = {
 		.type = AAP_MESSAGE_WELCOME,
 		.eid = local_eid,
@@ -599,6 +611,7 @@ static void application_agent_comm_task(void *const param)
 
 	aap_parser_deinit(&parser);
 done:
+	free(local_eid);
 	deregister_sink(config);
 	shutdown_bundle_pipe(config->bundle_pipe_fd);
 	shutdown(config->socket_fd, SHUT_RDWR);

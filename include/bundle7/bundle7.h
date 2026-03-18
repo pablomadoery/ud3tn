@@ -3,6 +3,7 @@
 #define BUNDLE_V7_BUNDLE7_H_INCLUDED
 
 #include "ud3tn/bundle.h"
+#include "ud3tn/eid.h"
 #include "ud3tn/result.h"
 
 #include <inttypes.h>
@@ -32,7 +33,7 @@ size_t bundle7_cbor_uint_sizeof(uint64_t num);
  * Returns the number of bytes that will be required for the CBORepresentation
  * of the passed EID.
  */
-size_t bundle7_eid_sizeof(const char *eid);
+size_t bundle7_eid_sizeof(const struct eid eid);
 
 /**
  * Converts the unified uD3TN flags into BPv7-bis protocol-compliant block

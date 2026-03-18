@@ -5,6 +5,8 @@
 import logging
 import sys
 
+from pyd3tn.eid import validate_eid
+
 DEFAULT_CONFIG_AGENT_ID_DTN = "config"
 DEFAULT_CONFIG_AGENT_ID_IPN = "9000"
 
@@ -66,10 +68,17 @@ def add_socket_group_parser_arguments(parser):
 
 
 def get_node_eid_prefix(eid):
+    validate_eid(eid)
     if eid[0:6] == "dtn://":
         return "dtn://" + eid.split("/")[2] + "/"
     elif eid[0:4] == "ipn:":
-        return eid.split(".")[0] + "."
+        split_eid = eid.split(".")
+        if len(split_eid) == 2:
+            return split_eid[0] + "."
+        elif len(split_eid) == 3:
+            return split_eid[0] + "." + split_eid[1] + "."
+        else:
+            raise ValueError("Invalid ipn EID format.")
     else:
         raise ValueError("Cannot determine the node prefix for the given EID.")
 

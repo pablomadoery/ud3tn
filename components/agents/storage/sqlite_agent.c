@@ -251,9 +251,8 @@ static void sqlite_agent_callback(struct bundle_adu data, void *p, const void *b
 	StorageCall storage_call = StorageCall_init_default;
 
 	if (!data.bdm_auth_validated) {
-		LOGF_WARN(
-			"SQLiteAgent: Incoming bundle ADU (from: \"%s\") not authorized",
-			data.source
+		LOG_WARN(
+			"SQLiteAgent: Incoming bundle ADU not authorized"
 		);
 		pb_release(StorageCall_fields, &storage_call);
 		goto done;

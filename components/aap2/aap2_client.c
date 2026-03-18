@@ -133,7 +133,7 @@ static struct aap2_client *aap2_client_create_from_sockfd(int socket_fd, uint64_
 		client->ud3tn_node_id
 	);
 
-	if (validate_eid(client->ud3tn_node_id) != UD3TN_OK) {
+	if (!eidstr_is_valid(client->ud3tn_node_id)) {
 		LOGF_WARN(
 			"AAP2Client: Provided node ID is not a valid EID: %s",
 			client->ud3tn_node_id
@@ -324,38 +324,20 @@ char *aap2_client_get_eid_for_agent(const char *node_id, const char *agent_id)
 	if (!node_id || !agent_id)
 		return NULL;
 
-	char *const prefix = get_node_id_prefix(node_id);
+	struct eid eid_parsed = eid_from_string(node_id);
 
-	if (!prefix)
+	if (eid_is_error(eid_parsed))
 		return NULL;
 
-	const size_t prefix_len = strlen(prefix);
-	const size_t agent_id_len = strlen(agent_id);
-	const size_t alloc_len = prefix_len + agent_id_len + 1;
+	struct eid agent_eid = eid_get_agent_eid(eid_parsed, agent_id);
 
-	if (alloc_len > INT32_MAX) {
-		free(prefix);
+	eid_free(eid_parsed);
+	if (eid_is_error(agent_eid))
 		return NULL;
-	}
 
-	char *const result = malloc(alloc_len);
+	char *const result = eid_to_string(agent_eid);
 
-	if (!result) {
-		free(prefix);
-		return NULL;
-	}
-
-	memcpy(&result[0], prefix, prefix_len);
-	memcpy(&result[prefix_len], agent_id, agent_id_len);
-	result[prefix_len + agent_id_len] = '\0';
-	free(prefix);
-
-	if (validate_eid(result) != UD3TN_OK) {
-		// resulting EID is invalid
-		free(result);
-		return NULL;
-	}
-
+	eid_free(agent_eid);
 	return result;
 }
 
@@ -378,9 +360,9 @@ enum aap2_client_error aap2_client_send(struct aap2_client *const client,
 		spec.dest_eid
 	);
 
-	if (!payload || validate_eid(spec.dest_eid) != UD3TN_OK ||
-	    (spec.source_eid && validate_eid(spec.source_eid) != UD3TN_OK) ||
-	    (spec.report_to_eid && validate_eid(spec.report_to_eid) != UD3TN_OK)) {
+	if (!payload || !eidstr_is_valid(spec.dest_eid) ||
+	    (spec.source_eid && !eidstr_is_valid(spec.source_eid)) ||
+	    (spec.report_to_eid && !eidstr_is_valid(spec.report_to_eid))) {
 		LOG_WARN("AAP2Client: Invalid payload or EID provided!");
 		return AAP2_CLIENT_EARGUMENT;
 	}

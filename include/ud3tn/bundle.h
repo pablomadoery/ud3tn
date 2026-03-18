@@ -3,6 +3,7 @@
 #define BUNDLE_H_INCLUDED
 
 #include "ud3tn/common.h"
+#include "ud3tn/eid.h"
 #include "ud3tn/result.h"
 
 #include <stdbool.h>  // bool
@@ -14,9 +15,9 @@
 #define BUNDLE_MAX_SIZE 1073741824
 #endif // BUNDLE_MAX_SIZE
 
-struct endpoint_list {
-	char *eid;
-	struct endpoint_list *next;
+struct eid_list {
+	struct eid eid;
+	struct eid_list *next;
 };
 
 enum bundle_proc_flags {
@@ -89,6 +90,7 @@ enum bundle_retention_constraints {
 };
 
 enum bundle_block_type {
+	BUNDLE_BLOCK_TYPE_RESERVED          = 0,
 	BUNDLE_BLOCK_TYPE_PAYLOAD           = 1,
 	BUNDLE_BLOCK_TYPE_PREVIOUS_NODE     = 6,
 	BUNDLE_BLOCK_TYPE_BUNDLE_AGE        = 7,
@@ -138,7 +140,7 @@ struct bundle_block {
 	uint8_t *data;
 
 	/* RFC 5050: EID references associated to the block */
-	struct endpoint_list *eid_refs;
+	struct eid_list *eid_refs;
 
 	/* BPbis: CRC */
 	enum bundle_crc_type crc_type;
@@ -162,11 +164,17 @@ struct bundle {
 	enum bundle_retention_constraints ret_constraints;
 	enum bundle_crc_type crc_type;
 
-	char *destination;
-	char *source;
-	char *report_to;
+	struct eid destination;
+	struct eid source;
+	struct eid report_to;
 	// RFC 5050
-	char *current_custodian;
+	struct eid current_custodian;
+
+	// Additional string representations of the EIDs, set on creation and reception,
+	// e.g. for logging purposes.
+	char *destination_str;
+	char *source_str;
+	char *report_to_str;
 
 	// DTN timestamp of bundle creation, in milliseconds. Zero if undetermined.
 	uint64_t creation_timestamp_ms;
@@ -203,7 +211,7 @@ struct bundle {
 
 struct bundle_unique_identifier {
 	uint8_t protocol_version;
-	char *source;
+	struct eid source;
 	uint64_t creation_timestamp_ms;
 	uint64_t sequence_number;
 	uint64_t fragment_offset;
@@ -226,7 +234,8 @@ enum bundle_administrative_record_type {
 enum bundle_administrative_record_flags {
 	// Force enum type to be signed, such that var &= ~FLAG
 	// does not result in a signed to unsigned conversion.
-	BUNDLE_AR_FLAG_INVALID                 = -1,
+	BUNDLE_AR_FLAG_INVALID  = -1,
+	BUNDLE_AR_FLAG_NONE     = 0,
 
 	BUNDLE_AR_FLAG_FRAGMENT = 0x1,
 };
@@ -234,7 +243,8 @@ enum bundle_administrative_record_flags {
 enum bundle_status_report_status_flags {
 	// Force enum type to be signed, such that var &= ~FLAG
 	// does not result in a signed to unsigned conversion.
-	BUNDLE_SR_FLAG_INVALID                 = -1,
+	BUNDLE_SR_FLAG_INVALID          = -1,
+	BUNDLE_SR_FLAG_NONE             = 0,
 
 	BUNDLE_SR_FLAG_BUNDLE_RECEIVED  = 0x01,
 	BUNDLE_SR_FLAG_CUSTODY_TRANSFER = 0x02,
@@ -368,8 +378,7 @@ struct bundle_administrative_record {
 	uint64_t bundle_creation_timestamp_ms;
 	uint64_t bundle_sequence_number;
 
-	uint16_t bundle_source_eid_length;
-	char *bundle_source_eid;
+	struct eid bundle_source_eid;
 };
 
 struct bundle_list {
@@ -399,8 +408,8 @@ enum bundle_adu_type {
 struct bundle_adu {
 	uint8_t protocol_version;
 	enum bundle_proc_flags proc_flags;
-	char *source;
-	char *destination;
+	struct eid source;
+	struct eid destination;
 	uint8_t *payload;
 	size_t length;
 	uint64_t bundle_creation_timestamp_ms;

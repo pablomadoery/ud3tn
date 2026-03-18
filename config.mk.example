@@ -274,6 +274,10 @@
 # The default value for the `--node-id` argument.
 #CPPFLAGS += -DDEFAULT_NODE_ID=\"dtn://ud3tn.dtn/\"
 
+# Force the use of the 2-element IPN EID format even when the 3-element format is available.
+# This can be used for compatibility with BPv7 implementations that don't support RFC 9758.
+#CPPFLAGS += -DEID_IPN_FORCE_2_ELEMENT=0
+
 # The number of slots in the node hashtable of µD3TN's Forwarding Information
 # Base (FIB).
 #CPPFLAGS += -DFIB_NODE_HTAB_SLOT_COUNT=32

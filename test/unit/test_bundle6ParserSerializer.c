@@ -4,11 +4,13 @@
 #include "bundle6/parser.h"
 
 #include "ud3tn/bundle.h"
+#include "ud3tn/eid.h"
 #include "ud3tn/result.h"
 
 #include "platform/hal_time.h"
 
 #include "testud3tn_unity.h"
+#include "testud3tn_eid_helpers.h"
 
 #include <string.h>
 #include <stdlib.h>
@@ -29,15 +31,14 @@ TEST_SETUP(bundle6ParserSerializer)
 	b = bundle6_create_local(
 		payload,
 		sizeof(test_payload),
-		"dtn:sourceeid",
-		"dtn:desteid",
-		NULL,
+		eid_dup(EID_DTN_UD3TN_AGENT),
+		eid_dup(EID_DTN_UD3TN_AGENT2),
+		eid_dup(EID_DTN_UD3TN_AGENT),
 		creation_timestamp_s * 1000, 1, 42 * 1000,
 		BUNDLE_FLAG_REPORT_DELIVERY |
 		BUNDLE_V6_FLAG_CUSTODY_TRANSFER_REQUESTED
 	);
-	b->report_to = strdup("dtn:reportto");
-	b->current_custodian = strdup("dtn:custodian");
+	b->current_custodian = eid_dup(EID_NULL_DTN);
 
 	struct bundle_block *block = bundle_block_create(
 		BUNDLE_BLOCK_TYPE_HOP_COUNT
@@ -51,9 +52,9 @@ TEST_SETUP(bundle6ParserSerializer)
 		BUNDLE_V6_BLOCK_FLAG_LAST_BLOCK
 	);
 
-	struct endpoint_list *eid_list = malloc(sizeof(struct endpoint_list));
+	struct eid_list *eid_list = malloc(sizeof(struct eid_list));
 
-	eid_list->eid = strdup("dtn:eidref1");
+	eid_list->eid = eid_dup(EID_IPN_11);
 	eid_list->next = NULL;
 	block->eid_refs = eid_list;
 	b->blocks->next = bundle_block_entry_create(block);
@@ -82,14 +83,10 @@ static void verify_bundle(struct bundle *b)
 	TEST_ASSERT_EQUAL(42000, b->lifetime_ms);
 	TEST_ASSERT_NOT_EQUAL(0, b->primary_block_length);
 
-	TEST_ASSERT_NOT_NULL(b->source);
-	TEST_ASSERT_EQUAL_STRING("dtn:sourceeid", b->source);
-	TEST_ASSERT_NOT_NULL(b->destination);
-	TEST_ASSERT_EQUAL_STRING("dtn:desteid", b->destination);
-	TEST_ASSERT_NOT_NULL(b->report_to);
-	TEST_ASSERT_EQUAL_STRING("dtn:reportto", b->report_to);
-	TEST_ASSERT_NOT_NULL(b->current_custodian);
-	TEST_ASSERT_EQUAL_STRING("dtn:custodian", b->current_custodian);
+	TEST_ASSERT(eid_eq(EID_DTN_UD3TN_AGENT, b->source));
+	TEST_ASSERT(eid_eq(EID_DTN_UD3TN_AGENT2, b->destination));
+	TEST_ASSERT(eid_eq(EID_DTN_UD3TN_AGENT, b->report_to));
+	TEST_ASSERT(eid_eq(EID_NULL_DTN, b->current_custodian));
 
 	// Check blocks
 	TEST_ASSERT_NOT_NULL(b->blocks);
@@ -124,12 +121,11 @@ static void verify_bundle(struct bundle *b)
 	);
 	TEST_ASSERT_EQUAL(1, b->blocks->next->data->length);
 	TEST_ASSERT_NOT_NULL(b->blocks->next->data->eid_refs);
-	TEST_ASSERT_NOT_NULL(b->blocks->next->data->eid_refs->eid);
 	TEST_ASSERT_NULL(b->blocks->next->data->eid_refs->next);
-	TEST_ASSERT_EQUAL_STRING(
-		"dtn:eidref1",
+	TEST_ASSERT(eid_eq(
+		EID_IPN_11,
 		b->blocks->next->data->eid_refs->eid
-	);
+	));
 
 	verify_ok = true;
 }
@@ -269,10 +265,19 @@ static void verify_and_free_ipn_cbhe_bundle(struct bundle *b, void *param)
 	TEST_ASSERT_EQUAL(300000, b->lifetime_ms);
 	TEST_ASSERT_NOT_EQUAL(10, b->primary_block_length);
 
-	TEST_ASSERT_EQUAL_STRING("ipn:3.1", b->destination);
-	TEST_ASSERT_EQUAL_STRING("dtn:none", b->source);
-	TEST_ASSERT_EQUAL_STRING("dtn:none", b->report_to);
-	TEST_ASSERT_EQUAL_STRING("dtn:none", b->current_custodian);
+	TEST_ASSERT(eid_eq(
+		(struct eid){
+			.scheme = EID_SCHEME_IPN,
+			.ipn_eid = (struct ipn_eid){
+				.fully_qualified_node_number = 3,
+				.service_number = 1,
+			},
+		},
+		b->destination
+	));
+	TEST_ASSERT(eid_is_null(b->source));
+	TEST_ASSERT(eid_is_null(b->report_to));
+	TEST_ASSERT(eid_is_null(b->current_custodian));
 
 	TEST_ASSERT_EQUAL_PTR(b->payload_block, b->blocks->next->next->data);
 

@@ -93,8 +93,8 @@ static enum ud3tn_result cla_tcpclv3_perform_handshake(
 {
 	// Send contact header
 
-	const char *const local_eid =
-		param->config->base.base.bundle_agent_interface->local_eid;
+	const struct eid local_eid =
+		param->config->base.base.bundle_agent_interface->local_admin_endpoint;
 	size_t header_len;
 	char *const header = cla_tcpclv3_generate_contact_header(
 		local_eid,
@@ -168,7 +168,7 @@ static enum ud3tn_result cla_tcpclv3_perform_handshake(
 	}
 
 	eid_buf[peer_eid_len] = '\0';
-	if (validate_eid(eid_buf) != UD3TN_OK) {
+	if (!eidstr_is_valid(eid_buf)) {
 		LOGF_WARN(
 			"TCPCLv3: Received invalid peer EID of len %u: \"%s\"",
 			peer_eid_len,

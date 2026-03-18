@@ -134,7 +134,7 @@ static void bibe_link_management_task(void *p)
 			const struct aap_message register_bibe = {
 				.type = AAP_MESSAGE_REGISTER,
 				.eid = (
-					get_eid_scheme(param->partner_eid) == EID_SCHEME_IPN
+					eidstr_get_eid_scheme(param->partner_eid) == EID_SCHEME_IPN
 					? "2925"
 					: "bibe"
 				),
@@ -427,7 +427,7 @@ static struct cla_tx_queue bibe_get_tx_queue(
 		dest_eid_delimiter &&
 		dest_eid_delimiter[0] != '\0' &&
 		// The EID starts after the delimiter.
-		validate_eid(&dest_eid_delimiter[1]) == UD3TN_OK
+		eidstr_is_valid(&dest_eid_delimiter[1])
 	);
 
 	if (param && dest_eid_is_valid) {

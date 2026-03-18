@@ -3,9 +3,15 @@
 #define RTCOMPAT_NODE_H_INCLUDED
 
 #include "ud3tn/bundle.h"
+#include "ud3tn/eid.h"
 #include "ud3tn/result.h"
 
 #include <stdint.h>
+
+struct endpoint_list {
+	char *eid;
+	struct endpoint_list *next;
+};
 
 struct routed_bundle_list {
 	struct bundle *data;

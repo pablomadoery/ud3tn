@@ -31,17 +31,24 @@ void router_update_config(struct router_config conf)
 	RC = conf;
 }
 
-struct contact_list *router_lookup_destination(const char *const dest)
+struct contact_list *router_lookup_destination(const struct eid dest)
 {
-	char *dest_node_eid = get_node_id(dest);
+	struct eid dest_node_eid = eid_get_admin_endpoint(dest);
+	char *const dest_node_eid_str = eid_to_string(dest_node_eid);
 	const struct node_table_entry *e = NULL;
 
-	if (dest_node_eid)
-		e = routing_table_lookup_eid(dest_node_eid);
+	eid_free(dest_node_eid);
+	if (dest_node_eid_str)
+		e = routing_table_lookup_eid(dest_node_eid_str);
 
 	// Fallback: perform a "dumb" string lookup
-	if (!dest_node_eid || !e)
-		e = routing_table_lookup_eid(dest);
+	if (!dest_node_eid_str || !e) {
+		char *const dest_eid_str = eid_to_string(dest);
+
+		e = routing_table_lookup_eid(dest_eid_str);
+		free(dest_eid_str);
+	}
+	free(dest_node_eid_str);
 
 	struct contact_list *result = NULL;
 
@@ -53,8 +60,6 @@ struct contact_list *router_lookup_destination(const char *const dest)
 			cur = cur->next;
 		}
 	}
-
-	free(dest_node_eid);
 
 	return result;
 }
@@ -310,7 +315,7 @@ struct router_result router_get_first_route(struct bundle *bundle)
 	if (contacts == NULL) {
 		LOGF_DEBUG(
 			"Router: Could not determine a node over which the destination \"%s\" for bundle %p is reachable",
-			bundle->destination,
+			bundle->destination_str,
 			bundle
 		);
 		return res;
@@ -371,7 +376,7 @@ struct router_result router_get_first_route(struct bundle *bundle)
 		LOGF_DEBUG(
 			"Router: No feasible route found for bundle %p to \"%s\" with size of %llu bytes",
 			bundle,
-			bundle->destination,
+			bundle->destination_str,
 			bundle_size
 		);
 
@@ -420,7 +425,7 @@ struct router_result router_get_resched_route(
 	if (contacts == NULL) {
 		LOGF_DEBUG(
 			"Router: Could not determine a node over which the destination \"%s\" for re-scheduling bundle %p [%llu, %llu] is reachable",
-			bundle->destination,
+			bundle->destination_str,
 			bundle,
 			frag_offset,
 			frag_offset + frag_length
@@ -487,7 +492,7 @@ struct router_result router_get_resched_route(
 			bundle,
 			frag_offset,
 			frag_offset + frag_length,
-			bundle->destination,
+			bundle->destination_str,
 			bundle_size
 		);
 

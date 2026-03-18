@@ -198,7 +198,7 @@ CborError crc_type_field(struct bundle7_parser *state, CborValue *it)
 }
 
 
-CborError parse_eid(struct bundle7_parser *state, CborValue *it, char **eid,
+CborError parse_eid(struct bundle7_parser *state, CborValue *it, struct eid *eid,
 	CborError (*next)(struct bundle7_parser *, CborValue *))
 {
 	CborError err = bundle7_eid_parse_cbor(it, eid);

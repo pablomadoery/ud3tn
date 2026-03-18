@@ -84,15 +84,20 @@ static void end_read_eid(const struct config_parser *parser, char **eid_ptr)
 {
 	(*eid_ptr)[parser->current_index] = '\0';
 
+	struct eid read_eid_struct = eid_from_string(*eid_ptr);
 	// Our current router implementation searches for the EID returned by
 	// get_node_id(destination). This might differ, e.g., by a slash added
 	// at the end of a `dtn` scheme EID. Thus, we want to ensure that this
 	// value is added to the routing table if we can determine it.
-	char *const node_id = get_node_id(*eid_ptr);
+	struct eid node_id = eid_get_admin_endpoint(read_eid_struct);
+	char *const node_id_str = eid_to_string(node_id);
 
-	if (node_id) {
+	eid_free(read_eid_struct);
+	eid_free(node_id);
+
+	if (node_id_str) {
 		free(*eid_ptr);
-		*eid_ptr = node_id;
+		*eid_ptr = node_id_str;
 	}
 }
 

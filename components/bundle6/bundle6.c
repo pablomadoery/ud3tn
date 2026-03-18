@@ -15,12 +15,14 @@ bool bundle6_is_valid(const struct bundle *bundle)
 	if (bundle->protocol_version != 6)
 		return false;
 
-	// We do not allow NULL pointers there.
-	if (!bundle->source || !bundle->destination)
+	// We do not allow invalid values or an empty destination.
+	if (eid_is_error(bundle->source) || eid_is_error(bundle->destination) ||
+	    eid_is_error(bundle->report_to) || eid_is_error(bundle->current_custodian) ||
+	    eid_is_null(bundle->destination))
 		return false;
 
 	const bool is_admin_record = !!(bundle->proc_flags & BUNDLE_FLAG_ADMINISTRATIVE_RECORD);
-	const bool has_null_source = strcmp(bundle->source, "dtn:none") == 0;
+	const bool has_null_source = eid_is_null(bundle->source);
 
 	/**
 	 * From RFC 5050, 4.2:
@@ -124,41 +126,6 @@ void bundle6_serialize_dictionary(char *buf,
 // Bundle and block sizes
 // ----------------------
 
-// Just get the length of the dict in bytes (more efficient)
-size_t bundle6_get_dict_length(struct bundle *bundle)
-{
-	char *const basic_eids[] = {
-		bundle->destination,
-		bundle->source,
-		bundle->report_to,
-		bundle->current_custodian,
-	};
-	size_t dict_length = 0;
-
-	// For every EID, its length (including the colon) plus 1 byte
-	// is required: The colon is removed and two \0 chars are added.
-	for (size_t i = 0; i < ARRAY_LENGTH(basic_eids); i++) {
-		if (basic_eids[i])
-			dict_length += strlen(basic_eids[i]) + 1;
-		else
-			dict_length += 9; // "dtn:none" with two terminators
-	}
-
-	struct bundle_block_list *cur_block = bundle->blocks;
-
-	while (cur_block) {
-		struct endpoint_list *cur_eid = cur_block->data->eid_refs;
-
-		while (cur_eid) {
-			dict_length += strlen(cur_eid->eid) + 1;
-			cur_eid = cur_eid->next;
-		}
-		cur_block = cur_block->next;
-	}
-
-	return dict_length;
-}
-
 struct eid_len_info {
 	size_t scheme_len;
 	size_t ssp_len;
@@ -190,17 +157,19 @@ static struct eid_len_info analyze_eid(const char *eid)
 }
 
 static struct bundle6_eid_info calculate_eid_info(
-	const char *eid, size_t *dict_length_bytes)
+	char *eid, size_t *dict_length_bytes)
 {
 	struct bundle6_eid_info result;
-
+	// Note that bundle6_serialize_dictionary checks for the same conditions as analyze_eid and
+	// handles NULL EIDs gracefully (writing "dtn:none"). Thus, we do not need extended error
+	// handling for the result.
 	struct eid_len_info eid_info = analyze_eid(eid);
 
 	// For every EID, its length (including the colon) plus 1 byte
 	// is required: The colon is removed and two \0 chars are added.
 	result.str_ptr = eid;
 	// Behind the colon
-	result.ssp_ptr = eid + eid_info.scheme_len + 1;
+	result.ssp_ptr = (eid != NULL) ? (eid + eid_info.scheme_len + 1) : NULL;
 	// Start of scheme (index) is at current dict length value
 	result.dict_scheme_offset = *dict_length_bytes;
 	// SSP starts after zero-termination of scheme
@@ -212,13 +181,11 @@ static struct bundle6_eid_info calculate_eid_info(
 }
 
 // Calculate all offsets and lengths within the dict
-// NOTE: This assumes that the bundle is not modified while the resulting
-// structure should be used!
-struct bundle6_dict_descriptor *bundle6_calculate_dict(struct bundle *bundle)
+struct bundle6_dict_descriptor *bundle6_calculate_dict(const struct bundle *const bundle)
 {
 	size_t eid_reference_count;
 	struct bundle_block_list *cur_block;
-	struct endpoint_list *cur_eid;
+	struct eid_list *cur_eid;
 
 	// Calculate total amount of EID refs in extension blocks
 	eid_reference_count = 0;
@@ -236,24 +203,27 @@ struct bundle6_dict_descriptor *bundle6_calculate_dict(struct bundle *bundle)
 	}
 
 	// Allocate memory for desciptor
-	struct bundle6_dict_descriptor *result = malloc(
+	struct bundle6_dict_descriptor *const result = malloc(
 		sizeof(struct bundle6_dict_descriptor) +
 		sizeof(struct bundle6_eid_info) * eid_reference_count
 	);
 
+	if (result == NULL)
+		return NULL;
+
 	result->eid_reference_count = eid_reference_count;
 	result->dict_length_bytes = 0;
 	result->destination_eid_info = calculate_eid_info(
-		bundle->destination, &result->dict_length_bytes
+		eid_to_string2(bundle->destination, true), &result->dict_length_bytes
 	);
 	result->source_eid_info = calculate_eid_info(
-		bundle->source, &result->dict_length_bytes
+		eid_to_string2(bundle->source, true), &result->dict_length_bytes
 	);
 	result->report_to_eid_info = calculate_eid_info(
-		bundle->report_to, &result->dict_length_bytes
+		eid_to_string2(bundle->report_to, true), &result->dict_length_bytes
 	);
 	result->custodian_eid_info = calculate_eid_info(
-		bundle->current_custodian, &result->dict_length_bytes
+		eid_to_string2(bundle->current_custodian, true), &result->dict_length_bytes
 	);
 
 	// Add list of EID references
@@ -264,7 +234,7 @@ struct bundle6_dict_descriptor *bundle6_calculate_dict(struct bundle *bundle)
 		cur_eid = cur_block->data->eid_refs;
 		while (cur_eid) {
 			result->eid_references[i++] = calculate_eid_info(
-				cur_eid->eid, &result->dict_length_bytes
+				eid_to_string2(cur_eid->eid, true), &result->dict_length_bytes
 			);
 			cur_eid = cur_eid->next;
 		}
@@ -274,11 +244,26 @@ struct bundle6_dict_descriptor *bundle6_calculate_dict(struct bundle *bundle)
 	return result;
 }
 
-struct bundle6_dict_descriptor *bundle6_recalculate_header_length_internal(
+void bundle6_free_dict_descriptor(struct bundle6_dict_descriptor *const ddesc)
+{
+	if (ddesc == NULL)
+		return;
+	free(ddesc->destination_eid_info.str_ptr);
+	free(ddesc->source_eid_info.str_ptr);
+	free(ddesc->report_to_eid_info.str_ptr);
+	free(ddesc->custodian_eid_info.str_ptr);
+	for (size_t i = 0; i < ddesc->eid_reference_count; i++)
+		free(ddesc->eid_references[i].str_ptr);
+	free(ddesc);
+}
+
+static struct bundle6_dict_descriptor *bundle6_recalculate_header_length_internal(
 	struct bundle *bundle)
 {
 	struct bundle6_dict_descriptor *ddesc = bundle6_calculate_dict(bundle);
 
+	if (ddesc == NULL)
+		return NULL;
 	// bundle->primary_block_length only contains the length of the block
 	// after the length field (see RFC 5050, Section 4.5.1).
 	bundle->primary_block_length =
@@ -321,7 +306,7 @@ struct bundle6_dict_descriptor *bundle6_recalculate_header_length_internal(
 
 void bundle6_recalculate_header_length(struct bundle *bundle)
 {
-	free(bundle6_recalculate_header_length_internal(bundle));
+	bundle6_free_dict_descriptor(bundle6_recalculate_header_length_internal(bundle));
 }
 
 static size_t get_serialized_size(struct bundle *bundle, bool exclude_payload,
@@ -329,6 +314,12 @@ static size_t get_serialized_size(struct bundle *bundle, bool exclude_payload,
 {
 	struct bundle6_dict_descriptor *ddesc =
 		bundle6_recalculate_header_length_internal(bundle);
+
+	// If this is NULL (e.g. because an allocation failed), the primary block length is also
+	// not set correctly and we cannot continue.
+	if (ddesc == NULL)
+		return 0;
+
 	size_t result = bundle->primary_block_length;
 	const struct bundle_block_list *cur = bundle->blocks;
 	bool payload_reached = false;
@@ -380,7 +371,7 @@ static size_t get_serialized_size(struct bundle *bundle, bool exclude_payload,
 		// Has to be done for all blocks to count them for the index
 		if (HAS_FLAG(block->flags,
 			     BUNDLE_V6_BLOCK_FLAG_HAS_EID_REF_FIELD)) {
-			const struct endpoint_list *cur_eid_ref =
+			const struct eid_list *cur_eid_ref =
 				block->eid_refs;
 			size_t eid_ref_count = 0;
 
@@ -426,7 +417,7 @@ static size_t get_serialized_size(struct bundle *bundle, bool exclude_payload,
 		result += sdnv_get_size_u64(bundle->fragment_offset);
 	}
 
-	free(ddesc);
+	bundle6_free_dict_descriptor(ddesc);
 	return result;
 }
 

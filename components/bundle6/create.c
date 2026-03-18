@@ -3,6 +3,7 @@
 
 #include "ud3tn/bundle.h"
 #include "ud3tn/common.h"
+#include "ud3tn/eid.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -12,12 +13,16 @@
 
 struct bundle *bundle6_create_local(
 	void *payload, size_t payload_length,
-	const char *source, const char *destination, const char *report_to,
+	const struct eid source, const struct eid destination, const struct eid report_to,
 	uint64_t creation_time_ms, uint64_t sequence_number,
 	uint64_t lifetime_ms, enum bundle_proc_flags proc_flags)
 {
-	if (!payload || !source || !destination)
+	if (!payload)
 		return NULL;
+	if (eid_is_error(source) || eid_is_error(destination) || eid_is_error(report_to)) {
+		free(payload);
+		return NULL;
+	}
 
 	struct bundle *bundle = bundle_init();
 
@@ -42,19 +47,23 @@ struct bundle *bundle6_create_local(
 	if (bundle->payload_block == NULL || bundle->blocks == NULL)
 		goto fail;
 
-	bundle->source = strdup(source);
-	if (bundle->source == NULL || strchr(source, ':') == NULL)
+	bundle->source = eid_dup(source);
+	if (eid_is_error(bundle->source))
 		goto fail;
 
-	bundle->destination = strdup(destination);
-	if (bundle->destination == NULL || strchr(destination, ':') == NULL)
-		goto fail;
+	bundle->destination = eid_dup(destination);
+	if (eid_is_error(bundle->destination))
+		goto fail; // bundle_free takes care of source
 
-	if (report_to)
-		bundle->report_to = strdup(report_to);
-	else
-		bundle->report_to = strdup("dtn:none");
-	bundle->current_custodian = strdup("dtn:none");
+	bundle->report_to = eid_dup(report_to);
+	if (eid_is_error(bundle->report_to))
+		goto fail; // bundle_free takes care of source and destination
+
+	bundle->destination_str = eid_to_string(bundle->destination);
+	bundle->source_str = eid_to_string(bundle->source);
+	bundle->report_to_str = eid_to_string(bundle->report_to);
+
+	bundle->current_custodian = eid_get_null();
 
 	bundle->payload_block->data = payload;
 	bundle->payload_block->length = payload_length;

@@ -16,7 +16,7 @@
 
 struct echo_agent_params {
 	bool is_ipn;
-	const char *local_eid;
+	struct eid local_admin_endpoint;
 	uint64_t lifetime_ms;
 
 	uint64_t last_bundle_timestamp_s;
@@ -46,14 +46,11 @@ static void callback(struct bundle_adu data, void *p, const void *bp_context)
 		time_ms
 	);
 
-	LOGF_DEBUG(
-		"Echo Agent: Responding to echo request from %s.",
-		data.source
-	);
+	LOG_DEBUG("Echo Agent: Responding to echo request.");
 
 	agent_create_forward_bundle_direct(
 		bp_context,
-		params->local_eid,
+		params->local_admin_endpoint,
 		data.protocol_version,
 		params->is_ipn ? AGENT_ID_ECHO_IPN : AGENT_ID_ECHO_DTN,
 		data.source,
@@ -77,8 +74,8 @@ int echo_agent_setup(struct bundle_agent_interface *const bai,
 		sizeof(struct echo_agent_params)
 	);
 
-	params->is_ipn = get_eid_scheme(bai->local_eid) == EID_SCHEME_IPN;
-	params->local_eid = bai->local_eid;
+	params->is_ipn = bai->local_admin_endpoint.scheme == EID_SCHEME_IPN;
+	params->local_admin_endpoint = eid_dup(bai->local_admin_endpoint);
 	params->lifetime_ms = lifetime_ms;
 	params->last_bundle_timestamp_s = 0;
 	params->last_bundle_sequence_number = 0;

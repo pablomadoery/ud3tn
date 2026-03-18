@@ -28,8 +28,10 @@
 static inline size_t record_get_last_fields_size(const struct bundle *bundle)
 {
 	// Source EID
-	size_t payload_size = bundle7_eid_get_max_serialized_size(
-		bundle->source);
+	size_t payload_size = bundle7_eid_sizeof(bundle->source);
+
+	if (payload_size == 0)
+		return 0;
 
 	// Creation Timestamp
 	payload_size += 1 // array header
@@ -149,13 +151,14 @@ static void serialize_status_info(
 struct bundle *bundle7_generate_status_report(
 	const struct bundle *const bundle,
 	const struct bundle_status_report *prototype,
-	const char *source,
+	const struct eid source,
 	const uint64_t timestamp_ms)
 {
 	uint8_t *payload;
 	CborEncoder container, record, report, status_info;
 	CborError err;
 
+	const size_t last_fields_size = record_get_last_fields_size(bundle);
 	// 5 bytes for:
 	//
 	// - administrative record array header
@@ -172,7 +175,10 @@ struct bundle *bundle7_generate_status_report(
 	//
 	// + size of last fields
 	//
-	const size_t payload_size = 49 + record_get_last_fields_size(bundle);
+	const size_t payload_size = 49 + last_fields_size;
+
+	if (last_fields_size == 0)
+		return NULL;
 
 	payload = malloc(payload_size);
 	if (payload == NULL)
@@ -246,7 +252,7 @@ struct bundle *bundle7_generate_status_report(
 	}
 
 	return bundle7_create_local(
-		compress, written, source, bundle->report_to, NULL,
+		compress, written, source, bundle->report_to, eid_get_null(),
 		timestamp_ms, 1,
 		exp_time_ms - timestamp_ms, BUNDLE_FLAG_ADMINISTRATIVE_RECORD);
 }
@@ -351,7 +357,7 @@ error_t parse_administrative_record(struct record_parser *state, CborValue *it)
 error_t parse_last_fields(struct record_parser *state, CborValue *it)
 {
 	CborValue timestamp;
-	char *eid;
+	struct eid eid;
 	uint64_t number;
 
 	// Bundle Source EID
@@ -360,9 +366,7 @@ error_t parse_last_fields(struct record_parser *state, CborValue *it)
 	if (bundle7_eid_parse_cbor(it, &eid))
 		return ERROR_CBOR;
 
-	state->record->bundle_source_eid_length = strlen(eid);
-	state->record->bundle_source_eid = strdup(eid);
-	free(eid);
+	state->record->bundle_source_eid = eid;
 
 	// Creation Timestamp
 	// ------------------
@@ -463,7 +467,7 @@ error_t parse_status_report(struct record_parser *state, CborValue *it)
 	if (state->record->status_report == NULL)
 		return ERROR_MEMORY;
 
-	state->record->status_report->status = 0;
+	state->record->status_report->status = BUNDLE_SR_FLAG_NONE;
 
 	// Status Information
 	// ------------------
@@ -657,14 +661,14 @@ error_t parse_bpdu(struct record_parser *state, CborValue *it)
 	 */
 	state->record->bundle_creation_timestamp_ms = 0;
 	state->record->bundle_sequence_number = 0;
-	state->record->bundle_source_eid = 0;
-	state->record->bundle_source_eid_length = 0;
+	state->record->bundle_source_eid = eid_get_null();
 	return ERROR_NONE;
 }
 
 
 void free_record_fields(struct bundle_administrative_record *record)
 {
+	eid_free(record->bundle_source_eid); // NOP if Null or Invalid
 	/* Free status report */
 	if (record->status_report != NULL) {
 		free(record->status_report);
@@ -697,7 +701,8 @@ struct bundle_administrative_record *bundle7_parse_administrative_record(
 	if (record == NULL)
 		return NULL;
 
-	record->flags = 0;
+	record->bundle_source_eid = eid_get_null();
+	record->flags = BUNDLE_AR_FLAG_NONE;
 	record->start_of_record_ptr = NULL;
 	record->event_timestamp   = 0;
 	record->event_nanoseconds = 0;

@@ -28,10 +28,15 @@ static inline void bundle_reset_internal(struct bundle *bundle)
 	bundle->ret_constraints = BUNDLE_RET_CONSTRAINT_NONE;
 
 	// EIDs
-	bundle->destination = NULL;
-	bundle->source = NULL;
-	bundle->report_to = NULL;
-	bundle->current_custodian = NULL;
+	bundle->destination = eid_get_invalid();
+	bundle->source = eid_get_invalid();
+	bundle->report_to = eid_get_invalid();
+	bundle->current_custodian = eid_get_invalid();
+
+	// EID strings to simplify handling and improve logging
+	bundle->destination_str = NULL;
+	bundle->source_str = NULL;
+	bundle->report_to_str = NULL;
 
 	bundle->crc_type = DEFAULT_BPV7_CRC_TYPE;
 	bundle->creation_timestamp_ms = 0;
@@ -65,10 +70,14 @@ inline void bundle_free_dynamic_parts(struct bundle *bundle)
 		return;
 
 	// EIDs
-	free(bundle->destination);
-	free(bundle->source);
-	free(bundle->report_to);
-	free(bundle->current_custodian);
+	eid_free(bundle->destination);
+	eid_free(bundle->source);
+	eid_free(bundle->report_to);
+	eid_free(bundle->current_custodian);
+	// EID strings
+	free(bundle->destination_str);
+	free(bundle->source_str);
+	free(bundle->report_to_str);
 
 	while (bundle->blocks != NULL)
 		bundle->blocks = bundle_block_entry_free(bundle->blocks);
@@ -112,15 +121,14 @@ void bundle_copy_headers(struct bundle *to, const struct bundle *from)
 {
 	memcpy(to, from, sizeof(struct bundle));
 
-	// Increase EID reference counters
-	if (to->destination != NULL)
-		to->destination = strdup(to->destination);
-	if (to->source != NULL)
-		to->source = strdup(to->source);
-	if (to->report_to != NULL)
-		to->report_to = strdup(to->report_to);
-	if (to->current_custodian != NULL)
-		to->current_custodian = strdup(to->current_custodian);
+	to->destination = eid_dup(from->destination);
+	to->source = eid_dup(from->source);
+	to->report_to = eid_dup(from->report_to);
+	to->current_custodian = eid_dup(from->current_custodian);
+
+	to->destination_str = from->destination_str ? strdup(from->destination_str) : NULL;
+	to->source_str = from->source_str ? strdup(from->source_str) : NULL;
+	to->report_to_str = from->report_to_str ? strdup(from->report_to_str) : NULL;
 
 	// No extension blocks are copied
 	to->blocks = NULL;
@@ -156,17 +164,8 @@ struct bundle *bundle_dup(const struct bundle *bundle)
 	dup = malloc(sizeof(struct bundle));
 	if (dup == NULL)
 		return NULL;
-	memcpy(dup, bundle, sizeof(struct bundle));
 
-	// Allocate new EID references
-	if (dup->source)
-		dup->source = strdup(dup->source);
-	if (dup->destination)
-		dup->destination = strdup(dup->destination);
-	if (dup->report_to)
-		dup->report_to = strdup(dup->report_to);
-	if (dup->current_custodian)
-		dup->current_custodian = strdup(dup->current_custodian);
+	bundle_copy_headers(dup, bundle);
 
 	// Duplicate extension blocks
 	dup->blocks = bundle_block_list_dup(bundle->blocks);
@@ -327,14 +326,13 @@ struct bundle_block *bundle_block_dup(const struct bundle_block *b)
 		return NULL;
 	memcpy(dup, b, sizeof(struct bundle_block));
 
-	const struct endpoint_list *cur_ref = b->eid_refs;
+	const struct eid_list *cur_ref = b->eid_refs;
 
 	dup->eid_refs = NULL;
 	while (cur_ref != NULL) {
-		struct endpoint_list *new = malloc(
-			sizeof(struct endpoint_list));
+		struct eid_list *new = malloc(sizeof(struct eid_list));
 
-		new->eid = strdup(cur_ref->eid);
+		new->eid = eid_dup(cur_ref->eid);
 		new->next = dup->eid_refs;
 		dup->eid_refs = new;
 		cur_ref = cur_ref->next;
@@ -520,7 +518,7 @@ struct bundle_unique_identifier bundle_get_unique_identifier(
 {
 	return (struct bundle_unique_identifier){
 		.protocol_version = bundle->protocol_version,
-		.source = strdup(bundle->source),
+		.source = eid_dup(bundle->source),
 		.creation_timestamp_ms = bundle->creation_timestamp_ms,
 		.sequence_number = bundle->sequence_number,
 		.fragment_offset = bundle->fragment_offset,
@@ -530,7 +528,7 @@ struct bundle_unique_identifier bundle_get_unique_identifier(
 
 void bundle_free_unique_identifier(struct bundle_unique_identifier *id)
 {
-	free(id->source);
+	eid_free(id->source);
 }
 
 bool bundle_is_equal(
@@ -548,7 +546,7 @@ bool bundle_is_equal_parent(
 {
 	return (
 		bundle->protocol_version == id->protocol_version &&
-		strcmp(bundle->source, id->source) == 0 && // XXX '==' may be ok
+		eid_eq(bundle->source, id->source) &&
 		bundle->creation_timestamp_ms == id->creation_timestamp_ms &&
 		bundle->sequence_number == id->sequence_number
 	);
@@ -564,8 +562,8 @@ struct bundle_adu bundle_adu_init(const struct bundle *bundle)
 
 	bundle_adu.protocol_version = bundle->protocol_version;
 	bundle_adu.proc_flags = bundle->proc_flags & ~BUNDLE_FLAG_IS_FRAGMENT;
-	bundle_adu.source = strdup(bundle->source);
-	bundle_adu.destination = strdup(bundle->destination);
+	bundle_adu.source = eid_dup(bundle->source);
+	bundle_adu.destination = eid_dup(bundle->destination);
 	bundle_adu.payload = NULL;
 	bundle_adu.length = 0;
 	bundle_adu.bundle_creation_timestamp_ms = bundle->creation_timestamp_ms;
@@ -591,7 +589,7 @@ struct bundle_adu bundle_to_adu(struct bundle *bundle)
 
 void bundle_adu_free_members(struct bundle_adu adu)
 {
-	free(adu.source);
-	free(adu.destination);
+	eid_free(adu.source);
+	eid_free(adu.destination);
 	free(adu.payload);
 }

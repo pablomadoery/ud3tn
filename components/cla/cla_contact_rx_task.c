@@ -37,13 +37,29 @@ static void bundle_send(struct bundle *bundle, void *param)
 		return;
 	}
 
+	bundle->destination_str = eid_to_string(bundle->destination);
+	bundle->source_str = eid_to_string(bundle->source);
+	bundle->report_to_str = eid_to_string(bundle->report_to);
+
 	LOGF_DEBUG(
 		"CLA: Received new bundle %p from \"%s\" to \"%s\" via CLA %s",
 		bundle,
-		bundle->source,
-		bundle->destination,
+		bundle->source_str,
+		bundle->destination_str,
 		config->vtable->cla_name_get()
 	);
+
+	if (eid_is_localnode(bundle->source) || eid_is_localnode(bundle->destination) ||
+	    eid_is_localnode(bundle->report_to)) {
+		// TODO: As soon as we decide to allow putting bundles for local delivery in
+		// storage (which uses the storage "CLA"), this must be checked additionally here.
+		LOGF_DEBUG(
+			"CLA: Bundle %p uses a LocalNode EID, discarding silently.",
+			bundle
+		);
+		bundle_free(bundle);
+		return;
+	}
 
 	if (!bundle_is_valid(bundle)) {
 		LOGF_DEBUG(

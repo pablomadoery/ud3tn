@@ -2,8 +2,10 @@
 #include "bundle7/reports.h"
 
 #include "ud3tn/bundle.h"
+#include "ud3tn/eid.h"
 
 #include "testud3tn_unity.h"
+#include "testud3tn_eid_helpers.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -24,9 +26,13 @@ static struct bundle *create_bundle(void)
 	bundle->protocol_version = 7;
 	bundle->proc_flags |= BUNDLE_FLAG_REPORT_STATUS_TIME;
 
-	bundle->destination = strdup("dtn:GS1");
-	bundle->source = strdup("ipn:243.350");
-	bundle->report_to = strdup("dtn:GS2");
+	bundle->destination = eid_from_string("dtn://GS1/");
+	bundle->source = eid_from_string("ipn:243.350");
+	bundle->report_to = eid_from_string("dtn://GS2/");
+
+	bundle->destination_str = strdup("dtn://GS1/");
+	bundle->source_str = strdup("ipn:243.350");
+	bundle->report_to_str = strdup("dtn://GS2/");
 
 	bundle->creation_timestamp_ms = 1000;
 	bundle->lifetime_ms = 299000;
@@ -87,12 +93,12 @@ TEST(bundle7Reports, generate_status_reports)
 	};
 
 	struct bundle *record = bundle7_generate_status_report(bundle,
-		&report, "dtn:test", 300000);
+		&report, EID_DTN("dtn://test/"), 300000);
 
 	TEST_ASSERT_NULL(record); // already expired
 
 	record = bundle7_generate_status_report(bundle,
-		&report, "dtn:test", 299999);
+		&report, EID_DTN("dtn://test/"), 299999);
 
 	TEST_ASSERT_NOT_NULL(record);
 
@@ -120,8 +126,8 @@ TEST(bundle7Reports, generate_status_reports)
 	TEST_ASSERT_TRUE(record->proc_flags
 		& BUNDLE_FLAG_ADMINISTRATIVE_RECORD);
 
-	TEST_ASSERT_EQUAL_STRING("dtn:GS2", record->destination);
-	TEST_ASSERT_EQUAL_STRING("dtn:test", record->source);
+	TEST_ASSERT(eid_eq(EID_DTN("dtn://GS2/"), record->destination));
+	TEST_ASSERT(eid_eq(EID_DTN("dtn://test/"), record->source));
 	TEST_ASSERT_EQUAL(sizeof(cbor_report), record->payload_block->length);
 
 	TEST_ASSERT_EQUAL_UINT8_ARRAY(

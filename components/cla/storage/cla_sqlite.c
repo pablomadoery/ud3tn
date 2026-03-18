@@ -226,7 +226,7 @@ static enum ud3tn_result sqlite_launch(struct cla_config *const config)
 		goto failed;
 	}
 	agent_params->sink_identifier =
-		get_eid_scheme(config->bundle_agent_interface->local_eid) == EID_SCHEME_IPN
+		config->bundle_agent_interface->local_admin_endpoint.scheme == EID_SCHEME_IPN
 			? AGENT_ID_SQLITE_IPN
 			: AGENT_ID_SQLITE_DTN;
 	agent_params->db = agent_db;
@@ -403,13 +403,25 @@ static enum cla_begin_packet_result sqlite_begin_packet(
 	// UNUSED
 	(void)cla_addr;
 
-	LOGF_DEBUG("SQLiteCLA: Storing bundle %p with destination %s", bundle, bundle->destination);
+	LOGF_DEBUG(
+		"SQLiteCLA: Storing bundle %p with destination %s",
+		bundle,
+		bundle->destination_str
+	);
 
 	enum cla_begin_packet_result rv = CLA_BEGIN_PACKET_FAIL;
 
 	struct sqlite_link *sqlite_link = (struct sqlite_link *)link;
 	sqlite3 *db = sqlite_link->tx_db;
 	sqlite3_stmt *stmt;
+
+	char *const src_eid_str = eid_to_string(bundle->source);
+	char *const dst_eid_str = eid_to_string(bundle->destination);
+
+	if (!src_eid_str || !dst_eid_str) {
+		LOG_ERROR("SQLiteCLA: Failed to read EID strings");
+		return CLA_BEGIN_PACKET_FAIL;
+	}
 
 	if (sqlite3_exec(db, "BEGIN IMMEDIATE TRANSACTION;", NULL, NULL, NULL) != SQLITE_OK) {
 		LOGF_ERROR(
@@ -427,13 +439,13 @@ static enum cla_begin_packet_result sqlite_begin_packet(
 		goto rollback;
 	}
 
-	if (sqlite3_bind_text(stmt, 1, bundle->source, strlen(bundle->source), NULL) != SQLITE_OK) {
+	if (sqlite3_bind_text(stmt, 1, src_eid_str, strlen(src_eid_str), NULL) != SQLITE_OK) {
 		LOGF_ERROR("SQLiteCLA: Failed to bind source column: %s", sqlite3_errmsg(db));
 		goto rollback;
 	}
 
 	if (sqlite3_bind_text(
-		stmt, 2, bundle->destination, strlen(bundle->destination), NULL
+		stmt, 2, dst_eid_str, strlen(dst_eid_str), NULL
 	) != SQLITE_OK) {
 		LOGF_ERROR("SQLiteCLA: Failed to bind destination column: %s", sqlite3_errmsg(db));
 		goto rollback;
@@ -518,11 +530,15 @@ static enum cla_begin_packet_result sqlite_begin_packet(
 		goto rollback_nofinalize;
 	}
 
+	free(src_eid_str);
+	free(dst_eid_str);
 	rv = CLA_BEGIN_PACKET_OK;
 	return rv;
 
 rollback:
 	sqlite3_finalize(stmt);
+	free(src_eid_str);
+	free(dst_eid_str);
 rollback_nofinalize:
 	sqlite_bundle_blob_reset(&sqlite_link->send_bundle_blob);
 	if (sqlite3_exec(db, "ROLLBACK TRANSACTION;", NULL, NULL, NULL) != SQLITE_OK)

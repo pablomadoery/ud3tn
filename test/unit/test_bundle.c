@@ -34,7 +34,7 @@ TEST(bundle, bundle_reset)
 
 	bundle_reset(bundle);
 
-	bundle = malloc(sizeof(struct bundle));
+	bundle = bundle_init();
 
 	TEST_ASSERT_NOT_NULL(bundle);
 
@@ -42,10 +42,14 @@ TEST(bundle, bundle_reset)
 	bundle->proc_flags = BUNDLE_FLAG_ACKNOWLEDGEMENT_REQUESTED;
 	bundle->ret_constraints = BUNDLE_RET_CONSTRAINT_CUSTODY_ACCEPTED;
 
-	bundle->destination = strdup("dtn:GS2");
-	bundle->source = strdup("ipnd:243.350");
-	bundle->report_to = strdup("dtn:none");
-	bundle->current_custodian = strdup("dtn:GS2");
+	bundle->destination = eid_from_string("dtn://GS2/");
+	bundle->source = eid_from_string("ipn:243.350");
+	bundle->report_to = eid_from_string("dtn:none");
+	bundle->current_custodian = eid_from_string("dtn://GS2/");
+
+	bundle->destination_str = strdup("dtn://GS2/");
+	bundle->source_str = strdup("ipn:243.350");
+	bundle->report_to_str = strdup("dtn:none");
 
 	bundle->crc_type = BUNDLE_CRC_TYPE_32;
 	bundle->creation_timestamp_ms = 5;
@@ -76,10 +80,14 @@ TEST(bundle, bundle_reset)
 	TEST_ASSERT_EQUAL(bundle->proc_flags, BUNDLE_FLAG_NONE);
 	TEST_ASSERT_EQUAL(bundle->ret_constraints, BUNDLE_RET_CONSTRAINT_NONE);
 
-	TEST_ASSERT_EQUAL(bundle->destination, NULL);
-	TEST_ASSERT_EQUAL(bundle->source, NULL);
-	TEST_ASSERT_EQUAL(bundle->report_to, NULL);
-	TEST_ASSERT_EQUAL(bundle->current_custodian, NULL);
+	TEST_ASSERT(eid_is_error(bundle->destination));
+	TEST_ASSERT(eid_is_error(bundle->source));
+	TEST_ASSERT(eid_is_error(bundle->report_to));
+	TEST_ASSERT(eid_is_error(bundle->current_custodian));
+
+	TEST_ASSERT_EQUAL(bundle->destination_str, NULL);
+	TEST_ASSERT_EQUAL(bundle->source_str, NULL);
+	TEST_ASSERT_EQUAL(bundle->report_to_str, NULL);
 
 	TEST_ASSERT_EQUAL(bundle->crc_type, DEFAULT_BPV7_CRC_TYPE);
 	TEST_ASSERT_EQUAL(bundle->creation_timestamp_ms, 0);
@@ -116,7 +124,8 @@ TEST(bundle, bundle_drop)
 TEST(bundle, bundle_is_valid)
 {
 	struct bundle *bundle = bundle_init();
-	char *src1 = strdup("dtn:node1"), *src_null = strdup("dtn:none");
+	struct eid src1 = eid_from_string("dtn://node1/");
+	struct eid src_null = eid_get_null();
 	struct bundle_block_list *pl_block_entry = malloc(sizeof(struct bundle_block_list));
 
 	pl_block_entry->data = bundle_block_create(BUNDLE_BLOCK_TYPE_PAYLOAD);
@@ -134,7 +143,8 @@ TEST(bundle, bundle_is_valid)
 	// v7
 
 	bundle->source = src1;
-	bundle->destination = strdup("dtn:node2");
+	bundle->destination = eid_from_string("dtn://node2/");
+	bundle->report_to = eid_get_null();
 
 	TEST_ASSERT_TRUE(bundle_is_valid(bundle));
 	// It is v7.
@@ -226,6 +236,7 @@ TEST(bundle, bundle_is_valid)
 	// Switch version -> v6
 
 	bundle->source = src1;
+	bundle->current_custodian = eid_get_null();
 	bundle->protocol_version = 6;
 	TEST_ASSERT_FALSE(bundle7_is_valid(bundle));
 	TEST_ASSERT_TRUE(bundle6_is_valid(bundle));
@@ -253,29 +264,38 @@ TEST(bundle, bundle_is_valid)
 	bundle->proc_flags |= BUNDLE_FLAG_REPORT_DELIVERY; // not allowed
 	TEST_ASSERT_FALSE(bundle_is_valid(bundle));
 
-	free(src1);
+	eid_free(src1);
 	bundle_free(bundle);
 }
 
 TEST(bundle, bundle_copy_headers)
 {
-	struct bundle *to = malloc(sizeof(struct bundle));
+	struct bundle *to = bundle_init();
 	struct bundle *from = bundle_init();
 
-	from->destination = strdup("dtn:GS3");
-	from->source = strdup("dtn:GS1");
-	from->report_to = strdup("dtn:none");
-	from->current_custodian = strdup("dtn:GS2");
-	from->destination = strdup("dtn:GS4");
+	from->destination = eid_from_string("dtn://GS3/");
+	from->source = eid_from_string("dtn://GS1/");
+	from->report_to = eid_from_string("dtn:none");
+	from->current_custodian = eid_from_string("dtn://GS2/");
+
+	from->destination_str = strdup("dtn://GS3/");
+	from->source_str = strdup("dtn://GS1/");
+	from->report_to_str = strdup("dtn:none");
+
+	TEST_ASSERT_TRUE(bundle_is_valid(from));
 
 	bundle_copy_headers(to, from);
 
 	TEST_ASSERT_TRUE(bundle_is_valid(to));
 
-	TEST_ASSERT_EQUAL_STRING(to->destination, from->destination);
-	TEST_ASSERT_EQUAL_STRING(to->source, from->source);
-	TEST_ASSERT_EQUAL_STRING(to->report_to, from->report_to);
-	TEST_ASSERT_EQUAL_STRING(to->current_custodian, from->current_custodian);
+	TEST_ASSERT(eid_eq(to->destination, from->destination));
+	TEST_ASSERT(eid_eq(to->source, from->source));
+	TEST_ASSERT(eid_eq(to->report_to, from->report_to));
+	TEST_ASSERT(eid_eq(to->current_custodian, from->current_custodian));
+
+	TEST_ASSERT_EQUAL_STRING(to->destination_str, from->destination_str);
+	TEST_ASSERT_EQUAL_STRING(to->source_str, from->source_str);
+	TEST_ASSERT_EQUAL_STRING(to->report_to_str, from->report_to_str);
 
 	bundle_free(to);
 	bundle_free(from);
@@ -289,7 +309,7 @@ TEST(bundle, bundle_recalculate_header_length)
 
 	TEST_ASSERT_EQUAL(UD3TN_FAIL, bundle_recalculate_header_length(bundle_fail));
 
-	struct bundle *bundle = malloc(sizeof(struct bundle));
+	struct bundle *bundle = bundle_init();
 
 	TEST_ASSERT_NOT_NULL(bundle);
 
@@ -297,10 +317,10 @@ TEST(bundle, bundle_recalculate_header_length)
 	bundle->proc_flags = BUNDLE_FLAG_ACKNOWLEDGEMENT_REQUESTED;
 	bundle->ret_constraints = BUNDLE_RET_CONSTRAINT_CUSTODY_ACCEPTED;
 
-	bundle->destination = strdup("dtn:GS2");
-	bundle->source = strdup("ipnd:243.350");
-	bundle->report_to = strdup("dtn:none");
-	bundle->current_custodian = strdup("dtn:GS2");
+	bundle->destination = eid_from_string("dtn://GS3/");
+	bundle->source = eid_from_string("ipn:243.350");
+	bundle->report_to = eid_from_string("dtn:none");
+	bundle->current_custodian = eid_from_string("dtn://GS2/");
 
 	bundle->crc_type = BUNDLE_CRC_TYPE_32;
 	bundle->creation_timestamp_ms = 5;
@@ -325,6 +345,7 @@ TEST(bundle, bundle_recalculate_header_length)
 	TEST_ASSERT_NOT_NULL(bundle->blocks);
 	TEST_ASSERT_NOT_NULL(bundle->payload_block);
 
+	TEST_ASSERT(bundle_is_valid(bundle));
 	TEST_ASSERT_EQUAL(UD3TN_OK, bundle_recalculate_header_length(bundle));
 
 	bundle_free(bundle_fail);
@@ -337,7 +358,7 @@ TEST(bundle, bundle_dup)
 
 	TEST_ASSERT_NULL(bundle_dup(bundle));
 
-	bundle = malloc(sizeof(struct bundle));
+	bundle = bundle_init();
 
 	TEST_ASSERT_NOT_NULL(bundle);
 
@@ -345,10 +366,14 @@ TEST(bundle, bundle_dup)
 	bundle->proc_flags = BUNDLE_FLAG_ACKNOWLEDGEMENT_REQUESTED;
 	bundle->ret_constraints = BUNDLE_RET_CONSTRAINT_CUSTODY_ACCEPTED;
 
-	bundle->destination = strdup("dtn:GS2");
-	bundle->source = strdup("ipnd:243.350");
-	bundle->report_to = strdup("dtn:none");
-	bundle->current_custodian = strdup("dtn:GS2");
+	bundle->destination = eid_from_string("dtn://GS3/");
+	bundle->source = eid_from_string("ipn:243.350");
+	bundle->report_to = eid_from_string("dtn:none");
+	bundle->current_custodian = eid_from_string("dtn://GS2/");
+
+	bundle->destination_str = strdup("dtn://GS3/");
+	bundle->source_str = strdup("ipn:243.350");
+	bundle->report_to_str = strdup("dtn:none");
 
 	bundle->crc_type = BUNDLE_CRC_TYPE_32;
 	bundle->creation_timestamp_ms = 5;
@@ -411,11 +436,14 @@ TEST(bundle, bundle_dup)
 	TEST_ASSERT_EQUAL(bundle->proc_flags, bundle_duplication->proc_flags);
 	TEST_ASSERT_EQUAL(bundle->ret_constraints, bundle_duplication->ret_constraints);
 
-	TEST_ASSERT_EQUAL_STRING(bundle->destination, bundle_duplication->destination);
-	TEST_ASSERT_EQUAL_STRING(bundle->source, bundle_duplication->source);
-	TEST_ASSERT_EQUAL_STRING(bundle->report_to, bundle_duplication->report_to);
-	TEST_ASSERT_EQUAL_STRING(bundle->current_custodian,
-				 bundle_duplication->current_custodian);
+	TEST_ASSERT(eid_eq(bundle->destination, bundle_duplication->destination));
+	TEST_ASSERT(eid_eq(bundle->source, bundle_duplication->source));
+	TEST_ASSERT(eid_eq(bundle->report_to, bundle_duplication->report_to));
+	TEST_ASSERT(eid_eq(bundle->current_custodian, bundle_duplication->current_custodian));
+
+	TEST_ASSERT_EQUAL_STRING(bundle->destination_str, bundle_duplication->destination_str);
+	TEST_ASSERT_EQUAL_STRING(bundle->source_str, bundle_duplication->source_str);
+	TEST_ASSERT_EQUAL_STRING(bundle->report_to_str, bundle_duplication->report_to_str);
 
 	TEST_ASSERT_EQUAL(bundle->crc_type, bundle_duplication->crc_type);
 	TEST_ASSERT_EQUAL(bundle->creation_timestamp_ms,
@@ -715,10 +743,14 @@ TEST(bundle, bundle_get_fragment_min_size)
 	bundle->proc_flags = BUNDLE_FLAG_ACKNOWLEDGEMENT_REQUESTED;
 	bundle->ret_constraints = BUNDLE_RET_CONSTRAINT_CUSTODY_ACCEPTED;
 
-	bundle->destination = strdup("dtn:GS2");
-	bundle->source = strdup("ipnd:243.350");
-	bundle->report_to = strdup("dtn:none");
-	bundle->current_custodian = strdup("dtn:GS2");
+	bundle->destination = eid_from_string("dtn://GS2/");
+	bundle->source = eid_from_string("dtn://GS1/");
+	bundle->report_to = eid_from_string("dtn:none");
+	bundle->current_custodian = eid_from_string("dtn:/GS2/");
+
+	bundle->destination_str = strdup("dtn://GS2/");
+	bundle->source_str = strdup("dtn://GS1/");
+	bundle->report_to_str = strdup("dtn:none");
 
 	bundle->crc_type = BUNDLE_CRC_TYPE_32;
 	bundle->creation_timestamp_ms = 5;
@@ -865,7 +897,7 @@ TEST(bundle, bundle_get_unique_identifier)
 	struct bundle_unique_identifier *bundle_id =
 		malloc(sizeof(struct bundle_unique_identifier));
 
-	bundle->source = strdup("ipn:243.350");
+	bundle->source = eid_from_string("ipn:243.350");
 
 	struct bundle_block *block = bundle_block_create(BUNDLE_BLOCK_TYPE_PAYLOAD);
 
@@ -884,7 +916,7 @@ TEST(bundle, bundle_get_unique_identifier)
 
 	bundle_id->creation_timestamp_ms = 0;
 	bundle_id->protocol_version = 6;
-	bundle_id->source = strdup("ipn:243.350");
+	bundle_id->source = eid_from_string("ipn:243.350");
 	bundle_id->sequence_number = 0;
 	bundle_id->fragment_offset = 0;
 	bundle_id->payload_length = 13;
@@ -893,10 +925,15 @@ TEST(bundle, bundle_get_unique_identifier)
 
 	TEST_ASSERT_EQUAL(bundle_id->creation_timestamp_ms, bundle_id_2.creation_timestamp_ms);
 	TEST_ASSERT_EQUAL(bundle_id->protocol_version, bundle_id_2.protocol_version);
-	TEST_ASSERT_EQUAL_STRING(bundle_id->source, bundle_id_2.source);
+	TEST_ASSERT(eid_eq(bundle_id->source, bundle_id_2.source));
 	TEST_ASSERT_EQUAL(bundle_id->sequence_number, bundle_id_2.sequence_number);
 	TEST_ASSERT_EQUAL(bundle_id->fragment_offset, bundle_id_2.fragment_offset);
 	TEST_ASSERT_EQUAL(bundle_id->payload_length, bundle_id_2.payload_length);
+
+	bundle_free_unique_identifier(&bundle_id_2);
+	bundle_free_unique_identifier(bundle_id);
+	free(bundle_id);
+	bundle_free(bundle);
 }
 
 TEST(bundle, bundle_free_unique_identifier)
@@ -905,15 +942,17 @@ TEST(bundle, bundle_free_unique_identifier)
 	struct bundle_unique_identifier *bundle_id =
 		malloc(sizeof(struct bundle_unique_identifier));
 
-	bundle->source = strdup("ipn:243.350");
+	bundle->source = eid_from_string("ipn:243.350");
 	bundle_id->creation_timestamp_ms = 0;
 	bundle_id->protocol_version = 6;
-	bundle_id->source = strdup("ipn:243.350");
+	bundle_id->source = eid_from_string("ipn:243.350");
 	bundle_id->sequence_number = 0;
 	bundle_id->fragment_offset = 0;
 	bundle_id->payload_length = 13;
 
 	bundle_free_unique_identifier(bundle_id);
+	free(bundle_id);
+	bundle_free(bundle);
 }
 
 TEST(bundle, bundle_is_equal)
@@ -937,10 +976,10 @@ TEST(bundle, bundle_is_equal)
 	memcpy(block->data, payload, sizeof(payload));
 	bundle->payload_block = block;
 
-	bundle->source = strdup("ipn:243.350");
+	bundle->source = eid_from_string("ipn:243.350");
 	bundle_id->creation_timestamp_ms = 0;
 	bundle_id->protocol_version = 6;
-	bundle_id->source = strdup("ipn:243.350");
+	bundle_id->source = eid_from_string("ipn:243.350");
 	bundle_id->sequence_number = 0;
 	bundle_id->fragment_offset = 0;
 	bundle_id->payload_length = 13;
@@ -954,14 +993,20 @@ TEST(bundle, bundle_is_equal)
 	TEST_ASSERT_TRUE(bundle_is_equal(bundle, bundle_id));
 	bundle_id->fragment_offset = 5;
 	TEST_ASSERT_FALSE(bundle_is_equal(bundle, bundle_id));
+
+	bundle->payload_block = NULL;
+	bundle_block_free(block);
+	bundle_free_unique_identifier(bundle_id);
+	free(bundle_id);
+	bundle_free(bundle);
 }
 
 TEST(bundle, bundle_adu_init)
 {
 	struct bundle *bundle = bundle_init();
 
-	bundle->destination = strdup("dtn:GS2");
-	bundle->source = strdup("ipn:243.350");
+	bundle->destination = eid_from_string("dtn://GS2/");
+	bundle->source = eid_from_string("ipn:243.350");
 
 	struct bundle_block *block = bundle_block_create(BUNDLE_BLOCK_TYPE_PAYLOAD);
 
@@ -982,9 +1027,14 @@ TEST(bundle, bundle_adu_init)
 
 	TEST_ASSERT_EQUAL(0, adu.length);
 	TEST_ASSERT_EQUAL(bundle->proc_flags, adu.proc_flags);
-	TEST_ASSERT_EQUAL_STRING(bundle->destination, adu.destination);
+	TEST_ASSERT(eid_eq(bundle->destination, adu.destination));
 	TEST_ASSERT_EQUAL(bundle->protocol_version, adu.protocol_version);
-	TEST_ASSERT_EQUAL_STRING(bundle->source, adu.source);
+	TEST_ASSERT(eid_eq(bundle->source, adu.source));
+
+	bundle->payload_block = NULL;
+	bundle_block_free(block);
+	bundle_adu_free_members(adu);
+	bundle_free(bundle);
 }
 
 TEST(bundle, bundle_to_adu)
@@ -997,10 +1047,14 @@ TEST(bundle, bundle_to_adu)
 	bundle->proc_flags = BUNDLE_FLAG_ACKNOWLEDGEMENT_REQUESTED;
 	bundle->ret_constraints = BUNDLE_RET_CONSTRAINT_CUSTODY_ACCEPTED;
 
-	bundle->destination = strdup("dtn:GS2");
-	bundle->source = strdup("ipnd:243.350");
-	bundle->report_to = strdup("dtn:none");
-	bundle->current_custodian = strdup("dtn:GS2");
+	bundle->destination = eid_from_string("dtn://GS2/");
+	bundle->source = eid_from_string("dtn://GS1/");
+	bundle->report_to = eid_from_string("dtn:none");
+	bundle->current_custodian = eid_from_string("dtn:/GS2/");
+
+	bundle->destination_str = strdup("dtn://GS2/");
+	bundle->source_str = strdup("dtn://GS1/");
+	bundle->report_to_str = strdup("dtn:none");
 
 	bundle->crc_type = BUNDLE_CRC_TYPE_32;
 	bundle->creation_timestamp_ms = 5;
@@ -1034,8 +1088,8 @@ TEST(bundle, bundle_to_adu)
 
 	struct bundle_adu adu = bundle_to_adu(bundle);
 
-	TEST_ASSERT_EQUAL_STRING(adu.destination, bundle->destination);
-	TEST_ASSERT_EQUAL_STRING(adu.source, bundle->source);
+	TEST_ASSERT(eid_eq(adu.destination, bundle->destination));
+	TEST_ASSERT(eid_eq(adu.source, bundle->source));
 	TEST_ASSERT_EQUAL(adu.protocol_version, bundle->protocol_version);
 	TEST_ASSERT_EQUAL(adu.proc_flags, bundle->proc_flags);
 	TEST_ASSERT_EQUAL(5, adu.bundle_creation_timestamp_ms);
@@ -1045,6 +1099,7 @@ TEST(bundle, bundle_to_adu)
 	TEST_ASSERT_TRUE(adu.bdm_auth_validated);
 
 	bundle_adu_free_members(adu);
+	bundle_free(bundle);
 }
 
 

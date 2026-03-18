@@ -3,6 +3,7 @@
 #define BUNDLE6_CREATE_H_INCLUDED
 
 #include "ud3tn/bundle.h"
+#include "ud3tn/eid.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -16,7 +17,7 @@
  * @param payload_length The length of the payload data.
  * @param source The source EID the created bundle originated from.
  * @param destination The destination EID the bundle is addressed to.
- * @param report_to The report-to EID, or NULL, if not set.
+ * @param report_to The report-to EID (may be the Null Endpoint).
  * @param creation_time_ms The bundle creation timestamp (a DTN timestamp in milliseconds).
  * @param sequence_number The bundle sequence number.
  * @param lifetime_ms The bundle lifetime, in milliseconds.
@@ -24,7 +25,7 @@
  */
 struct bundle *bundle6_create_local(
 	void *payload, size_t payload_length,
-	const char *source, const char *destination, const char *report_to,
+	const struct eid source, const struct eid destination, const struct eid report_to,
 	uint64_t creation_time_ms, uint64_t sequence_number,
 	uint64_t lifetime_ms, enum bundle_proc_flags proc_flags);
 
