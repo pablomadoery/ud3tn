@@ -33,7 +33,6 @@ def argparse_non_empty_str(value):
 
 
 def add_common_parser_arguments(parser):
-    add_agentid_parser_argument(parser)
     add_secret_parser_argument(parser)
     add_socket_group_parser_arguments(parser)
     add_verbosity_parser_argument(parser)

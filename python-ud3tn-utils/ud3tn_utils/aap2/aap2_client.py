@@ -163,12 +163,16 @@ class AAP2Client(abc.ABC):
                             auth_type=aap2_pb2.AuthType.AUTH_TYPE_DEFAULT,
                             keepalive_seconds=0):
         """Create an AAPMessage for the CONFIGURE operation."""
-        self.agent_id = agent_id or self._generate_agent_id()
-        eid = (
-            f"{self.eid_prefix}.{self.agent_id}"
-            if self.is_ipn_eid
-            else f"{self.eid_prefix}{self.agent_id}"
-        )
+        if agent_id is False:
+            self.agent_id = None
+            eid = None
+        else:
+            self.agent_id = agent_id or self._generate_agent_id()
+            eid = (
+                f"{self.eid_prefix}.{self.agent_id}"
+                if self.is_ipn_eid
+                else f"{self.eid_prefix}{self.agent_id}"
+            )
         if secret is None:
             secret = str(uuid.uuid4())
         config_msg = aap2_pb2.ConnectionConfig(
@@ -178,7 +182,8 @@ class AAP2Client(abc.ABC):
             secret=secret,
             keepalive_seconds=keepalive_seconds,
         )
-        logger.debug(f"Sending CONFIGURE message for '{agent_id}'...")
+        logger.debug(f"Sending CONFIGURE message ~ agent ID = {agent_id}, "
+                     f"subscribe = {subscribe}, auth = {auth_type}...")
         return aap2_pb2.AAPMessage(config=config_msg), secret
 
     def _check_success(self, response):
@@ -248,7 +253,8 @@ class AAP2SyncClient(AAP2Client):
 
         Args:
             agent_id: The agent identifier to be registered. If None,
-                uuid.uuid4() is called to generate one.
+                uuid.uuid4() is called to generate one. If False, do not
+                register an endpoint (only valid if FIB- or BDM-auth.).
             subscribe: Whether to subscribe for bundles (be a passive client)
                 or not (be an active client, for sending bundles).
             secret: The AAP 2.0 authentication secret: A value that has to
@@ -550,7 +556,8 @@ class AAP2AsyncClient(AAP2Client):
 
         Args:
             agent_id: The agent identifier to be registered. If None,
-                uuid.uuid4() is called to generate one.
+                uuid.uuid4() is called to generate one. If False, do not
+                register an endpoint (only valid if FIB- or BDM-auth.).
             subscribe: Whether to subscribe for bundles (be a passive client)
                 or not (be an active client, for sending bundles).
             secret: The AAP 2.0 authentication secret: A value that has to

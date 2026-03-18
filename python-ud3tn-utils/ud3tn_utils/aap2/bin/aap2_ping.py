@@ -25,6 +25,7 @@ from ud3tn_utils.aap2 import (
     ResponseStatus,
 )
 from ud3tn_utils.aap2.bin.helpers import (
+    add_agentid_parser_argument,
     add_common_parser_arguments,
     add_keepalive_parser_argument,
     argparse_non_empty_str,
@@ -265,6 +266,7 @@ def main():
     )
 
     add_common_parser_arguments(parser)
+    add_agentid_parser_argument(parser)
     add_keepalive_parser_argument(parser)
 
     parser.add_argument(

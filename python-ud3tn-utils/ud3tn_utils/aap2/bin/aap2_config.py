@@ -19,6 +19,7 @@ from ud3tn_utils.config import (
     RouterCommand,
 )
 from ud3tn_utils.aap2.bin.helpers import (
+    add_agentid_parser_argument,
     add_common_parser_arguments,
     argparse_non_empty_str,
     get_config_eid,
@@ -38,6 +39,7 @@ def main():
         description="configure a contact via uD3TN's AAP 2.0 interface",
     )
     add_common_parser_arguments(parser)
+    add_agentid_parser_argument(parser)
     parser.add_argument(
         "--dest_eid",
         type=argparse_non_empty_str,

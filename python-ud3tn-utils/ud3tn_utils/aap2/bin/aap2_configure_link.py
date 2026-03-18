@@ -64,7 +64,7 @@ def main():
         aap2_client = AAP2UnixClient(address=args.socket)
     with aap2_client:
         secret = aap2_client.configure(
-            args.agentid,
+            agent_id=False,
             subscribe=False,
             secret=get_secret_from_args(args),
             auth_type=AuthType.AUTH_TYPE_FIB_CONTROL,

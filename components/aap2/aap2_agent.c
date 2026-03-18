@@ -466,7 +466,7 @@ static agent_no_t register_sink(const char *sink_identifier, bool is_subscriber,
 		config->parent->bundle_agent_interface->bundle_signaling_queue,
 		BP_SIGNAL_AGENT_REGISTER,
 		(struct agent) {
-			.auth_trx = true,
+			.auth_trx = sink_identifier != NULL,
 			.auth_fib = auth_fib,
 			.auth_bdm = auth_bdm,
 			.is_subscriber = is_subscriber,
@@ -491,13 +491,13 @@ static agent_no_t register_sink(const char *sink_identifier, bool is_subscriber,
 
 static void deregister_sink(struct aap2_agent_comm_config *config)
 {
-	if (eid_is_error(config->registered_eid) || !config->registered_sink_id)
+	if (config->registered_agent_no == AGENT_NO_INVALID)
 		return;
 
 	LOGF_INFO(
 		"AAP2Agent: De-registering agent no. %llu with sink_id %s.",
 		config->registered_agent_no,
-		config->registered_sink_id
+		config->registered_sink_id ? config->registered_sink_id : "<NULL>"
 	);
 
 	// NOTE: This may return AGENT_NO_INVALID is the agent was auto-removed,
@@ -508,7 +508,7 @@ static void deregister_sink(struct aap2_agent_comm_config *config)
 		config->parent->bundle_agent_interface->bundle_signaling_queue,
 		BP_SIGNAL_AGENT_DEREGISTER,
 		(struct agent){
-			.auth_trx = true,
+			.auth_trx = config->registered_sink_id ? true : false,
 			.auth_fib = config->fib_auth,
 			.auth_bdm = config->dispatch_auth,
 			.is_subscriber = config->is_subscriber,
@@ -556,7 +556,7 @@ static aap2_ResponseStatus process_configure_msg(
 	LOGF_INFO(
 		"AAP2Agent: Received request to %s for EID \"%s\"%s%s.",
 		msg->is_subscriber ? "subscribe" : "register",
-		msg->endpoint_id,
+		msg->endpoint_id ? msg->endpoint_id : "<NULL>",
 		auth_bdm ? " + dispatch bundles" : "",
 		auth_fib ? " + FIB updates" : ""
 	);
@@ -564,34 +564,48 @@ static aap2_ResponseStatus process_configure_msg(
 	// Clean up a previous registration in case there is one.
 	deregister_sink(config);
 
-	const struct eid eid = eid_from_string(msg->endpoint_id);
+	const bool has_sink = (msg->endpoint_id != NULL);
+	struct eid eid;
+	char *sink_id;
 
-	if (eid_is_error(eid)) {
-		LOGF_INFO(
-			"AAP2Agent: Invalid EID provided: \"%s\"",
-			msg->endpoint_id
-		);
-		return aap2_ResponseStatus_RESPONSE_STATUS_INVALID_REQUEST;
-	}
+	if (has_sink) {
+		eid = eid_from_string(msg->endpoint_id);
 
-	if (!eid_node_eq(config->parent->bundle_agent_interface->local_admin_endpoint, eid)) {
-		LOGF_INFO(
-			"AAP2Agent: Provided EID cannot be registered here: \"%s\"",
-			msg->endpoint_id
-		);
-		eid_free(eid);
-		return aap2_ResponseStatus_RESPONSE_STATUS_INVALID_REQUEST;
-	}
+		if (eid_is_error(eid)) {
+			LOGF_INFO(
+				"AAP2Agent: Invalid EID provided: \"%s\"",
+				msg->endpoint_id
+			);
+			return aap2_ResponseStatus_RESPONSE_STATUS_INVALID_REQUEST;
+		}
 
-	char *const sink_id = eid_get_agent_id_str(eid);
+		if (!eid_node_eq(config->parent->bundle_agent_interface->local_admin_endpoint, eid)) {
+			LOGF_INFO(
+				"AAP2Agent: Provided EID cannot be registered here: \"%s\"",
+				msg->endpoint_id
+			);
+			eid_free(eid);
+			return aap2_ResponseStatus_RESPONSE_STATUS_INVALID_REQUEST;
+		}
 
-	if (!sink_id) {
-		LOGF_WARN(
-			"AAP2Agent: Cannot obtain sink for EID: \"%s\"",
-			msg->endpoint_id
-		);
-		eid_free(eid);
-		return aap2_ResponseStatus_RESPONSE_STATUS_INVALID_REQUEST;
+		sink_id = eid_get_agent_id_str(eid);
+
+		if (!sink_id) {
+			LOGF_WARN(
+				"AAP2Agent: Cannot obtain sink for EID: \"%s\"",
+				msg->endpoint_id
+			);
+			eid_free(eid);
+			return aap2_ResponseStatus_RESPONSE_STATUS_INVALID_REQUEST;
+		}
+	} else {
+		eid = eid_get_null();
+		sink_id = NULL;
+
+		if (!auth_fib && !auth_bdm) {
+			LOG_INFO("AAP2Agent: Invalid registration request: no sink and no auth.");
+			return aap2_ResponseStatus_RESPONSE_STATUS_INVALID_REQUEST;
+		}
 	}
 
 	// NOTE: sink_id and secret have to remain valid until deregistration!
@@ -864,7 +878,7 @@ static aap2_ResponseStatus process_link_msg(
 	aap2_Link * const msg)
 {
 	LOGF_DEBUG(
-		"AAP2Agent: Received FIB update request wih LinkStatus %d for peer: node_id = \"%s\", cla_addr = \"%s\".",
+		"AAP2Agent: Received FIB update request with LinkStatus %d for peer: node_id = \"%s\", cla_addr = \"%s\".",
 		msg->status,
 		msg->peer_node_id ? msg->peer_node_id : "(null)",
 		msg->peer_cla_addr ? msg->peer_cla_addr : "(null)"
@@ -942,6 +956,8 @@ static int process_aap_message(
 		);
 		break;
 	case aap2_AAPMessage_adu_tag:
+		if (!config->registered_sink_id)
+			break; // no endpoint has been registered
 		response.response_status = process_adu_msg(
 			config,
 			&msg->msg.adu,
@@ -959,8 +975,12 @@ static int process_aap_message(
 		);
 		break;
 	case aap2_AAPMessage_link_tag:
-		if (!config->fib_auth)
+		if (!config->fib_auth) {
+			response.response_status = (
+				aap2_ResponseStatus_RESPONSE_STATUS_UNAUTHORIZED
+			);
 			break;
+		}
 		response.response_status = process_link_msg(
 			config,
 			&msg->msg.link

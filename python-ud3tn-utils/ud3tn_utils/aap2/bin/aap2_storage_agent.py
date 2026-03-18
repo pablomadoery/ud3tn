@@ -17,6 +17,7 @@ from ud3tn_utils.aap2 import (
     ResponseStatus,
 )
 from ud3tn_utils.aap2.bin.helpers import (
+    add_agentid_parser_argument,
     add_common_parser_arguments,
     argparse_non_empty_str,
     get_secret_from_args,
@@ -34,6 +35,7 @@ def _init_parser():
     )
 
     add_common_parser_arguments(parser)
+    add_agentid_parser_argument(parser)
 
     parser.add_argument(
         "--storage-agent-eid",
