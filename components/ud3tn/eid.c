@@ -215,11 +215,8 @@ bool eid_eq(const struct eid eid1, const struct eid eid2)
 
 	switch (eid1.scheme) {
 	case EID_SCHEME_DTN:
-		if (eid1.dtn_eid == NULL || eid2.dtn_eid == NULL) {
-			if (eid1.dtn_eid == NULL && eid2.dtn_eid == NULL)
-				return true;
-			return false;
-		}
+		if (eid1.dtn_eid == NULL || eid2.dtn_eid == NULL)
+			return eid1.dtn_eid == NULL && eid2.dtn_eid == NULL;
 		return !strcmp(eid1.dtn_eid, eid2.dtn_eid);
 	case EID_SCHEME_IPN:
 		return (
