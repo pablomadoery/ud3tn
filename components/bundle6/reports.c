@@ -81,7 +81,6 @@ static struct bundle *generate_record(
 
 	if (bundle_source_eid == NULL) {
 		free(buffer);
-		free(bundle_source_eid);
 		return NULL;
 	}
 
