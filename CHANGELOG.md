@@ -21,6 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Many cleanups around EIDs: they are now represented internally as a data structure, making their handling more efficient
 
+### Fixed
+
+- AAP 2.0 agents can now registered without an agent ID in case they do not wish to send/receive bundles (e.g. if they only do FIB control).
+
 
 ## [v0.14.5] - 2025-09-26
 
