@@ -72,9 +72,9 @@ int main(const int argc, char *argv[])
 
 	struct aap2_client_spec client_spec = {
 		.eid = src_eid,
+		.secret = NULL, // not supported a.t.m., but not needed for unused agentids
 		.is_subscriber = true, // we only want to receive
 		.keepalive_timeout_s = AAP2_KEEPALIVE_TIMEOUT_S,
-		.secret = NULL, // not supported a.t.m., but not needed for unused agentids
 	};
 
 	if (aap2_client_register(client, client_spec, AAP2_CLIENT_TIMEOUT_MS) != AAP2_CLIENT_OK) {

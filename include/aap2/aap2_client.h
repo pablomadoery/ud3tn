@@ -9,6 +9,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif // __cplusplus
+
 /**
  * @brief The opaque structure to store AAP2 client state. Members of this data structure are only
  *        accessed internally by AAP2 client methods.
@@ -266,5 +270,9 @@ enum aap2_client_error aap2_client_keepalive(struct aap2_client *client, uint64_
  * @brief Frees the heap-allocated fields of the aap2_client_bundle_spec structure.
  */
 void aap2_client_free_bundle_spec_fields(struct aap2_client_bundle_spec *spec);
+
+#ifdef __cplusplus
+}
+#endif // __cplusplus
 
 #endif // AAP2_CLIENT_H_INCLUDED

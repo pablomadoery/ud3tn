@@ -77,9 +77,9 @@ int main(const int argc, char *argv[])
 
 	struct aap2_client_spec client_spec = {
 		.eid = src_eid,
+		.secret = NULL, // not supported a.t.m., but not needed for unused agentids
 		.is_subscriber = false, // we only want to send
 		.keepalive_timeout_s = 0, // not needed, we directly terminate when done
-		.secret = NULL, // not supported a.t.m., but not needed for unused agentids
 	};
 
 	if (aap2_client_register(client, client_spec, AAP2_CLIENT_TIMEOUT_MS) != AAP2_CLIENT_OK) {
@@ -123,7 +123,7 @@ int main(const int argc, char *argv[])
 		payload = (uint8_t *)&fsize; // just some random pointer to 0 (will not be read)
 	} else {
 		fprintf(stderr, "Mapping ADU payload of size %ld byte(s) to memory...\n", fsize);
-		payload = mmap(NULL, fsize, PROT_READ, MAP_PRIVATE, fd, 0);
+		payload = (uint8_t *)mmap(NULL, fsize, PROT_READ, MAP_PRIVATE, fd, 0);
 		close(fd);
 		if (payload == MAP_FAILED) {
 			perror("mmap");
@@ -134,12 +134,12 @@ int main(const int argc, char *argv[])
 
 	// Send the bundle via AAP2.
 	struct aap2_client_bundle_spec bundle_spec = {
+		.source_eid = NULL, // automatically assigned
 		.dest_eid = dest_eid,
-		.flags = (struct aap2_bundle_adu_flags){false, false, false},
 		.report_to_eid = NULL, // unset
 		.creation_timestamp_dtn_ms = 0, // automatically assigned
 		.sequence_number = 0, // automatically assigned
-		.source_eid = NULL, // automatically assigned
+		.flags = (struct aap2_bundle_adu_flags){false, false, false},
 	};
 	bool success;
 

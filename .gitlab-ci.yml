@@ -396,6 +396,15 @@ aap2-c-api-test:
         - cd /ud3tn_build
         # NOTE: This needs to be run from the ud3tn project root so it finds the socket file.
         - ../unified_api/test_program/test_program_vUD3TN
+        # Test that the AAP 2 client can be compiled with a C++ compiler
+        - make clean
+        - make -j8 posix-lib
+        # NOTE that this relies on the example client tools being valid C++, but they are so simple
+        # that we can ensure this. Two warnings about unsupported compiler options are fine here:
+        # it warns about the `-std` and `-Wno-override-init` command line options being passed.
+        # As we do not support setting `CC` to a C++ compiler officially and fully control the
+        # used `g++` version in our CI toolchain, we can use it as a hack to test compatibility.
+        - make aap2recvfile aap2sendfile CC=g++
 
 ion-ipn-bpv6-interoperability-test:
     stage: functional_test
