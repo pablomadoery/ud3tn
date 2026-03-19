@@ -83,6 +83,9 @@ struct cla_tcp_single_config {
 	/* Semaphore for waiting until (some) contact is active. */
 	Semaphore_t contact_activity_sem;
 
+	/* Whether the CLA task has been launched already. */
+	bool main_task_running;
+
 	/* Outgoing connection rate limiting */
 	struct cla_tcp_rate_limit_config rl_config;
 
@@ -102,6 +105,8 @@ enum ud3tn_result cla_tcp_config_init(
 enum ud3tn_result cla_tcp_single_config_init(
 	struct cla_tcp_single_config *config,
 	const struct bundle_agent_interface *bundle_agent_interface);
+
+void cla_tcp_single_config_free(struct cla_tcp_single_config *config);
 
 enum ud3tn_result cla_tcp_link_init(
 	struct cla_tcp_link *link, int connected_socket,

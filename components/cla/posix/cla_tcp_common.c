@@ -57,6 +57,7 @@ enum ud3tn_result cla_tcp_single_config_init(
 	config->num_active_contacts = 0;
 	config->rl_config.last_connection_attempt_ms = 0;
 	config->rl_config.last_connection_attempt_no = 1;
+	config->main_task_running = false;
 	config->contact_activity_sem = hal_semaphore_init_binary();
 	if (!config->contact_activity_sem) {
 		LOG_ERROR("TCP: Cannot allocate memory for contact activity semaphore!");
@@ -64,6 +65,11 @@ enum ud3tn_result cla_tcp_single_config_init(
 	}
 
 	return UD3TN_OK;
+}
+
+void cla_tcp_single_config_free(struct cla_tcp_single_config *config)
+{
+	hal_semaphore_delete(config->contact_activity_sem);
 }
 
 enum ud3tn_result cla_tcp_link_init(

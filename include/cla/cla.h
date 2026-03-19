@@ -134,7 +134,7 @@ struct cla_vtable {
 
 	/* Starts the TX/RX tasks and, e.g., the socket listener */
 	enum ud3tn_result (*cla_launch)(struct cla_config *);
-	/* Stops the TX/RX tasks and, e.g., the socket listener */
+	/* Stops the TX/RX tasks and, e.g., the socket listener, and drops all pointers */
 	enum ud3tn_result (*cla_terminate)(struct cla_config *);
 
 	/* Obtains the max. serialized size of outgoing bundles for this CLA. */

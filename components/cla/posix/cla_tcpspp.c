@@ -85,17 +85,34 @@ static void tcpspp_link_creation_task(void *param)
 
 static enum ud3tn_result tcpspp_launch(struct cla_config *const config)
 {
-	return hal_task_create(
+	const enum ud3tn_result result = hal_task_create(
 		tcpspp_link_creation_task,
 		config,
 		true,
 		NULL
 	);
+	struct cla_tcp_single_config *tcp_single_config = (struct cla_tcp_single_config *)config;
+
+	if (result == UD3TN_OK)
+		tcp_single_config->main_task_running = true;
+
+	return result;
 }
 
 static enum ud3tn_result tcpspp_terminate(struct cla_config *const config)
 {
-	(void)config;
+	struct tcpspp_config *tcpspp_config = (struct tcpspp_config *)config;
+
+	// TODO: Implement stopping the task!
+	if (tcpspp_config->base.main_task_running)
+		return UD3TN_FAIL;
+
+	cla_tcp_single_config_free(&tcpspp_config->base);
+	free(tcpspp_config->spp_ctx);
+	free((char *)tcpspp_config->base.node);
+	free((char *)tcpspp_config->base.service);
+	free(tcpspp_config);
+
 	LOG_DEBUG("TCPSPP: Terminated gracefully");
 	return UD3TN_OK;
 }

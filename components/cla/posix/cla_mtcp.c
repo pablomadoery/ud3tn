@@ -37,6 +37,9 @@ struct mtcp_config {
 	struct htab_entrylist *param_htab_elem[CLA_TCP_PARAM_HTAB_SLOT_COUNT];
 	struct htab param_htab;
 	Semaphore_t param_htab_sem;
+
+	TaskIdentifier_t listener_task;
+	bool listener_task_running;
 };
 
 struct mtcp_contact_parameters {
@@ -282,22 +285,40 @@ static void mtcp_listener_task(void *param)
 	}
 
 	LOG_ERROR("MTCP: Unxepected failure to accept connection - abort!");
+	mtcp_config->listener_task_running = false;
 	abort();
 }
 
 static enum ud3tn_result mtcp_launch(struct cla_config *const config)
 {
-	return hal_task_create(
+	const enum ud3tn_result result = hal_task_create(
 		mtcp_listener_task,
 		config,
 		true,
 		NULL
 	);
+	struct mtcp_config *mtcp_config = (struct mtcp_config *)config;
+
+	if (result == UD3TN_OK)
+		mtcp_config->listener_task_running = true;
+
+	return result;
 }
 
 static enum ud3tn_result mtcp_terminate(struct cla_config *const config)
 {
-	(void)config;
+	struct mtcp_config *const mtcp_config = (struct mtcp_config *)config;
+
+	// TODO: Implement stopping ALL tasks and subtasks!
+	// At the moment, we do not support stopping them gracefully.
+	if (mtcp_config->listener_task_running)
+		return UD3TN_FAIL;
+
+	hal_semaphore_take_blocking(mtcp_config->param_htab_sem);
+	htab_trunc(&mtcp_config->param_htab);
+	hal_semaphore_delete(mtcp_config->param_htab_sem);
+	free(config);
+
 	LOG_DEBUG("MTCP: Terminated gracefully");
 	return UD3TN_OK;
 }

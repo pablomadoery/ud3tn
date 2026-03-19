@@ -39,21 +39,39 @@ static void smtcp_link_creation_task(void *param)
 		smtcp_config,
 		sizeof(struct mtcp_link)
 	);
+
+	smtcp_config->main_task_running = false;
 }
 
 static enum ud3tn_result smtcp_launch(struct cla_config *const config)
 {
-	return hal_task_create(
+	const enum ud3tn_result result = hal_task_create(
 		smtcp_link_creation_task,
 		config,
 		true,
 		NULL
 	);
+	struct cla_tcp_single_config *tcp_single_config = (struct cla_tcp_single_config *)config;
+
+	if (result == UD3TN_OK)
+		tcp_single_config->main_task_running = true;
+
+	return result;
 }
 
 static enum ud3tn_result smtcp_terminate(struct cla_config *const config)
 {
-	(void)config;
+	struct cla_tcp_single_config *tcp_single_config = (struct cla_tcp_single_config *)config;
+
+	// TODO: Implement stopping the task!
+	if (tcp_single_config->main_task_running)
+		return UD3TN_FAIL;
+
+	cla_tcp_single_config_free(tcp_single_config);
+	free((char *)tcp_single_config->node);
+	free((char *)tcp_single_config->service);
+	free(tcp_single_config);
+
 	LOG_DEBUG("SMTCP: Terminated gracefully");
 	return UD3TN_OK;
 }
