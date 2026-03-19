@@ -172,6 +172,14 @@ static enum ud3tn_result parse_until_done(
 	return UD3TN_OK;
 }
 
+static bool is_at_eof(FILE *fp)
+{
+	uint8_t buf;
+
+	// First attempt a read - if we are right at the last byte and did not try to read past it.
+	return (fread(&buf, 1, 1, fp) == 0) && !!feof(fp);
+}
+
 // GENERIC BUNDLE HELPERS
 
 static const char *block_type_to_string(enum bundle_block_type type)
@@ -205,7 +213,7 @@ static void print_bundle(const struct bundle *const bundle)
 			"  - sequence no.: %" PRIu64 "\n"
 			"  - expires at:   %" PRIu64 "\n"
 			"  - payload len.: %" PRIu64 "\n"
-			"  - proc. flags:  0x%04x\n"
+			"  - proc. flags:  0x%" PRIx64 "\n"
 		),
 		bundle->protocol_version,
 		src_eid ? src_eid : "<null>",
@@ -226,8 +234,8 @@ static void print_bundle(const struct bundle *const bundle)
 
 	while (blocks) {
 		printf((
-				"  - block no. %d of type = %d (%s)\n"
-				"  - flags:  0x%04x\n"
+				"  - block no. %" PRIu64 " of type = %d (%s)\n"
+				"  - flags:  0x%" PRIx64 "\n"
 				"  - length: %" PRIu64 "\n"
 			),
 			blocks->data->number,
@@ -307,7 +315,12 @@ static int parse_bpv7(FILE *const fp)
 
 	bundle_free(result);
 
-	return validation_ok ? 0 : RC_VALIDATION_ERROR;
+	const bool eof = is_at_eof(fp);
+
+	if (!eof)
+		fprintf(stderr, "WARNING: File pointer not at EOF.\n");
+
+	return (validation_ok && eof) ? 0 : RC_VALIDATION_ERROR;
 }
 
 // BPv6
@@ -368,7 +381,12 @@ static int parse_bpv6(FILE *const fp)
 
 	bundle_free(result);
 
-	return validation_ok ? 0 : RC_VALIDATION_ERROR;
+	const bool eof = is_at_eof(fp);
+
+	if (!eof)
+		fprintf(stderr, "WARNING: File pointer not at EOF.\n");
+
+	return (validation_ok && eof) ? 0 : RC_VALIDATION_ERROR;
 }
 
 // SPP
@@ -380,14 +398,25 @@ static size_t invoke_spp_parser(
 	const uint8_t *const buffer, const size_t length)
 {
 	struct spp_parser *packetSPP_parser = (struct spp_parser *)parser;
+
+	// We are already in the data-parsing state -> discard data, check if done, and return.
+	if (packetSPP_parser->state == SPP_PARSER_STATE_DATA_SUBPARSER) {
+		if (length > packetSPP_parser->data_length) {
+			packetSPP_parser->base.status = PARSER_STATUS_ERROR; // under-reported
+			return 0;
+		}
+		packetSPP_parser->data_length -= length;
+		if (packetSPP_parser->data_length == 0)
+			packetSPP_parser->base.status = PARSER_STATUS_DONE;
+		return length;
+	}
+
 	const size_t spp_read = spp_parser_read(packetSPP_parser, buffer, length);
 
-	if (packetSPP_parser->state == SPP_PARSER_STATE_DATA_SUBPARSER) {
-		packetSPP_parser->base.status = PARSER_STATUS_DONE;
+	if (packetSPP_parser->state == SPP_PARSER_STATE_DATA_SUBPARSER)
 		ASSERT(spp_parser_get_meta(packetSPP_parser, &spp_result));
-	} else if (packetSPP_parser->state == SPP_PARSER_STATE_SH_ANCILLARY_SUBPARSER) {
+	else if (packetSPP_parser->state == SPP_PARSER_STATE_SH_ANCILLARY_SUBPARSER)
 		packetSPP_parser->base.status = PARSER_STATUS_ERROR;
-	}
 
 	return spp_read;
 }
@@ -412,7 +441,7 @@ static int parse_spp(FILE *const fp)
 		&packetSPP_parser
 	);
 
-	if (rc != UD3TN_OK) {
+	if (rc != UD3TN_OK || !is_at_eof(fp)) {
 		fprintf(stderr, "Failed parsing file as SPP packet.\n");
 		spp_free_context(context_spp);
 		return RC_PARSER_ERROR;
@@ -431,15 +460,21 @@ static int parse_spp(FILE *const fp)
 			"SPP packet\n"
 			"  - apid: %" PRIu16 "\n"
 			"  - segment number: %" PRIu16 "\n"
-			"  - dtn timestamp:   %" PRIu64 "\n"
+			"  - dtn timestamp: %" PRIu64 "\n"
 			"  - dtn counter: %" PRIu32 "\n"
-			"  - segment status:  %04x\n"
+			"  - segment status: %04x\n"
+			"  - data length: %zu\n"
+			"  - has secondary header: %d\n"
+			"  - is request: %d\n"
 		),
 		spp_result.apid,
 		spp_result.segment_number,
 		spp_result.dtn_timestamp,
 		spp_result.dtn_counter,
-		spp_result.segment_status
+		spp_result.segment_status,
+		packetSPP_parser.header.data_length,
+		packetSPP_parser.header.has_secondary_header,
+		packetSPP_parser.header.is_request
 	);
 
 	return 0;
@@ -504,7 +539,12 @@ static int parse_aap(FILE *const fp)
 		break;
 	}
 
-	return 0;
+	const bool eof = is_at_eof(fp);
+
+	if (!eof)
+		fprintf(stderr, "WARNING: File pointer not at EOF.\n");
+
+	return eof ? 0 : RC_VALIDATION_ERROR;
 }
 
 // MAIN LOGIC

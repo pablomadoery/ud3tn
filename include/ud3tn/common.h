@@ -32,6 +32,7 @@ static const int IS_DEBUG_BUILD;
 })
 
 #define HAS_FLAG(value, flag) (((value) & (flag)) != 0)
+#define WITHOUT_FLAG(value, flag) ((value) & ~(uint64_t)(flag))
 
 #define ARRAY_LENGTH(x) (sizeof(x) / sizeof((x)[0]))
 #define ARRAY_SIZE ARRAY_LENGTH

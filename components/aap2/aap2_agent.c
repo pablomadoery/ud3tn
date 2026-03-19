@@ -723,7 +723,7 @@ static aap2_ResponseStatus process_adu_msg(
 		return aap2_ResponseStatus_RESPONSE_STATUS_ERROR;
 	}
 
-	enum bundle_proc_flags flags = BUNDLE_FLAG_NONE;
+	uint64_t flags = BUNDLE_FLAG_NONE;
 	size_t payload_length = msg->payload_length;
 
 	if (adu_flags.is_bpdu) {

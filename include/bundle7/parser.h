@@ -70,6 +70,8 @@ struct bundle7_parser {
 	void *send_param;
 
 	struct bundle_block_list **current_block_entry;
+
+	size_t primary_block_array_length, current_block_array_length;
 };
 
 

@@ -128,6 +128,17 @@ CborError primary_block_start(struct bundle7_parser *state, CborValue *it)
 	if (!cbor_value_is_array(it) || !cbor_value_is_length_known(it))
 		return CborErrorIllegalType;
 
+	size_t primary_array_len = 0;
+
+	if (cbor_value_get_array_length(it, &primary_array_len) != CborNoError)
+		return CborErrorIllegalType;
+
+	// RFC 9171, 4.3.1 - array length check
+	if (primary_array_len < 8 || primary_array_len > 11)
+		return CborErrorIllegalType;
+
+	state->primary_block_array_length = primary_array_len;
+
 	// Primary block CRC
 	state->flags |= BUNDLE_V7_PARSER_CRC_FEED;
 
@@ -167,8 +178,7 @@ CborError primary_proc_flags(struct bundle7_parser *state, CborValue *it)
 		return CborErrorIllegalType;
 
 	cbor_value_get_uint64(it, &flags);
-
-	state->bundle->proc_flags = (uint32_t)flags & BP_V7_FLAGS;
+	state->bundle->proc_flags = flags;
 	state->next = crc_type_field;
 	return cbor_value_advance_fixed(it);
 }
@@ -189,9 +199,23 @@ CborError crc_type_field(struct bundle7_parser *state, CborValue *it)
 
 	state->bundle->crc_type = type;
 
+	const bool has_crc = state->bundle->crc_type != BUNDLE_CRC_TYPE_NONE;
+
 	// Deactivate CRC feeding if CRC is not enabled
-	if (state->bundle->crc_type == BUNDLE_CRC_TYPE_NONE)
+	if (!has_crc)
 		state->flags &= ~BUNDLE_V7_PARSER_CRC_FEED;
+
+	// RFC 9171, 4.3.1 - array length check
+	const bool is_fragment = HAS_FLAG(state->bundle->proc_flags, BUNDLE_FLAG_IS_FRAGMENT);
+	const bool is_valid_primary_block_array_length = (
+		(!is_fragment && !has_crc && state->primary_block_array_length == 8) ||
+		(!is_fragment && has_crc && state->primary_block_array_length == 9) ||
+		(is_fragment && !has_crc && state->primary_block_array_length == 10) ||
+		(is_fragment && has_crc && state->primary_block_array_length == 11)
+	);
+
+	if (!is_valid_primary_block_array_length)
+		return CborErrorIllegalType;
 
 	state->next = destination_eid;
 	return cbor_value_advance_fixed(it);
@@ -389,8 +413,19 @@ CborError primary_block_crc(struct bundle7_parser *state, CborValue *it)
 
 CborError block_start(struct bundle7_parser *state, CborValue *it)
 {
-	if (!cbor_value_is_array(it))
+	if (!cbor_value_is_array(it) || !cbor_value_is_length_known(it))
 		return CborErrorIllegalType;
+
+	size_t block_array_len = 0;
+
+	if (cbor_value_get_array_length(it, &block_array_len) != CborNoError)
+		return CborErrorIllegalType;
+
+	// RFC 9171, 4.3.2 - array length check
+	if (block_array_len < 5 || block_array_len > 6)
+		return CborErrorIllegalType;
+
+	state->current_block_array_length = block_array_len;
 
 	// Reset CRC streams
 	crc_init(&state->crc16, CRC16_X25);
@@ -473,13 +508,7 @@ CborError block_proc_flags(struct bundle7_parser *state, CborValue *it)
 		return CborErrorIllegalType;
 
 	cbor_value_get_uint64(it, &flags);
-
-	BLOCK(state)->flags = (((uint8_t)flags) & (
-		BUNDLE_BLOCK_FLAG_MUST_BE_REPLICATED |
-		BUNDLE_BLOCK_FLAG_DISCARD_IF_UNPROC |
-		BUNDLE_BLOCK_FLAG_REPORT_IF_UNPROC |
-		BUNDLE_BLOCK_FLAG_DELETE_BUNDLE_IF_UNPROC
-	));
+	BLOCK(state)->flags = flags;
 
 	state->next = block_crc_type;
 	return cbor_value_advance_fixed(it);
@@ -498,9 +527,20 @@ CborError block_crc_type(struct bundle7_parser *state, CborValue *it)
 
 	state->next = block_data;
 
+	const bool has_crc = crc_type != BUNDLE_CRC_TYPE_NONE;
+
 	// Deactivate CRC feeding
-	if (crc_type == BUNDLE_CRC_TYPE_NONE)
+	if (!has_crc)
 		state->flags &= ~BUNDLE_V7_PARSER_CRC_FEED;
+
+	// RFC 9171, 4.3.2 - array length check
+	const bool is_valid_current_block_array_length = (
+		(!has_crc && state->current_block_array_length == 5) ||
+		(has_crc && state->current_block_array_length == 6)
+	);
+
+	if (!is_valid_current_block_array_length)
+		return CborErrorIllegalType;
 
 	return cbor_value_advance_fixed(it);
 }
@@ -711,6 +751,9 @@ enum ud3tn_result bundle7_parser_reset(struct bundle7_parser *state)
 		return UD3TN_FAIL;
 
 	state->current_block_entry = &state->bundle->blocks;
+
+	state->primary_block_array_length = 0;
+	state->current_block_array_length = 0;
 
 	return UD3TN_OK;
 }

@@ -21,10 +21,6 @@ struct eid_list {
 };
 
 enum bundle_proc_flags {
-	// Force enum type to be signed, such that var &= ~FLAG
-	// does not result in a signed to unsigned conversion.
-	BUNDLE_FLAG_INVALID = -1,
-
 	BUNDLE_FLAG_NONE = 0x000000,
 
 	// BPv7 Bundle Processing Flags
@@ -52,7 +48,24 @@ enum bundle_proc_flags {
 	BUNDLE_V6_FLAG_REPORT_CUSTODY_ACCEPTANCE  = 0x008000,
 };
 
-// All flags (as a bit mask) that a BPv7 Bundle may contain
+// All flags (as a bit mask) that we define for BPv6
+// Note that we should not filter based on them as bundles may use unrecognized or custom flags.
+#define BP_V6_FLAGS (BUNDLE_FLAG_IS_FRAGMENT \
+		| BUNDLE_FLAG_ADMINISTRATIVE_RECORD \
+		| BUNDLE_FLAG_MUST_NOT_BE_FRAGMENTED \
+		| BUNDLE_V6_FLAG_CUSTODY_TRANSFER_REQUESTED \
+		| BUNDLE_V6_FLAG_SINGLETON_ENDPOINT \
+		| BUNDLE_FLAG_ACKNOWLEDGEMENT_REQUESTED \
+		| BUNDLE_V6_FLAG_NORMAL_PRIORITY \
+		| BUNDLE_V6_FLAG_EXPEDITED_PRIORITY \
+		| BUNDLE_FLAG_REPORT_RECEPTION \
+		| BUNDLE_V6_FLAG_REPORT_CUSTODY_ACCEPTANCE \
+		| BUNDLE_FLAG_REPORT_FORWARDING \
+		| BUNDLE_FLAG_REPORT_DELIVERY \
+		| BUNDLE_FLAG_REPORT_DELETION)
+
+// All flags (as a bit mask) that we define for BPv7
+// Note that we should not filter based on them as bundles may use unrecognized or custom flags.
 #define BP_V7_FLAGS (BUNDLE_FLAG_IS_FRAGMENT \
 		| BUNDLE_FLAG_ADMINISTRATIVE_RECORD \
 		| BUNDLE_FLAG_MUST_NOT_BE_FRAGMENTED \
@@ -90,20 +103,21 @@ enum bundle_retention_constraints {
 };
 
 enum bundle_block_type {
-	BUNDLE_BLOCK_TYPE_RESERVED          = 0,
-	BUNDLE_BLOCK_TYPE_PAYLOAD           = 1,
-	BUNDLE_BLOCK_TYPE_PREVIOUS_NODE     = 6,
-	BUNDLE_BLOCK_TYPE_BUNDLE_AGE        = 7,
-	BUNDLE_BLOCK_TYPE_HOP_COUNT         = 10,
+	BUNDLE_BLOCK_TYPE_RESERVED              = 0,
+	// BPv6 and BPv7
+	BUNDLE_BLOCK_TYPE_PAYLOAD               = 1,
+	// BPv7 - RFC 9171
+	BUNDLE_BLOCK_TYPE_PREVIOUS_NODE         = 6,
+	BUNDLE_BLOCK_TYPE_BUNDLE_AGE            = 7,
+	BUNDLE_BLOCK_TYPE_HOP_COUNT             = 10,
+	// BPSec - RFC 9172
+	BUNDLE_BLOCK_TYPE_BLOCK_INTEGRITY       = 11,
+	BUNDLE_BLOCK_TYPE_BLOCK_CONFIDENTIALITY = 12,
 	// The block type registry only defines block types 0-255.
-	BUNDLE_BLOCK_TYPE_MAX               = 255,
+	BUNDLE_BLOCK_TYPE_MAX                   = 255,
 };
 
 enum bundle_block_flags {
-	// Force enum type to be signed, such that var &= ~FLAG
-	// does not result in a signed to unsigned conversion.
-	BUNDLE_BLOCK_FLAG_INVALID                 = -1,
-
 	BUNDLE_BLOCK_FLAG_NONE                    = 0x00,
 	BUNDLE_BLOCK_FLAG_MUST_BE_REPLICATED      = 0x01,
 	BUNDLE_BLOCK_FLAG_REPORT_IF_UNPROC        = 0x02,
@@ -133,8 +147,8 @@ union crc {
 
 struct bundle_block {
 	enum bundle_block_type type;
-	uint8_t number;
-	enum bundle_block_flags flags;
+	uint64_t number;
+	uint64_t flags; // enum bundle_block_flags
 
 	uint64_t length;
 	uint8_t *data;
@@ -160,7 +174,7 @@ struct bundle_block_list {
 struct bundle {
 	uint8_t protocol_version;
 
-	enum bundle_proc_flags proc_flags;
+	uint64_t proc_flags; // enum bundle_proc_flags
 	enum bundle_retention_constraints ret_constraints;
 	enum bundle_crc_type crc_type;
 
@@ -191,7 +205,7 @@ struct bundle {
 	/**
 	 * Aggregate length of the serialized primary block fields.
 	 */
-	uint16_t primary_block_length;
+	uint64_t primary_block_length;
 
 	struct bundle_block_list *blocks;
 	struct bundle_block *payload_block;
@@ -407,7 +421,7 @@ enum bundle_adu_type {
  */
 struct bundle_adu {
 	uint8_t protocol_version;
-	enum bundle_proc_flags proc_flags;
+	uint64_t proc_flags;
 	struct eid source;
 	struct eid destination;
 	uint8_t *payload;

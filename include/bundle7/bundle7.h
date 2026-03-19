@@ -15,6 +15,10 @@
 #define DEFAULT_BPV7_CRC_TYPE BUNDLE_CRC_TYPE_16
 #endif // DEFAULT_CRC_TYPE
 
+#ifndef BUNDLE7_ALLOW_NO_PRIMARY_CRC_NO_BIB
+#define BUNDLE7_ALLOW_NO_PRIMARY_CRC_NO_BIB 1
+#endif // BUNDLE7_ALLOW_NO_PRIMARY_CRC_NO_BIB
+
 /**
  * Perform basic validation of the provided bundle.
  *
@@ -34,15 +38,6 @@ size_t bundle7_cbor_uint_sizeof(uint64_t num);
  * of the passed EID.
  */
 size_t bundle7_eid_sizeof(const struct eid eid);
-
-/**
- * Converts the unified uD3TN flags into BPv7-bis protocol-compliant block
- * processing flags.
- *
- * @return BPv7-bis bundle block processing flags
- */
-uint16_t bundle7_convert_to_protocol_block_flags(
-	const struct bundle_block *block);
 
 
 /**

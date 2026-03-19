@@ -373,15 +373,16 @@ static void bundle6_parser_read_byte(struct bundle6_parser *state,
 		state->next_stage = PARSER_STAGE_PROC_FLAGS;
 		break;
 	case PARSER_STAGE_PROC_FLAGS:
-		ASSERT(sizeof(state->bundle->proc_flags) == sizeof(uint32_t));
-		sdnv_read_u32(&state->sdnv_state,
-			      (uint32_t *)&state->bundle->proc_flags, byte);
+		ASSERT(sizeof(state->bundle->proc_flags) == sizeof(uint64_t));
+		sdnv_read_u64(&state->sdnv_state,
+			      &state->bundle->proc_flags, byte);
 		bundle6_parser_wait_for_sdnv(
 				state, PARSER_STAGE_BLOCK_LENGTH);
 		break;
 	case PARSER_STAGE_BLOCK_LENGTH:
+		// Treat it as uint16 so we reliably fail on longer (> 65535 bytes) primary blocks
 		sdnv_read_u16(&state->sdnv_state,
-			      &state->bundle->primary_block_length, byte);
+			      (uint16_t *)&state->bundle->primary_block_length, byte);
 		bundle6_parser_wait_for_sdnv(
 			state, PARSER_STAGE_DESTINATION_EID_SCHEME);
 		break;
@@ -528,20 +529,19 @@ static void bundle6_parser_read_byte(struct bundle6_parser *state,
 		bundle6_parser_begin_block(state, byte);
 		break;
 	case PARSER_STAGE_BLOCK_FLAGS:
-		sdnv_read_u8(
+		sdnv_read_u64(
 			&state->sdnv_state,
-			(uint8_t *)&(*state->current_block_entry)->data->flags,
+			&(*state->current_block_entry)->data->flags,
 			byte
 		);
 		if (bundle6_parser_wait_for_sdnv(state,
 						 PARSER_STAGE_BLOCK_DATA_LENGTH)) {
-			enum bundle_block_flags flags =
-				(*state->current_block_entry)->data->flags;
 			state->last_block = HAS_FLAG(
-				flags,
+				(*state->current_block_entry)->data->flags,
 				BUNDLE_V6_BLOCK_FLAG_LAST_BLOCK
 			);
-			if (HAS_FLAG(flags, BUNDLE_V6_BLOCK_FLAG_HAS_EID_REF_FIELD)) {
+			if (HAS_FLAG((*state->current_block_entry)->data->flags,
+				     BUNDLE_V6_BLOCK_FLAG_HAS_EID_REF_FIELD)) {
 				state->next_stage =
 					PARSER_STAGE_BLOCK_EID_REF_CNT;
 			}
