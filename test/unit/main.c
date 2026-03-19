@@ -32,13 +32,18 @@ void test_task(void *args)
 	LOG_LEVEL = 3;
 
 	hal_io_message_printf("\n");
+
+	int exit_status;
+
 	if (!test_errors) {
 		LOG_INFO("uD3TN unittests succeeded.");
-		exit(EXIT_SUCCESS);
+		exit_status = EXIT_SUCCESS;
 	} else {
 		LOGF_ERROR("uD3TN unittests resulted in %d error(s).", test_errors);
-		exit(EXIT_FAILURE);
+		exit_status = EXIT_FAILURE;
 	}
+	hal_platform_teardown();
+	exit(exit_status);
 }
 
 int main(void)

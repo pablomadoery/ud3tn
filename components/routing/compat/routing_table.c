@@ -186,8 +186,10 @@ bool routing_table_replace_node(
 
 	entry = get_node_entry_by_eid(node->eid);
 
-	if (entry == NULL)
+	if (entry == NULL) {
+		free_node(node);
 		return false;
+	}
 
 	remove_node_from_tables(entry->node, true,
 				rescheduler);

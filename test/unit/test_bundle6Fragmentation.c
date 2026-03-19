@@ -27,9 +27,9 @@ TEST_SETUP(bundle6Fragment)
 	b = bundle6_create_local(
 		payload,
 		sizeof(test_payload),
-		eid_dup(EID_DTN_UD3TN_AGENT),
-		eid_dup(EID_DTN_UD3TN_AGENT2),
-		eid_dup(EID_DTN_UD3TN_AGENT),
+		EID_DTN_UD3TN_AGENT,
+		EID_DTN_UD3TN_AGENT2,
+		EID_DTN_UD3TN_AGENT,
 		creation_timestamp_s * 1000, 1, 42 * 1000,
 		BUNDLE_FLAG_REPORT_DELIVERY |
 		BUNDLE_V6_FLAG_CUSTODY_TRANSFER_REQUESTED

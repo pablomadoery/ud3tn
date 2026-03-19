@@ -12,18 +12,19 @@ TEST_GROUP(node);
 
 static struct endpoint_list *some_eids1;
 static struct endpoint_list *some_eids2;
+static struct node *node1;
 static struct contact_list *some_ct1;
 static struct contact_list *some_ct2;
 
 static struct contact *createct(uint64_t from, uint64_t to, uint16_t bitrate,
-				char *eid)
+				struct node *node)
 {
 	struct contact *c = contact_create(NULL);
 
 	c->from_ms = from;
 	c->to_ms = to;
 	c->bitrate_bytes_per_s = bitrate;
-	c->node = node_create(eid);
+	c->node = node;
 	recalculate_contact_capacity(c);
 	return c;
 }
@@ -52,15 +53,16 @@ TEST_SETUP(node)
 	some_eids2->next->eid = e4;
 	some_eids2->next->next = NULL;
 	some_eids2 = endpoint_list_strip_and_sort(some_eids2);
+	/* node */
+	node1 = node_create("ipn:1.0");
 	/* contacts */
 	some_ct1 = malloc(sizeof(struct contact_list));
-	some_ct1->data = createct(1000, 3000, 300, "ipn:1.0");
+	some_ct1->data = createct(1000, 3000, 300, node1);
 	some_ct1->next = malloc(sizeof(struct contact_list));
-	some_ct1->next->data = createct(16000000, 16001000, 500,
-					"ipn:1.0");
+	some_ct1->next->data = createct(16000000, 16001000, 500, node1);
 	some_ct1->next->next = NULL;
 	some_ct2 = malloc(sizeof(struct contact_list));
-	some_ct2->data = createct(16000000, 16001000, 600, "ipn:1.0");
+	some_ct2->data = createct(16000000, 16001000, 600, node1);
 	some_ct2->next = NULL;
 }
 
@@ -70,6 +72,7 @@ TEST_TEAR_DOWN(node)
 		some_eids1 = endpoint_list_free(some_eids1);
 	while (some_eids2 != NULL)
 		some_eids2 = endpoint_list_free(some_eids2);
+	free_node(node1);
 	while (some_ct1 != NULL)
 		some_ct1 = contact_list_free(some_ct1);
 	while (some_ct2 != NULL)
@@ -168,7 +171,6 @@ TEST(node, contact_list_difference)
 	struct contact_list *del = NULL;
 
 	some_ct1 = contact_list_difference(some_ct1, some_ct2, &mod, &del);
-	some_ct2 = NULL;
 	TEST_ASSERT_NOT_NULL(some_ct1);
 	TEST_ASSERT_NULL(some_ct1->next);
 	TEST_ASSERT_EQUAL_UINT64(1000, some_ct1->data->from_ms);
@@ -190,9 +192,9 @@ TEST(node, contact_list_difference)
 
 TEST(node, add_contact_to_ordered_list)
 {
-	struct contact *c1 = createct(100, 500, 1, "ipn:1.0");
-	struct contact *c2 = createct(200, 600, 1, "ipn:1.0");
-	struct contact *c3 = createct(300, 400, 1, "ipn:1.0");
+	struct contact *c1 = createct(100, 500, 1, node1);
+	struct contact *c2 = createct(200, 600, 1, node1);
+	struct contact *c3 = createct(300, 400, 1, node1);
 	struct contact_list *l = NULL;
 
 	TEST_ASSERT_TRUE(add_contact_to_ordered_list(&l, c1, 0));

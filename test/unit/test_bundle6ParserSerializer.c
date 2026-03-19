@@ -17,7 +17,7 @@
 #include <stdbool.h>
 
 static const char test_payload[] = "PAYLOAD";
-static struct bundle *b;
+static struct bundle *some_bundle;
 static bool verify_ok;
 
 TEST_GROUP(bundle6ParserSerializer);
@@ -28,17 +28,17 @@ TEST_SETUP(bundle6ParserSerializer)
 	uint64_t creation_timestamp_s = 658489863; // 2020-11-12T09:51:03+00:00
 
 	memcpy(payload, test_payload, sizeof(test_payload));
-	b = bundle6_create_local(
+	some_bundle = bundle6_create_local(
 		payload,
 		sizeof(test_payload),
-		eid_dup(EID_DTN_UD3TN_AGENT),
-		eid_dup(EID_DTN_UD3TN_AGENT2),
-		eid_dup(EID_DTN_UD3TN_AGENT),
+		EID_DTN_UD3TN_AGENT,
+		EID_DTN_UD3TN_AGENT2,
+		EID_DTN_UD3TN_AGENT,
 		creation_timestamp_s * 1000, 1, 42 * 1000,
 		BUNDLE_FLAG_REPORT_DELIVERY |
 		BUNDLE_V6_FLAG_CUSTODY_TRANSFER_REQUESTED
 	);
-	b->current_custodian = eid_dup(EID_NULL_DTN);
+	some_bundle->current_custodian = eid_dup(EID_NULL_DTN);
 
 	struct bundle_block *block = bundle_block_create(
 		BUNDLE_BLOCK_TYPE_HOP_COUNT
@@ -57,13 +57,13 @@ TEST_SETUP(bundle6ParserSerializer)
 	eid_list->eid = eid_dup(EID_IPN_11);
 	eid_list->next = NULL;
 	block->eid_refs = eid_list;
-	b->blocks->next = bundle_block_entry_create(block);
-	b->payload_block->flags = BUNDLE_BLOCK_FLAG_NONE;
+	some_bundle->blocks->next = bundle_block_entry_create(block);
+	some_bundle->payload_block->flags = BUNDLE_BLOCK_FLAG_NONE;
 }
 
 TEST_TEAR_DOWN(bundle6ParserSerializer)
 {
-	bundle_free(b);
+	bundle_free(some_bundle);
 }
 
 static void verify_bundle(struct bundle *b)
@@ -155,10 +155,10 @@ static enum ud3tn_result _write(void *buf_info, const void *data,
 
 TEST(bundle6ParserSerializer, parse_and_serialize)
 {
-	verify_bundle(b);
+	verify_bundle(some_bundle);
 	TEST_ASSERT_TRUE(verify_ok);
 
-	const size_t serialized_size_before = bundle_get_serialized_size(b);
+	const size_t serialized_size_before = bundle_get_serialized_size(some_bundle);
 	uint8_t *serializebuffer = malloc(serialized_size_before);
 	struct buf_info bi = {
 		.buf = serializebuffer,
@@ -167,7 +167,7 @@ TEST(bundle6ParserSerializer, parse_and_serialize)
 
 	TEST_ASSERT_NOT_NULL(serializebuffer);
 	TEST_ASSERT_NOT_EQUAL(0, serialized_size_before);
-	TEST_ASSERT_EQUAL(UD3TN_OK, bundle6_serialize(b, _write, &bi));
+	TEST_ASSERT_EQUAL(UD3TN_OK, bundle6_serialize(some_bundle, _write, &bi));
 
 	const size_t serialized_size_after = bi.pos;
 
@@ -184,6 +184,8 @@ TEST(bundle6ParserSerializer, parse_and_serialize)
 	TEST_ASSERT_EQUAL(PARSER_STATUS_GOOD, p.basedata->status);
 
 	free(serializebuffer);
+	bundle_free(p.bundle);
+	free(p.basedata);
 }
 
 // Bundle sourced and captured from ION v3.7.4, see #7 for details
@@ -311,6 +313,8 @@ TEST(bundle6ParserSerializer, parse_cbhe)
 	TEST_ASSERT_EQUAL(PARSER_STATUS_DONE, p.basedata->status);
 	bundle6_parser_reset(&p);
 	TEST_ASSERT_EQUAL(PARSER_STATUS_GOOD, p.basedata->status);
+	bundle_free(p.bundle);
+	free(p.basedata);
 }
 
 static enum ud3tn_result write_fail(void *cla_obj, const void *data,
@@ -328,7 +332,7 @@ TEST(bundle6ParserSerializer, serialize_write_fail)
 	int counter = 0;
 
 	TEST_ASSERT_EQUAL(UD3TN_FAIL,
-			  bundle6_serialize(b, write_fail, &counter));
+			  bundle6_serialize(some_bundle, write_fail, &counter));
 	TEST_ASSERT_EQUAL(1, counter);
 }
 

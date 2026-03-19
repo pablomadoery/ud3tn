@@ -19,4 +19,9 @@
  */
 void hal_platform_init(int argc, char *argv[]);
 
+/**
+ * @brief hal_platform_teardown Free memory allocated by hal_platform_init.
+ */
+void hal_platform_teardown(void);
+
 #endif /* HAL_PLATFORM_H_INCLUDED */

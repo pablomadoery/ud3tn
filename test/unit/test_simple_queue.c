@@ -44,6 +44,8 @@ TEST(simple_queue, test_createQueue)
 	TEST_ASSERT_EQUAL_PTR(q->abs_start, q->current_end);
 
 	TEST_ASSERT_EQUAL_PTR(q->abs_end, q->abs_start + 8);
+
+	queueDelete(q);
 }
 
 TEST(simple_queue, test_PushPopBasic)
@@ -65,6 +67,8 @@ TEST(simple_queue, test_PushPopBasic)
 	TEST_ASSERT_EQUAL_INT(0, queuePop(q, &j, 0));
 
 	TEST_ASSERT_EQUAL_INT(i, j);
+
+	queueDelete(q);
 }
 
 TEST(simple_queue, test_PushFullPopFull)
@@ -90,6 +94,8 @@ TEST(simple_queue, test_PushFullPopFull)
 
 	// the eleventh removal should fail
 	TEST_ASSERT_EQUAL_INT(1, queuePop(q, &j, 0));
+
+	queueDelete(q);
 }
 
 TEST(simple_queue, test_PushEndPopEnd)
@@ -124,6 +130,8 @@ TEST(simple_queue, test_PushEndPopEnd)
 		// the removed values should have the correct order
 		TEST_ASSERT_EQUAL_INT(i, j);
 	}
+
+	queueDelete(q);
 }
 
 TEST(simple_queue, test_CircularBehaviour)
@@ -162,6 +170,8 @@ TEST(simple_queue, test_CircularBehaviour)
 		TEST_ASSERT_EQUAL_INT(j, m);
 		TEST_ASSERT_EQUAL_INT(k, n);
 	}
+
+	queueDelete(q);
 }
 
 TEST(simple_queue, test_ResetQueue)
@@ -206,6 +216,8 @@ TEST(simple_queue, test_ResetQueue)
 	TEST_ASSERT_EQUAL_INT(0, value_pop);
 	TEST_ASSERT_EQUAL_INT(10, value_push);
 #endif //__APPLE__
+
+	queueDelete(q);
 }
 
 TEST(simple_queue, test_NrOfWaitingElements)
@@ -244,6 +256,8 @@ TEST(simple_queue, test_NrOfWaitingElements)
 	sem_getvalue(&q->sem_pop->sem, &value);
 	TEST_ASSERT_EQUAL_UINT(0, value);
 #endif //__APPLE__
+
+	queueDelete(q);
 }
 
 TEST(simple_queue, test_ForcePush)
@@ -276,6 +290,8 @@ TEST(simple_queue, test_ForcePush)
 	TEST_ASSERT_EQUAL_INT(0, queuePop(q, &j, 0));
 	// the removed value should have the forced value
 	TEST_ASSERT_EQUAL_INT(42, j);
+
+	queueDelete(q);
 }
 
 // returns difference in ms
@@ -356,6 +372,8 @@ TEST(simple_queue, test_SemaphoreTimingBehaviour)
 	// allow a little deviation due to the overhead
 	TEST_ASSERT_TRUE(ms_diff(&ts1, &ts2) > 1998);
 	TEST_ASSERT_TRUE(ms_diff(&ts1, &ts2) < 2000 + MAX_DELAY_INCREASE_MS);
+
+	queueDelete(q);
 }
 
 TEST_GROUP_RUNNER(simple_queue)

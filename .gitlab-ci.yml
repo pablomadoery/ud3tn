@@ -130,7 +130,7 @@ unit-test-posix-debug:
     script:
         - bash test/dockerfiles/prepare_for_test.sh . /ud3tn_build TOOLCHAIN=clang sanitize-strict=yes unittest-posix
         - cd /ud3tn_build
-        - ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1 timeout 60 build/posix/testud3tn
+        - ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 timeout 60 build/posix/testud3tn
 
 unit-test-posix-release:
     stage: functional_test
@@ -138,7 +138,7 @@ unit-test-posix-release:
     script:
         - bash test/dockerfiles/prepare_for_test.sh . /ud3tn_build type=release sanitize-strict=yes unittest-posix
         - cd /ud3tn_build
-        - ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1 timeout 60 build/posix/testud3tn
+        - ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 timeout 60 build/posix/testud3tn
 
 unit-test-posix-arm64:
     extends: unit-test-posix-debug
@@ -151,7 +151,9 @@ unit-test-posix-macos:
     tags: ["macos"]
     script:
         - make unittest-posix -j4 sanitize-strict=yes
-        - ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1 gtimeout 60 build/posix/testud3tn
+        # NOTE: ASAN_OPTIONS=detect_leaks=1 is apparently not supported on macOS
+        # See: https://github.com/google/sanitizers/issues/1026
+        - UBSAN_OPTIONS=print_stacktrace=1 gtimeout 60 build/posix/testud3tn
 
 unit-test-posix-freebsd:
     stage: functional_test
@@ -159,7 +161,8 @@ unit-test-posix-freebsd:
     tags: ["freebsd"]
     script:
         - gmake unittest-posix sanitize-strict=yes
-        - ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1 timeout 60 build/posix/testud3tn
+        # NOTE: ASAN_OPTIONS=detect_leaks=1 is apparently not supported on FreeBSD
+        - UBSAN_OPTIONS=print_stacktrace=1 timeout 60 build/posix/testud3tn
 
 integration-test-posix:
     stage: functional_test
