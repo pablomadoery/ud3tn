@@ -171,6 +171,9 @@
 # setting this to zero may lead to dead connections being used for some time.
 #CPPFLAGS += -DCLA_MTCP_CLOSE_AFTER_CONTACT=1
 
+# Use the ION STCP header format (a 32-bit unsigned integer length field).
+#CPPFLAGS += -DCLA_MTCP_ION_STCP_COMPATIBILITY=0
+
 # The size of the chunked-read buffer of the CLA RX task.
 #CPPFLAGS += -DCLA_RX_BUFFER_SIZE=64
 

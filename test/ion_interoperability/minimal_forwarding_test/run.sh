@@ -7,7 +7,7 @@ set -euo pipefail
 # It is recommended to run this script in a Docker image based on the
 # `ion-interop` Dockerfile provided with uD3TN as follows:
 # $ docker run -it -v "$(pwd):/ud3tn" ud3tn-ion-interop:<tag> \
-#   bash -c '/ud3tn/test/ion_interoperability/prepare_for_test.sh /ud3tn /ud3tn_build && cd /ud3tn_build && source /ud3tn_venv/bin/activate && test/ion_interoperability/minimal_forwarding_test/run.sh 7'
+#   bash -c '/ud3tn/test/dockerfiles/prepare_for_test.sh /ud3tn /ud3tn_build && cd /ud3tn_build && source /ud3tn_venv/bin/activate && test/ion_interoperability/minimal_forwarding_test/run.sh 7 dtn'
 
 BP_VERSION=$1
 
