@@ -8,9 +8,12 @@
 #include "ud3tn/report_manager.h"
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+
+#define fallthrough_ok __attribute__ ((fallthrough))
 
 // -------------------------------
 // Administrative Record Generator
@@ -61,8 +64,8 @@ static struct bundle *encapsulate_record(
 
 static struct bundle *generate_record(
 		const struct bundle * const bundle, const struct eid source_eid,
-		const struct eid dest_eid, const bool is_custody_signal,
-		const uint8_t prefix_1, const uint8_t prefix_2,
+		const struct eid dest_eid,
+		const uint8_t status_flags, const uint8_t reason_code,
 		const uint64_t timestamp_ms)
 {
 	if (eid_is_error(source_eid) || eid_is_error(dest_eid))
@@ -86,16 +89,16 @@ static struct bundle *generate_record(
 
 	/* Write record type, flags, prefixes (status flags, reason, ...) */
 	fragment = bundle_is_fragmented(bundle);
-	(*cur++) = (is_custody_signal ? 0x20 : 0x10) | (fragment ? 0x01 : 0x00);
-	(*cur++) = prefix_1;
-	if (is_custody_signal)
-		(*cur++) = prefix_2;
+	(*cur++) = 0x10 | (fragment ? 0x01 : 0x00);  // 0b0001 (status report) | 0b000x (fragment?)
+	(*cur++) = status_flags;
+	(*cur++) = reason_code;
 	/* Write fragment info if present */
 	if (fragment) {
 		cur += sdnv_write_u64(cur, bundle->fragment_offset);
 		cur += sdnv_write_u64(cur, bundle->payload_block->length);
 	}
 	/* Add a "DTN time": 1) TS, 2) Nanoseconds since start of cur. second */
+	/* NOTE this is the only timestamp as we only send a SR with a single status flag */
 	cur += sdnv_write_u64(cur, (timestamp_ms / 1000));
 	cur += sdnv_write_u32(cur, (timestamp_ms % 1000) * 1000); /* "ns" */
 	/* Copy bundle data */
@@ -126,39 +129,26 @@ static struct bundle *generate_record(
 
 
 struct bundle *bundle6_generate_status_report(
-	const struct bundle * const bundle,
-	const struct bundle_status_report *report,
-	const struct eid local_eid,
-	const uint64_t timestamp_s)
+	const struct bundle *const bundle,
+	const enum bundle_status_report_status_flags status,
+	const enum bundle_status_report_reason reason,
+	const struct eid source,
+	const uint64_t status_timestamp_ms)
 {
+	// Enforce that exactly one bit is set
+	if (status != BUNDLE_SR_FLAG_BUNDLE_RECEIVED &&
+	    status != BUNDLE_SR_FLAG_CUSTODY_TRANSFER &&
+	    status != BUNDLE_SR_FLAG_BUNDLE_FORWARDED &&
+	    status != BUNDLE_SR_FLAG_BUNDLE_DELIVERED &&
+	    status != BUNDLE_SR_FLAG_BUNDLE_DELETED)
+		return NULL;
 	return generate_record(
 		bundle,
-		local_eid,
+		source,
 		bundle->report_to,
-		true,
-		(uint8_t)(report->status),
-		(uint8_t)(report->reason),
-		timestamp_s
-	);
-}
-
-
-struct bundle *bundle6_generate_custody_signal(
-	const struct bundle * const bundle,
-	const struct bundle_custody_signal *signal,
-	const struct eid local_eid,
-	const uint64_t timestamp_ms)
-{
-	return generate_record(
-		bundle,
-		local_eid,
-		bundle->current_custodian,
-		false,
-		((uint8_t)(signal->reason) & 0x7F)
-			| ((signal->type == BUNDLE_CS_TYPE_ACCEPTANCE)
-				? 0x80 : 0x00),
-		0,
-		timestamp_ms
+		(uint8_t)status,
+		(uint8_t)reason,
+		status_timestamp_ms
 	);
 }
 
@@ -173,11 +163,18 @@ struct record_parser {
 		RP_EXPECT_TYPE,
 		RP_EXPECT_REPORT_FLAGS,
 		RP_EXPECT_REPORT_REASON,
-		RP_EXPECT_CUSTODY_STATUS,
 		RP_EXPECT_FRAGMENT_OFFSET,
 		RP_EXPECT_FRAGMENT_LENGTH,
-		RP_EXPECT_RECORD_DTN_SECONDS,
-		RP_EXPECT_RECORD_DTN_NANOSECONDS,
+		RP_EXPECT_TIME_RECEPTION_SECONDS,
+		RP_EXPECT_TIME_RECEPTION_NANOSECONDS,
+		RP_EXPECT_TIME_CUSTODY_SECONDS,
+		RP_EXPECT_TIME_CUSTODY_NANOSECONDS,
+		RP_EXPECT_TIME_FORWARD_SECONDS,
+		RP_EXPECT_TIME_FORWARD_NANOSECONDS,
+		RP_EXPECT_TIME_DELIVERY_SECONDS,
+		RP_EXPECT_TIME_DELIVERY_NANOSECONDS,
+		RP_EXPECT_TIME_DELETION_SECONDS,
+		RP_EXPECT_TIME_DELETION_NANOSECONDS,
 		RP_EXPECT_BUNDLE_CREATION_TIMESTAMP,
 		RP_EXPECT_BUNDLE_CREATION_SEQUENCE,
 		RP_EXPECT_BUNDLE_SOURCE_LENGTH,
@@ -185,6 +182,9 @@ struct record_parser {
 	} stage;
 	struct sdnv_state sdnv_state;
 	struct bundle_administrative_record *record;
+	uint64_t event_timestamp_s;
+	uint32_t event_nanoseconds;
+	uint64_t *event_target_ms;
 	uint16_t record_bundle_source_str_length;
 	char *record_bundle_source_str;
 	uint16_t current_index, bytes_remaining;
@@ -194,18 +194,12 @@ static enum ud3tn_result record_parser_init(struct record_parser *parser)
 {
 	parser->status = PARSER_STATUS_GOOD;
 	parser->stage = RP_EXPECT_TYPE;
-	parser->record = malloc(sizeof(struct bundle_administrative_record));
+	parser->record = init_administrative_record();
 	if (parser->record == NULL)
 		return UD3TN_FAIL;
-	parser->record->status_report = NULL;
-	parser->record->custody_signal = NULL;
-	parser->record->fragment_offset = 0;
-	parser->record->fragment_length = 0;
-	parser->record->event_timestamp = 0;
-	parser->record->event_nanoseconds = 0;
-	parser->record->bundle_creation_timestamp_ms = 0;
-	parser->record->bundle_sequence_number = 0;
-	parser->record->bundle_source_eid = eid_get_null();
+	parser->event_timestamp_s = 0;
+	parser->event_nanoseconds = 0;
+	parser->event_target_ms = NULL;
 	parser->record_bundle_source_str = NULL;
 	parser->record_bundle_source_str_length = 0;
 	return UD3TN_OK;
@@ -234,6 +228,24 @@ static int record_parser_wait_for_sdnv(
 	return 0;
 }
 
+static int record_parser_wait_for_timestamp_ns(
+	struct record_parser *parser, enum record_parser_stage next)
+{
+	const int res = record_parser_wait_for_sdnv(parser, next);
+
+	// Finished reading both parts of the timestamp -> transfer to SR as ms and reset.
+	if (res) {
+		*parser->event_target_ms = (
+			parser->event_timestamp_s * 1000 +
+			(parser->event_nanoseconds / 1000)
+		);
+		parser->event_timestamp_s = 0;
+		parser->event_nanoseconds = 0;
+	}
+
+	return res;
+}
+
 static void record_parser_read_byte(struct record_parser *parser, uint8_t byte)
 {
 	switch (parser->stage) {
@@ -241,19 +253,11 @@ static void record_parser_read_byte(struct record_parser *parser, uint8_t byte)
 		parser->record->type = (byte >> 4) & 0x0F;
 		parser->record->flags = byte & 0x0F;
 		if (parser->record->type == BUNDLE_AR_STATUS_REPORT) {
-			parser->record->status_report =
-				(struct bundle_status_report *)malloc(
-				sizeof(struct bundle_status_report));
-			record_parser_next(
-				parser, RP_EXPECT_REPORT_FLAGS);
-		} else if (parser->record->type
-			== BUNDLE_AR_CUSTODY_SIGNAL
-		) {
-			parser->record->custody_signal =
-				(struct bundle_custody_signal *)malloc(
-				sizeof(struct bundle_custody_signal));
-			record_parser_next(
-				parser, RP_EXPECT_CUSTODY_STATUS);
+			parser->record->status_report = init_status_report();
+			if (!parser->record->status_report)
+				parser->status = PARSER_STATUS_ERROR;
+			else
+				record_parser_next(parser, RP_EXPECT_REPORT_FLAGS);
 		} else {
 			/* Can't parse other types */
 			parser->status = PARSER_STATUS_ERROR;
@@ -272,22 +276,7 @@ static void record_parser_read_byte(struct record_parser *parser, uint8_t byte)
 				RP_EXPECT_FRAGMENT_OFFSET);
 		} else {
 			record_parser_next(parser,
-				RP_EXPECT_RECORD_DTN_SECONDS);
-		}
-		break;
-	case RP_EXPECT_CUSTODY_STATUS:
-		parser->record->custody_signal->type = (byte >> 7)
-			? BUNDLE_CS_TYPE_ACCEPTANCE
-			: BUNDLE_CS_TYPE_REFUSAL;
-		parser->record->custody_signal->reason = byte & 0x7F;
-		if (HAS_FLAG(parser->record->flags,
-				BUNDLE_AR_FLAG_FRAGMENT)
-		) {
-			record_parser_next(parser,
-				RP_EXPECT_FRAGMENT_OFFSET);
-		} else {
-			record_parser_next(parser,
-				RP_EXPECT_RECORD_DTN_SECONDS);
+				RP_EXPECT_TIME_RECEPTION_SECONDS);
 		}
 		break;
 	case RP_EXPECT_FRAGMENT_OFFSET:
@@ -300,20 +289,118 @@ static void record_parser_read_byte(struct record_parser *parser, uint8_t byte)
 		sdnv_read_u64(&parser->sdnv_state,
 			&parser->record->fragment_length, byte);
 		record_parser_wait_for_sdnv(
-			parser, RP_EXPECT_RECORD_DTN_SECONDS);
+			parser, RP_EXPECT_TIME_RECEPTION_SECONDS);
 		break;
-	case RP_EXPECT_RECORD_DTN_SECONDS:
-		sdnv_read_u64(&parser->sdnv_state,
-			&parser->record->event_timestamp, byte);
-		record_parser_wait_for_sdnv(
-			parser, RP_EXPECT_RECORD_DTN_NANOSECONDS);
-		break;
-	case RP_EXPECT_RECORD_DTN_NANOSECONDS:
-		sdnv_read_u32(&parser->sdnv_state,
-			&parser->record->event_nanoseconds, byte);
-		record_parser_wait_for_sdnv(
-			parser, RP_EXPECT_BUNDLE_CREATION_TIMESTAMP);
-		break;
+	case RP_EXPECT_TIME_RECEPTION_SECONDS:
+		if (HAS_FLAG(parser->record->status_report->status,
+			     BUNDLE_SR_FLAG_BUNDLE_RECEIVED)) {
+			parser->event_target_ms =
+				&parser->record->status_report->bundle_received_time;
+			sdnv_read_u64(&parser->sdnv_state,
+				&parser->event_timestamp_s, byte);
+			record_parser_wait_for_sdnv(
+				parser, RP_EXPECT_TIME_RECEPTION_NANOSECONDS);
+			break;
+		}
+		fallthrough_ok;
+	case RP_EXPECT_TIME_RECEPTION_NANOSECONDS:
+		if (HAS_FLAG(parser->record->status_report->status,
+			     BUNDLE_SR_FLAG_BUNDLE_RECEIVED)) {
+			sdnv_read_u32(&parser->sdnv_state,
+				&parser->event_nanoseconds, byte);
+			record_parser_wait_for_timestamp_ns(
+				parser, RP_EXPECT_TIME_CUSTODY_SECONDS);
+			break;
+		}
+		fallthrough_ok;
+	case RP_EXPECT_TIME_CUSTODY_SECONDS:
+		if (HAS_FLAG(parser->record->status_report->status,
+			     BUNDLE_SR_FLAG_CUSTODY_TRANSFER)) {
+			parser->event_target_ms =
+				&parser->record->status_report->bundle_custody_accepted_time;
+			sdnv_read_u64(&parser->sdnv_state,
+				&parser->event_timestamp_s, byte);
+			record_parser_wait_for_sdnv(
+				parser, RP_EXPECT_TIME_CUSTODY_NANOSECONDS);
+			break;
+		}
+		fallthrough_ok;
+	case RP_EXPECT_TIME_CUSTODY_NANOSECONDS:
+		if (HAS_FLAG(parser->record->status_report->status,
+			     BUNDLE_SR_FLAG_CUSTODY_TRANSFER)) {
+			sdnv_read_u32(&parser->sdnv_state,
+				&parser->event_nanoseconds, byte);
+			record_parser_wait_for_timestamp_ns(
+				parser, RP_EXPECT_TIME_FORWARD_SECONDS);
+			break;
+		}
+		fallthrough_ok;
+	case RP_EXPECT_TIME_FORWARD_SECONDS:
+		if (HAS_FLAG(parser->record->status_report->status,
+			     BUNDLE_SR_FLAG_BUNDLE_FORWARDED)) {
+			parser->event_target_ms =
+				&parser->record->status_report->bundle_forwarded_time;
+			sdnv_read_u64(&parser->sdnv_state,
+				&parser->event_timestamp_s, byte);
+			record_parser_wait_for_sdnv(
+				parser, RP_EXPECT_TIME_FORWARD_NANOSECONDS);
+			break;
+		}
+		fallthrough_ok;
+	case RP_EXPECT_TIME_FORWARD_NANOSECONDS:
+		if (HAS_FLAG(parser->record->status_report->status,
+			     BUNDLE_SR_FLAG_BUNDLE_FORWARDED)) {
+			sdnv_read_u32(&parser->sdnv_state,
+				&parser->event_nanoseconds, byte);
+			record_parser_wait_for_timestamp_ns(
+				parser, RP_EXPECT_TIME_DELIVERY_SECONDS);
+			break;
+		}
+		fallthrough_ok;
+	case RP_EXPECT_TIME_DELIVERY_SECONDS:
+		if (HAS_FLAG(parser->record->status_report->status,
+			     BUNDLE_SR_FLAG_BUNDLE_DELIVERED)) {
+			parser->event_target_ms =
+				&parser->record->status_report->bundle_delivered_time;
+			sdnv_read_u64(&parser->sdnv_state,
+				&parser->event_timestamp_s, byte);
+			record_parser_wait_for_sdnv(
+				parser, RP_EXPECT_TIME_DELIVERY_NANOSECONDS);
+			break;
+		}
+		fallthrough_ok;
+	case RP_EXPECT_TIME_DELIVERY_NANOSECONDS:
+		if (HAS_FLAG(parser->record->status_report->status,
+			     BUNDLE_SR_FLAG_BUNDLE_DELIVERED)) {
+			sdnv_read_u32(&parser->sdnv_state,
+				&parser->event_nanoseconds, byte);
+			record_parser_wait_for_timestamp_ns(
+				parser, RP_EXPECT_TIME_DELETION_SECONDS);
+			break;
+		}
+		fallthrough_ok;
+	case RP_EXPECT_TIME_DELETION_SECONDS:
+		if (HAS_FLAG(parser->record->status_report->status,
+			     BUNDLE_SR_FLAG_BUNDLE_DELETED)) {
+			parser->event_target_ms =
+				&parser->record->status_report->bundle_deleted_time;
+			sdnv_read_u64(&parser->sdnv_state,
+				&parser->event_timestamp_s, byte);
+			record_parser_wait_for_sdnv(
+				parser, RP_EXPECT_TIME_DELETION_NANOSECONDS);
+			break;
+		}
+		fallthrough_ok;
+	case RP_EXPECT_TIME_DELETION_NANOSECONDS:
+		if (HAS_FLAG(parser->record->status_report->status,
+			     BUNDLE_SR_FLAG_BUNDLE_DELETED)) {
+			sdnv_read_u32(&parser->sdnv_state,
+				&parser->event_nanoseconds, byte);
+			record_parser_wait_for_timestamp_ns(
+				parser, RP_EXPECT_BUNDLE_CREATION_TIMESTAMP);
+			break;
+		}
+		fallthrough_ok;
 	case RP_EXPECT_BUNDLE_CREATION_TIMESTAMP:
 		sdnv_read_u64(&parser->sdnv_state,
 			&parser->record->bundle_creation_timestamp_ms,

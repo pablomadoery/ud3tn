@@ -35,7 +35,6 @@ enum bundle_proc_flags {
 	// RFC 5050 and BPv7 Reports
 	BUNDLE_FLAG_REPORT_STATUS_TIME            = 0x000040,
 	BUNDLE_FLAG_REPORT_RECEPTION              = 0x004000,
-	// This flag is called "report custody acceptance" in RFC 5050
 	BUNDLE_FLAG_REPORT_FORWARDING             = 0x010000,
 	BUNDLE_FLAG_REPORT_DELIVERY               = 0x020000,
 	BUNDLE_FLAG_REPORT_DELETION               = 0x040000,
@@ -237,6 +236,8 @@ struct bundle_unique_identifier {
 #endif // BIBE_AR_TYPE_CODE
 
 enum bundle_administrative_record_type {
+	// unknown type
+	BUNDLE_AR_UNKNOWN = 0,
 	// administrative record is a status report
 	BUNDLE_AR_STATUS_REPORT  = 1,
 	// administrative record is a custody signal
@@ -294,6 +295,8 @@ struct bundle_status_report {
 	uint64_t bundle_forwarded_time;
 	uint64_t bundle_delivered_time;
 	uint64_t bundle_deleted_time;
+	// BPv6
+	uint64_t bundle_custody_accepted_time;
 
 	enum bundle_status_report_reason reason;
 
@@ -334,45 +337,6 @@ struct bibe_protocol_data_unit {
 	//     "struct bundle_administrative_record".
 };
 
-enum bundle_custody_signal_reason {
-	BUNDLE_CS_REASON_NO_INFO                 = 0,
-	BUNDLE_CS_REASON_REDUNDANT_RECEPTION     = 3,
-	BUNDLE_CS_REASON_DEPLETED_STORAGE        = 4,
-	BUNDLE_CS_REASON_DEST_EID_UNINTELLIGIBLE = 5,
-	BUNDLE_CS_REASON_NO_KNOWN_ROUTE          = 6,
-	BUNDLE_CS_REASON_NO_TIMELY_CONTACT       = 7,
-	BUNDLE_CS_REASON_BLOCK_UNINTELLIGIBLE    = 8,
-};
-
-/**
- * Custody Signal Types
- */
-enum bundle_custody_signal_type {
-	// Reporting node accepted custody of the bundle
-	BUNDLE_CS_TYPE_ACCEPTANCE = 0,
-
-	// Reporting node refused custody of the bundle
-	BUNDLE_CS_TYPE_REFUSAL    = 1,
-};
-
-struct bundle_custody_signal {
-	// RFC 5050
-	// --------
-	//
-	// The "custody transfer succeeded" field is expressed in the type.
-	//
-	//     custody_transfer_succeeded = (type == BUNDLE_CS_TYPE_ACCEPTANCE)
-	//
-	enum bundle_custody_signal_type type;
-
-	// Additional information
-	// ----------------------
-	//
-	// RFC 5050: always present
-	// BPv7-bis: never present
-	enum bundle_custody_signal_reason reason;
-};
-
 struct bundle_administrative_record {
 	enum bundle_administrative_record_type type;
 	enum bundle_administrative_record_flags flags;
@@ -381,23 +345,15 @@ struct bundle_administrative_record {
 	const uint8_t *start_of_record_ptr;
 
 	struct bundle_status_report *status_report;
-	struct bundle_custody_signal *custody_signal;
 	struct bibe_protocol_data_unit *bpdu;
 
 	uint64_t fragment_offset;
 	uint64_t fragment_length;
-	uint64_t event_timestamp;
-	uint32_t event_nanoseconds;
 
 	uint64_t bundle_creation_timestamp_ms;
 	uint64_t bundle_sequence_number;
 
 	struct eid bundle_source_eid;
-};
-
-struct bundle_list {
-	struct bundle *data;
-	struct bundle_list *next;
 };
 
 enum bundle_routing_priority {
@@ -495,9 +451,6 @@ size_t bundle_get_serialized_size(struct bundle *bundle);
 size_t bundle_get_first_fragment_min_size(struct bundle *bundle);
 size_t bundle_get_mid_fragment_min_size(struct bundle *bundle);
 size_t bundle_get_last_fragment_min_size(struct bundle *bundle);
-
-struct bundle_list *bundle_list_entry_create(struct bundle *bundle);
-struct bundle_list *bundle_list_entry_free(struct bundle_list *entry);
 
 struct bundle_block *bundle_block_create(enum bundle_block_type t);
 struct bundle_block_list *bundle_block_entry_create(struct bundle_block *b);

@@ -36,6 +36,19 @@ enum bundle_handling_result {
 	BUNDLE_HRESULT_BLOCK_DISCARDED,
 };
 
+enum bundle_delivery_result {
+	BUNDLE_DRESULT_DELIVERED = 0,
+	BUNDLE_DRESULT_DELETE_NO_MEMORY,
+	BUNDLE_DRESULT_DELETE_NO_RECEIVER,
+	BUNDLE_DRESULT_DISCARD_INVALID,
+	BUNDLE_DRESULT_DISCARD_ALREADY_DELIVERED,
+	// In any of these cases, the original bundle may not be touched anymore. There are no
+	// reports to be sent if reassembly is pending. If reassembly succeeded, the reassembled
+	// bundle is returned.
+	BUNDLE_DRESULT_REASSEMBLY_PENDING,
+	BUNDLE_DRESULT_REASSEMBLY_SUCCEEDED,
+};
+
 struct bp_context {
 	struct agent_manager *agent_manager;
 	const struct eid local_admin_endpoint;
@@ -74,10 +87,9 @@ static bool send_fib_to_agent(
 	const struct fib_entry *entry,
 	const struct fib_link *link);
 
+// NOTE: For bundle_dispatch, `ctx` is `const` if `frag_support == false`
 static enum ud3tn_result bundle_dispatch(
-	struct bp_context *const ctx, struct bundle *bundle);
-static enum ud3tn_result bundle_dispatch_no_reassembly(
-	const struct bp_context *const ctx, struct bundle *bundle);
+	struct bp_context *const ctx, struct bundle *bundle, const bool frag_support);
 static bool bundle_endpoint_is_local(
 	const struct bp_context *const ctx, const struct bundle *bundle);
 static enum ud3tn_result bundle_forward(
@@ -100,19 +112,16 @@ static enum bundle_handling_result handle_unknown_block_flags(
 	const struct bp_context *const ctx,
 	const struct bundle *bundle, enum bundle_block_flags flags);
 static void bundle_deliver_local(
-	struct bp_context *const ctx, struct bundle *bundle);
-static void bundle_deliver_local_direct(
-	const struct bp_context *const ctx, struct bundle *bundle);
-static void bundle_attempt_reassembly(
-	struct bp_context *const ctx, struct bundle *bundle, const char *agent_id);
-static void bundle_deliver_adu(
+	struct bp_context *const ctx, struct bundle *bundle, const bool frag_support);
+static enum bundle_delivery_result bundle_attempt_reassembly(
+	struct bp_context *const ctx, struct bundle *bundle,
+	struct bundle **defragmented_bundle);
+static enum bundle_delivery_result bundle_deliver_adu(
 	const struct bp_context *const ctx, struct bundle_adu adu, const char *agent_id);
 static void bundle_delete(
 	const struct bp_context *const ctx,
 	struct bundle *bundle, enum bundle_status_report_reason reason);
 static void bundle_discard(struct bundle *bundle);
-static void bundle_handle_custody_signal(
-	struct bundle_administrative_record *signal);
 static bool hop_count_validation(struct bundle *bundle);
 static bool bundle_record_add_and_check_known(
 	struct bp_context *const ctx, const struct bundle *bundle);
@@ -347,7 +356,7 @@ static inline void handle_signal(
 		break;
 	case BP_SIGNAL_BUNDLE_LOCAL_DISPATCH:
 		bundle = signal.bundle;
-		bundle_dispatch(ctx, bundle);
+		bundle_dispatch(ctx, bundle, true);
 		break;
 	case BP_SIGNAL_AGENT_REGISTER:
 		aaps = signal.agent_manager_params;
@@ -731,7 +740,7 @@ static bool send_fib_to_agent(void *context, const char *node_id,
 
 /* 5.3 */
 static enum ud3tn_result bundle_dispatch(
-	struct bp_context *const ctx, struct bundle *bundle)
+	struct bp_context *const ctx, struct bundle *bundle, const bool frag_support)
 {
 	LOGF_DEBUG(
 		"BundleProcessor: Dispatching bundle %p (from = \"%s\", to = \"%s\")",
@@ -741,25 +750,7 @@ static enum ud3tn_result bundle_dispatch(
 	);
 	/* 5.3-1 */
 	if (bundle_endpoint_is_local(ctx, bundle)) {
-		bundle_deliver_local(ctx, bundle);
-		return UD3TN_OK;
-	}
-	/* 5.3-2 */
-	return bundle_forward(ctx, bundle);
-}
-
-static enum ud3tn_result bundle_dispatch_no_reassembly(
-	const struct bp_context *const ctx, struct bundle *bundle)
-{
-	LOGF_DEBUG(
-		"BundleProcessor: Dispatching bundle %p (from = \"%s\", to = \"%s\")",
-		bundle,
-		bundle->source_str,
-		bundle->destination_str
-	);
-	/* 5.3-1 */
-	if (bundle_endpoint_is_local(ctx, bundle)) {
-		bundle_deliver_local_direct(ctx, bundle);
+		bundle_deliver_local(ctx, bundle, frag_support);
 		return UD3TN_OK;
 	}
 	/* 5.3-2 */
@@ -769,7 +760,7 @@ static enum ud3tn_result bundle_dispatch_no_reassembly(
 enum ud3tn_result bundle_processor_bundle_dispatch(
 	void *bp_context, struct bundle *bundle)
 {
-	return bundle_dispatch(bp_context, bundle);
+	return bundle_dispatch(bp_context, bundle, true);
 }
 
 /* 5.3-1 */
@@ -915,7 +906,7 @@ static void bundle_forwarding_contraindicated(
 {
 	/* 5.4.1-1: For now, we declare forwarding failure everytime */
 	bundle_forwarding_failed(ctx, bundle, reason);
-	/* 5.4.1-2 (a): At the moment, custody transfer is declared as failed */
+	/* 5.4.1-2 (a): Custody transfer is always declared as failed by uD3TN */
 	/* 5.4.1-2 (b): Will not be handled */
 }
 
@@ -1014,11 +1005,10 @@ static void bundle_receive(struct bp_context *const ctx, struct bundle *bundle)
 			e = &(*e)->next;
 	}
 
-	/* NOTE: Test for custody acceptance here. */
-	/* NOTE: We never accept custody, we do not have persistent storage. */
+	/* NOTE: We never accept BPv6 custody. */
 
 	/* 5.6-5 */
-	bundle_dispatch(ctx, bundle);
+	bundle_dispatch(ctx, bundle, true);
 }
 
 static bool block_type_can_be_processed(
@@ -1062,29 +1052,42 @@ static enum bundle_handling_result handle_unknown_block_flags(
 
 /* 5.7 */
 static void bundle_deliver_local(
-	struct bp_context *const ctx, struct bundle *bundle)
+	struct bp_context *const ctx, struct bundle *bundle, const bool frag_support)
 {
 	bundle_rem_rc(bundle, BUNDLE_RET_CONSTRAINT_DISPATCH_PENDING, 0);
 
 	/* Check and record knowledge of bundle */
 	if (bundle_record_add_and_check_known(ctx, bundle)) {
 		LOGF_DEBUG(
-			"BundleProcessor: Bundle %p was already delivered, dropping.",
+			"BundleProcessor: Bundle %p was already delivered, discarding silently.",
 			bundle
 		);
-		// NOTE: We cannot have custody as the CM checks for duplicates
 		bundle_discard(bundle);
 		return;
 	}
 
-	/* Report successful delivery, if applicable */
-	if (HAS_FLAG(bundle->proc_flags, BUNDLE_FLAG_REPORT_DELIVERY)) {
-		send_status_report(
-			ctx,
-			bundle,
-			BUNDLE_SR_FLAG_BUNDLE_DELIVERED,
-			BUNDLE_SR_REASON_NO_INFO
-		);
+	enum bundle_delivery_result result_code;
+
+	if (HAS_FLAG(bundle->proc_flags, BUNDLE_FLAG_IS_FRAGMENT)) {
+		if (!frag_support) {
+			LOGF_DEBUG(
+				"BundleProcessor: Bundle %p is a fragment, but this is unexpected - discarding silently.",
+				bundle
+			);
+			bundle_discard(bundle);
+			return;
+		}
+		bundle_add_rc(bundle, BUNDLE_RET_CONSTRAINT_REASSEMBLY_PENDING);
+
+		struct bundle *reassembly_result = NULL;
+
+		result_code = bundle_attempt_reassembly(ctx, bundle, &reassembly_result);
+		if (result_code == BUNDLE_DRESULT_REASSEMBLY_PENDING)
+			return; // bundle accepted -- now pending -- do nothing further
+		else if (result_code == BUNDLE_DRESULT_REASSEMBLY_SUCCEEDED)
+			bundle = reassembly_result; // replace bundle and continue delivery
+		else
+			goto result_code_handler;
 	}
 
 	char *const agent_id = eid_get_agent_id_str(bundle->destination);
@@ -1097,55 +1100,47 @@ static void bundle_deliver_local(
 			bundle->source_str,
 			bundle->destination_str
 		);
-		bundle_delete(
-			ctx,
-			bundle,
-			BUNDLE_SR_REASON_DEST_EID_UNINTELLIGIBLE
-		);
-		return;
-	}
-
-	if (HAS_FLAG(bundle->proc_flags, BUNDLE_FLAG_IS_FRAGMENT)) {
-		bundle_add_rc(bundle, BUNDLE_RET_CONSTRAINT_REASSEMBLY_PENDING);
-		bundle_attempt_reassembly(ctx, bundle, agent_id);
-	} else {
-		struct bundle_adu adu = bundle_to_adu(bundle);
-
-		bundle_discard(bundle);
-		bundle_deliver_adu(ctx, adu, agent_id);
-	}
-	free(agent_id);
-}
-static void bundle_deliver_local_direct(
-	const struct bp_context *const ctx, struct bundle *bundle)
-{
-	bundle_rem_rc(bundle, BUNDLE_RET_CONSTRAINT_DISPATCH_PENDING, 0);
-
-	// This function is for internal use and does not support fragments.
-	ASSERT(!HAS_FLAG(bundle->proc_flags, BUNDLE_FLAG_IS_FRAGMENT));
-
-	char *const agent_id = eid_get_agent_id_str(bundle->destination);
-
-	if (agent_id == NULL) {
-		// If we have no agent to deliver it to, drop it.
-		LOGF_DEBUG(
-			"BundleProcessor: Received bundle not destined for any registered EID (from = \"%s\", to = \"%s\"), dropping.",
-			bundle->source_str,
-			bundle->destination_str
-		);
-		bundle_delete(
-			ctx,
-			bundle,
-			BUNDLE_SR_REASON_DEST_EID_UNINTELLIGIBLE
-		);
-		return;
+		result_code = BUNDLE_DRESULT_DELETE_NO_RECEIVER;
+		goto result_code_handler;
 	}
 
 	struct bundle_adu adu = bundle_to_adu(bundle);
 
-	bundle_discard(bundle);
-	bundle_deliver_adu(ctx, adu, agent_id);
+	result_code = bundle_deliver_adu(ctx, adu, agent_id);
 	free(agent_id);
+
+result_code_handler:
+	switch (result_code) {
+	default:
+		LOGF_ERROR(
+			"BundleProcessor: Result code %d invalid here, aborting.",
+			result_code
+		);
+		ASSERT(false);
+		bundle_discard(bundle);
+		break;
+	case BUNDLE_DRESULT_DELIVERED:
+		if (HAS_FLAG(bundle->proc_flags, BUNDLE_FLAG_REPORT_DELIVERY)) {
+			send_status_report(
+				ctx,
+				bundle,
+				BUNDLE_SR_FLAG_BUNDLE_DELIVERED,
+				BUNDLE_SR_REASON_NO_INFO
+			);
+		}
+		bundle_discard(bundle);
+		break;
+	case BUNDLE_DRESULT_DELETE_NO_MEMORY:
+		bundle_delete(ctx, bundle, BUNDLE_SR_REASON_DEPLETED_STORAGE);
+		break;
+	case BUNDLE_DRESULT_DELETE_NO_RECEIVER:
+		bundle_delete(ctx, bundle, BUNDLE_SR_REASON_DEST_EID_UNINTELLIGIBLE);
+		break;
+	case BUNDLE_DRESULT_DISCARD_INVALID:
+	case BUNDLE_DRESULT_DISCARD_ALREADY_DELIVERED:
+		bundle_discard(bundle);
+		break;
+	}
 }
 
 static bool may_reassemble(const struct bundle *b1, const struct bundle *b2)
@@ -1157,8 +1152,7 @@ static bool may_reassemble(const struct bundle *b1, const struct bundle *b2)
 	);
 }
 
-static void add_to_reassembly_bundle_list(
-	const struct bp_context *const ctx,
+static bool add_to_reassembly_bundle_list(
 	struct reassembly_list *item,
 	struct bundle *bundle)
 {
@@ -1173,24 +1167,26 @@ static void add_to_reassembly_bundle_list(
 		cur_entry = &(*cur_entry)->next;
 	}
 
-	struct reassembly_bundle_list *new_entry = malloc(
+	struct reassembly_bundle_list *const new_entry = malloc(
 		sizeof(struct reassembly_bundle_list)
 	);
+
 	if (!new_entry) {
 		LOGF_WARN(
 			"BundleProcessor: Deleting bundle %p: Cannot store in reassembly list.",
 			bundle
 		);
-		bundle_delete(ctx, bundle, BUNDLE_SR_REASON_DEPLETED_STORAGE);
-		return;
+		return false;
 	}
 	new_entry->bundle = bundle;
 	new_entry->next = *cur_entry;
 	*cur_entry = new_entry;
+	return true;
 }
 
-static void try_reassemble(
-	struct bp_context *const ctx, struct reassembly_list **slot, const char *const agent_id)
+static enum bundle_delivery_result try_reassemble(
+	struct bp_context *const ctx, struct reassembly_list **slot,
+	struct bundle **defragmented_bundle)
 {
 	struct reassembly_list *const e = *slot;
 	struct reassembly_bundle_list *eb;
@@ -1212,31 +1208,27 @@ static void try_reassemble(
 		);
 		if (b->fragment_offset > pos_in_bundle) {
 			LOG_DEBUG("BundleProcessor: Reassembly not possible, gap detected.");
-			return; // cannot reassemble, has gaps
+			return BUNDLE_DRESULT_REASSEMBLY_PENDING; // cannot reassemble, has gaps
 		}
 		pos_in_bundle = b->fragment_offset + b->payload_block->length;
 		if (pos_in_bundle >= b->total_adu_length)
 			break; // can reassemble
 	}
 	if (!eb)
-		return;
+		return BUNDLE_DRESULT_REASSEMBLY_PENDING;
 	LOG_DEBUG("BundleProcessor: Reassembling bundle!");
 
 	// Reassemble by memcpy
-	b = e->bundle_list->bundle;
-	const size_t adu_length = b->total_adu_length;
+	const size_t adu_length = e->bundle_list->bundle->total_adu_length;
 	uint8_t *const payload = malloc(adu_length);
 	bool added_as_known = false;
 
 	if (!payload) {
 		LOG_WARN("BundleProcessor: Cannot allocate reassembly buffer!");
-		return; // currently not enough memory to reassemble
+		return BUNDLE_DRESULT_REASSEMBLY_PENDING; // currently not enough memory
 	}
 
-	struct bundle_adu adu = bundle_adu_init(b);
-
-	adu.payload = payload;
-	adu.length = adu_length;
+	struct bundle *const first_fragment = e->bundle_list->bundle;
 
 	pos_in_bundle = 0;
 	for (eb = e->bundle_list; eb; eb = eb->next) {
@@ -1265,7 +1257,8 @@ static void try_reassemble(
 		}
 
 		bundle_rem_rc(b, BUNDLE_RET_CONSTRAINT_REASSEMBLY_PENDING, 0);
-		bundle_discard(b);
+		if (b != first_fragment)
+			bundle_discard(b);
 	}
 
 	// Delete slot
@@ -1277,12 +1270,21 @@ static void try_reassemble(
 	}
 	free(e);
 
-	// Deliver ADU
-	bundle_deliver_adu(ctx, adu, agent_id);
+	// Replace payload of first fragment and "defragment" it
+	free(first_fragment->payload_block->data);
+	first_fragment->payload_block->data = payload;
+	first_fragment->payload_block->length = adu_length;
+	first_fragment->fragment_offset = 0;
+	first_fragment->total_adu_length = 0;
+	first_fragment->proc_flags &= ~BUNDLE_FLAG_IS_FRAGMENT;
+	*defragmented_bundle = first_fragment;
+
+	return BUNDLE_DRESULT_REASSEMBLY_SUCCEEDED;
 }
 
-static void bundle_attempt_reassembly(
-	struct bp_context *const ctx, struct bundle *bundle, const char *const agent_id)
+static enum bundle_delivery_result bundle_attempt_reassembly(
+	struct bp_context *const ctx, struct bundle *bundle,
+	struct bundle **defragmented_bundle)
 {
 	struct reassembly_list **r_list_e = &ctx->reassembly_list;
 
@@ -1297,7 +1299,7 @@ static void bundle_attempt_reassembly(
 			BUNDLE_RET_CONSTRAINT_REASSEMBLY_PENDING,
 			0
 		);
-		bundle_discard(bundle);
+		return BUNDLE_DRESULT_DISCARD_ALREADY_DELIVERED;
 	}
 
 	// Find bundle
@@ -1309,34 +1311,35 @@ static void bundle_attempt_reassembly(
 				"BundleProcessor: Fragment list for new fragment %p found, updating.",
 				bundle
 			);
-			add_to_reassembly_bundle_list(ctx, e, bundle);
-			try_reassemble(ctx, r_list_e, agent_id);
-			return;
+			if (add_to_reassembly_bundle_list(e, bundle))
+				return try_reassemble(ctx, r_list_e, defragmented_bundle);
+			else
+				return BUNDLE_DRESULT_DELETE_NO_MEMORY;
 		}
 	}
 
 	// Not found, append
-	struct reassembly_list *new_list = malloc(
-		sizeof(struct reassembly_list)
-	);
+	struct reassembly_list *const new_list = malloc(sizeof(struct reassembly_list));
 
 	if (!new_list) {
 		LOGF_WARN(
 			"BundleProcessor: Deleting bundle %p: Cannot create reassembly list.",
 			bundle
 		);
-		bundle_delete(ctx, bundle, BUNDLE_SR_REASON_DEPLETED_STORAGE);
-		return;
+		return BUNDLE_DRESULT_DELETE_NO_MEMORY;
 	}
 	new_list->bundle_list = NULL;
 	new_list->next = NULL;
-	add_to_reassembly_bundle_list(ctx, new_list, bundle);
-	*r_list_e = new_list;
-	try_reassemble(ctx, r_list_e, agent_id);
+	if (add_to_reassembly_bundle_list(new_list, bundle)) {
+		*r_list_e = new_list;
+		return try_reassemble(ctx, r_list_e, defragmented_bundle);
+	}
+	free(new_list);
+	return BUNDLE_DRESULT_DELETE_NO_MEMORY;
 }
 
-static void bundle_deliver_adu(const struct bp_context *const ctx, struct bundle_adu adu,
-			       const char *agent_id)
+static enum bundle_delivery_result bundle_deliver_adu(
+	const struct bp_context *const ctx, struct bundle_adu adu, const char *agent_id)
 {
 	if (HAS_FLAG(adu.proc_flags, BUNDLE_FLAG_ADMINISTRATIVE_RECORD)) {
 
@@ -1347,14 +1350,10 @@ static void bundle_deliver_adu(const struct bp_context *const ctx, struct bundle
 			adu.length
 		);
 
-		if (record != NULL && record->type == BUNDLE_AR_CUSTODY_SIGNAL) {
-			LOGF_DEBUG(
-				"BundleProcessor: Received administrative record of type %u",
-				record->type
-			);
-			bundle_handle_custody_signal(record);
+		if (record == NULL) {
+			LOG_DEBUG("BundleProcessor: Received administrative record we cannot parse, discarding.");
 			bundle_adu_free_members(adu);
-		} else if (record != NULL && record->type == BUNDLE_AR_BPDU) {
+		} else if (record->type == BUNDLE_AR_BPDU) {
 			ASSERT(record->start_of_record_ptr != NULL);
 			ASSERT(record->start_of_record_ptr <
 			       adu.payload + adu.length);
@@ -1387,31 +1386,27 @@ static void bundle_deliver_adu(const struct bp_context *const ctx, struct bundle
 			);
 			adu.type = BUNDLE_ADU_BPDU;
 			forward_to_agent = true;
-		} else if (record != NULL &&
-			   record->type == BUNDLE_AR_STATUS_REPORT) {
+		} else if (record->type == BUNDLE_AR_STATUS_REPORT) {
 			LOG_DEBUG("BundleProcessor: Received valid local status report, attempting delivery to agent.");
 			adu.type = BUNDLE_ADU_STATUS_REPORT;
 			forward_to_agent = true;
-		} else if (record != NULL) {
+		} else {
 			LOGF_DEBUG(
 				"BundleProcessor: Received administrative record of unknown type %u, discarding.",
 				record->type
 			);
 			bundle_adu_free_members(adu);
-		} else {
-			LOG_DEBUG("BundleProcessor: Received administrative record we cannot parse, discarding.");
-			bundle_adu_free_members(adu);
 		}
 
 		free_administrative_record(record);
 		if (!forward_to_agent)
-			return;
+			return BUNDLE_DRESULT_DISCARD_INVALID;
 	}
 
 	if (agent_id == NULL) {
 		LOG_DEBUG("BundleProcessor: Received ADU not destined for any registered EID, dropping.");
 		bundle_adu_free_members(adu);
-		return;
+		return BUNDLE_DRESULT_DELETE_NO_RECEIVER;
 	}
 
 	LOGF_DEBUG(
@@ -1419,11 +1414,11 @@ static void bundle_deliver_adu(const struct bp_context *const ctx, struct bundle
 		agent_id,
 		adu.length
 	);
-	agent_forward(ctx->agent_manager, agent_id, adu, ctx);
-}
+	if (agent_forward(ctx->agent_manager, agent_id, adu, ctx) != AGENT_NO_INVALID)
+		return BUNDLE_DRESULT_DELIVERED;
 
-/* 5.13 (BPv7) */
-/* NOTE: Custody Transfer Deferral would be implemented here. */
+	return BUNDLE_DRESULT_DELETE_NO_RECEIVER;
+}
 
 /* 5.13 (RFC 5050) */
 /* 5.14 (BPv7-bis) */
@@ -1432,8 +1427,6 @@ static void bundle_delete(
 	struct bundle *bundle, enum bundle_status_report_reason reason)
 {
 	bool generate_report = false;
-
-	/* NOTE: If custody was accepted, test this here and report. */
 
 	if (HAS_FLAG(bundle->proc_flags, BUNDLE_FLAG_REPORT_DELETION))
 		generate_report = true;
@@ -1456,14 +1449,6 @@ static void bundle_discard(struct bundle *bundle)
 {
 	LOGF_DEBUG("BundleProcessor: Discarding bundle %p", bundle);
 	bundle_drop(bundle);
-}
-
-/* 6.3 */
-static void bundle_handle_custody_signal(
-	struct bundle_administrative_record *signal)
-{
-	/* NOTE: We never accept custody, we do not have persistent storage. */
-	(void)signal;
 }
 
 /* HELPERS */
@@ -1497,19 +1482,18 @@ static void send_status_report(
 	if (eid_is_error(bundle->report_to) || eid_is_null(bundle->report_to))
 		return;
 
-	struct bundle_status_report report = {
-		.status = status,
-		.reason = reason
-	};
 	struct bundle *b = generate_status_report(
 		bundle,
-		&report,
-		ctx->local_admin_endpoint
+		status,
+		reason,
+		ctx->local_admin_endpoint,
+		hal_time_get_timestamp_ms()
 	);
 
 	if (b != NULL) {
 		bundle_add_rc(b, BUNDLE_RET_CONSTRAINT_DISPATCH_PENDING);
-		if (bundle_dispatch_no_reassembly(ctx, b) != UD3TN_OK)
+		// NOTE that we can remove the const from ctx as we ensure no fragment handling.
+		if (bundle_dispatch((struct bp_context *)ctx, b, false) != UD3TN_OK)
 			LOGF_DEBUG(
 				"BundleProcessor: Failed sending status report for bundle %p.",
 				bundle
@@ -1695,6 +1679,7 @@ static enum ud3tn_result send_bundle(
 		     next_hop, entry->cla_addr);
 		return UD3TN_FAIL;
 	}
+	// NOTE that from now on we have tx_queue.tx_queue_sem, which we need to release.
 
 	const uint64_t cla_mbs_bytes = cla_config->vtable->cla_mbs_get(
 		cla_config
@@ -1711,7 +1696,13 @@ static enum ud3tn_result send_bundle(
 
 	enum ud3tn_result result;
 
-	if (mbs_bytes != 0 && serialized_size_bytes > mbs_bytes) {
+	if (serialized_size_bytes == 0) {
+		LOGF_DEBUG(
+			"BundleProcessor: Cannot determine size of bundle %p (invalid?)",
+			bundle
+		);
+		result = UD3TN_FAIL;
+	} else if (mbs_bytes != 0 && serialized_size_bytes > mbs_bytes) {
 		LOGF_DEBUG(
 			"BundleProcessor: Bundle %p serialized size of %llu byte exceeds maximum bundle size of %llu byte",
 			bundle,

@@ -4,8 +4,6 @@
 #include "ud3tn/parser.h"
 #include "ud3tn/report_manager.h"
 
-#include "platform/hal_time.h"
-
 #include "bundle6/reports.h"
 #include "bundle7/reports.h"
 
@@ -13,54 +11,98 @@
 #include <stdint.h>
 
 
-struct bundle *generate_status_report(
-	const struct bundle * const bundle,
-	const struct bundle_status_report *report,
-	const struct eid local_eid)
+struct bundle_administrative_record *init_administrative_record(void)
 {
-	switch (bundle->protocol_version) {
-	// RFC 5050
-	case 6:
-		return bundle6_generate_status_report(
-			bundle,
-			report,
-			local_eid,
-			hal_time_get_timestamp_ms()
-		);
-	// BPv7-bis
-	case 7:
-		return bundle7_generate_status_report(
-			bundle,
-			report,
-			local_eid,
-			hal_time_get_timestamp_ms()
-		);
-	default:
+	struct bundle_administrative_record *const record = malloc(
+		sizeof(struct bundle_administrative_record)
+	);
+
+	if (!record)
 		return NULL;
-	}
+
+	record->type = BUNDLE_AR_UNKNOWN;
+	record->flags = BUNDLE_AR_FLAG_NONE;
+	record->start_of_record_ptr = NULL;
+	record->status_report = NULL;
+	record->bpdu = NULL;
+
+	record->fragment_offset = 0;
+	record->fragment_length = 0;
+
+	record->bundle_creation_timestamp_ms = 0;
+	record->bundle_sequence_number = 0;
+
+	record->bundle_source_eid = eid_get_null();
+
+	return record;
 }
 
 
-struct bundle_list *generate_custody_signal(
-	const struct bundle * const bundle,
-	const struct bundle_custody_signal *signal,
-	const struct eid local_eid)
+struct bundle_status_report *init_status_report(void)
 {
-	struct bundle *signal_bundle;
+	struct bundle_status_report *const report = malloc(sizeof(struct bundle_status_report));
 
-	switch (bundle->protocol_version) {
-	// RFC 5050
-	case 6:
-		signal_bundle = bundle6_generate_custody_signal(
-				bundle,
-				signal,
-				local_eid,
-				hal_time_get_timestamp_ms()
+	if (!report)
+		return NULL;
+
+	report->status = BUNDLE_SR_FLAG_NONE;
+	report->reason = BUNDLE_SR_REASON_NO_INFO;
+	report->bundle_received_time = 0;
+	report->bundle_forwarded_time = 0;
+	report->bundle_delivered_time = 0;
+	report->bundle_deleted_time = 0;
+	report->bundle_custody_accepted_time = 0;
+
+	return report;
+}
+
+
+struct bundle *generate_status_report(
+	const struct bundle *const bundle,
+	const enum bundle_status_report_status_flags status,
+	const enum bundle_status_report_reason reason,
+	const struct eid source,
+	const uint64_t status_timestamp_ms)
+{
+	if (bundle->protocol_version == 6)
+		return bundle6_generate_status_report(
+			bundle,
+			status,
+			reason,
+			source,
+			status_timestamp_ms
 		);
-		return bundle_list_entry_create(signal_bundle);
+	else if (bundle->protocol_version != 7)
+		return NULL;
+
+	struct bundle_status_report prototype = {
+		.status = status,
+		.reason = reason,
+	};
+
+	switch (status) {
+	case BUNDLE_SR_FLAG_BUNDLE_RECEIVED:
+		prototype.bundle_received_time = status_timestamp_ms;
+		break;
+	case BUNDLE_SR_FLAG_BUNDLE_FORWARDED:
+		prototype.bundle_forwarded_time = status_timestamp_ms;
+		break;
+	case BUNDLE_SR_FLAG_BUNDLE_DELIVERED:
+		prototype.bundle_delivered_time = status_timestamp_ms;
+		break;
+	case BUNDLE_SR_FLAG_BUNDLE_DELETED:
+		prototype.bundle_deleted_time = status_timestamp_ms;
+		break;
 	default:
 		return NULL;
 	}
+
+	return bundle7_generate_status_report(
+		bundle,
+		&prototype,
+		source,
+		status_timestamp_ms
+	);
 }
 
 
@@ -84,8 +126,9 @@ struct bundle_administrative_record *parse_administrative_record(
 void free_administrative_record(struct bundle_administrative_record *record)
 {
 	if (record != NULL) {
-		free(record->custody_signal);
 		free(record->status_report);
+		if (record->bpdu != NULL)
+			free(record->bpdu->encapsulated_bundle);
 		free(record->bpdu);
 		eid_free(record->bundle_source_eid);
 		free(record);

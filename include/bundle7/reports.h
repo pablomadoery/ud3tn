@@ -14,17 +14,19 @@
  * "Bundle status report" for the given bundle that can be sent
  * to the Report-To EID.
  *
- * @param bundle Bundle for which the custody signal should be created
- * @param prototype a structure containing the type and reason for the status report to be sent
- *                  (note that this struct is only read, not modified)
+ * @param bundle Bundle for which the status report should be created
+ * @param prototype a structure containing the type, reason, and timestamps for the status report
+ *                  to be sent (note that this struct is only read, not modified)
  * @param source source EID for the status report bundle
- * @param timestamp_ms timestamp for the status report (when it was generated)
+ * @param report_creation_timestamp_ms the DTN time when the SR was generated
+ *
+ * @return a bundle representing the SR, or NULL on error
  */
 struct bundle *bundle7_generate_status_report(
 	const struct bundle *const bundle,
 	const struct bundle_status_report *prototype,
 	const struct eid source,
-	const uint64_t timestamp_ms);
+	uint64_t report_creation_timestamp_ms);
 
 
 /**

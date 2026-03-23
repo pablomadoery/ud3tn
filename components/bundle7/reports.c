@@ -4,7 +4,9 @@
 #include "bundle7/eid.h"
 #include "bundle7/create.h"
 
+#include "ud3tn/bundle.h"
 #include "ud3tn/common.h"
+#include "ud3tn/report_manager.h"
 
 #include "cbor.h"
 
@@ -20,8 +22,7 @@
 
 
 /**
- * Calculates the length of the last 2 or 4 fields of the Administrative
- * Records "Custody Signals" and "Bundle Status Report".
+ * Calculates the length of the last 2 or 4 fields of the "Bundle Status Report".
  *
  * @return number of maximal required bytes for the last fields
  */
@@ -50,8 +51,7 @@ static inline size_t record_get_last_fields_size(const struct bundle *bundle)
 
 
 /**
- * Serializes the last 2 or 4 fields of the Administrative Records
- * "Custody Signals" and "Bundle Status Report":
+ * Serializes the last 2 or 4 fields of the "Bundle Status Report":
  *
  *  - Source EID
  *  - Creation Timestamp
@@ -99,8 +99,8 @@ static CborError serialize_last_fields(const struct bundle *bundle,
  *         + bytes for the last fields
  */
 static void serialize_status_info(
-	const struct bundle *bundle,
 	const struct bundle_status_report *report,
+	const bool serialize_status_time,
 	CborEncoder *encoder,
 	enum bundle_status_report_status_flags flag)
 {
@@ -109,7 +109,7 @@ static void serialize_status_info(
 	// Set assertion "true"
 	if (HAS_FLAG(report->status, flag)) {
 		// Times are reported
-		if (HAS_FLAG(bundle->proc_flags, BUNDLE_FLAG_REPORT_STATUS_TIME)) {
+		if (serialize_status_time) {
 			cbor_encoder_create_array(encoder, &recursed, 2);
 			cbor_encode_boolean(&recursed, true);
 
@@ -175,16 +175,18 @@ struct bundle *bundle7_generate_status_report(
 	//
 	// + size of last fields
 	//
-	const size_t payload_size = 49 + last_fields_size;
+	const size_t max_payload_size = 49 + last_fields_size;
+	const bool serialize_status_time = HAS_FLAG(
+		bundle->proc_flags, BUNDLE_FLAG_REPORT_STATUS_TIME);
 
 	if (last_fields_size == 0)
 		return NULL;
 
-	payload = malloc(payload_size);
+	payload = malloc(max_payload_size);
 	if (payload == NULL)
 		return NULL;
 
-	cbor_encoder_init(&container, payload, payload_size, 0);
+	cbor_encoder_init(&container, payload, max_payload_size, 0);
 
 	// Administrative Record
 	cbor_encoder_create_array(&container, &record, 2);
@@ -197,16 +199,16 @@ struct bundle *bundle7_generate_status_report(
 	// Bundle Status Information
 	cbor_encoder_create_array(&report, &status_info, 4);
 
-	serialize_status_info(bundle, prototype, &status_info,
+	serialize_status_info(prototype, serialize_status_time, &status_info,
 		BUNDLE_SR_FLAG_BUNDLE_RECEIVED);
 
-	serialize_status_info(bundle, prototype, &status_info,
+	serialize_status_info(prototype, serialize_status_time, &status_info,
 		BUNDLE_SR_FLAG_BUNDLE_FORWARDED);
 
-	serialize_status_info(bundle, prototype, &status_info,
+	serialize_status_info(prototype, serialize_status_time, &status_info,
 		BUNDLE_SR_FLAG_BUNDLE_DELIVERED);
 
-	serialize_status_info(bundle, prototype, &status_info,
+	serialize_status_info(prototype, serialize_status_time, &status_info,
 		BUNDLE_SR_FLAG_BUNDLE_DELETED);
 
 	cbor_encoder_close_container(&report, &status_info);
@@ -226,14 +228,14 @@ struct bundle *bundle7_generate_status_report(
 	cbor_encoder_close_container(&container, &record);
 
 	// Compress payload memory
-	size_t written = cbor_encoder_get_buffer_size(&container, payload);
+	const size_t written = cbor_encoder_get_buffer_size(&container, payload);
 
 	if (written == 0) {
 		free(payload);
 		return NULL;
 	}
 
-	uint8_t *compress = realloc(payload, written);
+	uint8_t *const compress = realloc(payload, written);
 
 	if (compress == NULL) {
 		// False positive in some versions of cppcheck. It is correct
@@ -258,20 +260,6 @@ struct bundle *bundle7_generate_status_report(
 }
 
 
-struct bundle_list *bundle7_generate_custody_signal(
-	const struct bundle * const bundle,
-	const struct bundle_custody_signal *signal,
-	const char *source,
-	const uint64_t timestamp_ms)
-{
-	(void)bundle;
-	(void)signal;
-	(void)source;
-
-	return NULL;
-}
-
-
 // ----------------------------
 // Administrative Record Parser
 // ----------------------------
@@ -291,7 +279,6 @@ struct record_parser {
 
 
 // Administrative Record + Generic
-static error_t parse_administrative_record(struct record_parser *, CborValue *);
 static error_t parse_last_fields(struct record_parser *, CborValue *);
 
 // Bundle Status Report
@@ -301,7 +288,7 @@ static error_t parse_status_info(struct record_parser *, CborValue *);
 // Bundle-in-Bundle Encapsulation Protocol Data Unit
 static error_t parse_bpdu(struct record_parser *, CborValue *);
 
-error_t parse_administrative_record(struct record_parser *state, CborValue *it)
+error_t parse_administrative_record_internal(struct record_parser *state, CborValue *it)
 {
 	CborValue nested;
 	error_t err;
@@ -461,8 +448,7 @@ error_t parse_status_report(struct record_parser *state, CborValue *it)
 		return ERROR_CBOR;
 
 	// Allocate the bundle status report
-	state->record->status_report = malloc(
-		sizeof(struct bundle_status_report));
+	state->record->status_report = init_status_report();
 
 	if (state->record->status_report == NULL)
 		return ERROR_MEMORY;
@@ -666,26 +652,6 @@ error_t parse_bpdu(struct record_parser *state, CborValue *it)
 }
 
 
-void free_record_fields(struct bundle_administrative_record *record)
-{
-	eid_free(record->bundle_source_eid); // NOP if Null or Invalid
-	/* Free status report */
-	if (record->status_report != NULL) {
-		free(record->status_report);
-		record->status_report = NULL;
-	}
-	/* Free BPDU */
-	if (record->bpdu != NULL) {
-		if (record->bpdu->encapsulated_bundle != NULL) {
-			free(record->bpdu->encapsulated_bundle);
-			record->bpdu->encapsulated_bundle = NULL;
-		}
-		free(record->bpdu);
-		record->bpdu = NULL;
-	}
-}
-
-
 struct bundle_administrative_record *bundle7_parse_administrative_record(
 	const uint8_t *const data, const size_t length)
 {
@@ -694,21 +660,11 @@ struct bundle_administrative_record *bundle7_parse_administrative_record(
 		return NULL;
 
 	// Initialize administrative record
-	struct bundle_administrative_record *record = malloc(
-		sizeof(struct bundle_administrative_record));
+	struct bundle_administrative_record *record = init_administrative_record();
 
 	// Could not allocate enough memory
 	if (record == NULL)
 		return NULL;
-
-	record->bundle_source_eid = eid_get_null();
-	record->flags = BUNDLE_AR_FLAG_NONE;
-	record->start_of_record_ptr = NULL;
-	record->event_timestamp   = 0;
-	record->event_nanoseconds = 0;
-	record->custody_signal = NULL;
-	record->status_report = NULL;
-	record->bpdu = NULL;
 
 	struct record_parser state = {
 		.record = record,
@@ -722,15 +678,9 @@ struct bundle_administrative_record *bundle7_parse_administrative_record(
 		length,
 		0, &parser, &it
 	);
-	if (err) {
-		free_record_fields(record);
-		free(record);
-		return NULL;
-	}
 
-	if (parse_administrative_record(&state, &it)) {
-		free_record_fields(record);
-		free(record);
+	if (err || parse_administrative_record_internal(&state, &it) != ERROR_NONE) {
+		free_administrative_record(record);
 		return NULL;
 	}
 

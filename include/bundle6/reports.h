@@ -9,26 +9,23 @@
 
 /**
  * Generates a RFC 5050 administrative record bundle of type
- * "Bundle status report" for the given bundle that can be send
+ * "Bundle status report" for the given bundle that can be sent
  * to the Report-To EID.
+ *
+ * @param bundle Bundle for which the status report should be created
+ * @param status the status report status flags; note that only one bit must be set
+ * @param reason the status report reason code
+ * @param source source EID for the status report bundle
+ * @param status_timestamp_ms the DTN time when the SR was generated (typically the current time)
+ *
+ * @return a bundle representing the SR, or NULL on error
  */
 struct bundle *bundle6_generate_status_report(
-	const struct bundle * const bundle,
-	const struct bundle_status_report *report,
-	const struct eid local_eid,
-	const uint64_t timestamp_ms);
-
-
-/**
- * Generates a RFC 5050 administrative record bundle of type
- * "Custody Signal" for the given bundle that can be send to
- * the current custodian EID.
- */
-struct bundle *bundle6_generate_custody_signal(
-	const struct bundle * const bundle,
-	const struct bundle_custody_signal *signal,
-	const struct eid local_eid,
-	const uint64_t timestamp_ms);
+	const struct bundle *const bundle,
+	enum bundle_status_report_status_flags status,
+	enum bundle_status_report_reason reason,
+	const struct eid source,
+	uint64_t status_timestamp_ms);
 
 
 /**

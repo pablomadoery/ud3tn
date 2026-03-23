@@ -521,35 +521,6 @@ TEST(bundle, bundle_get_serialized_size)
 	bundle_free(bundle);
 }
 
-TEST(bundle, bundle_list_entry_create)
-{
-	struct bundle *bundle = NULL;
-
-	TEST_ASSERT_NULL(bundle_list_entry_create(bundle));
-
-	bundle = bundle_init();
-
-	struct bundle_list *bundle_list = bundle_list_entry_create(bundle);
-
-	TEST_ASSERT_EQUAL(bundle_list->data, bundle);
-	TEST_ASSERT_NULL(bundle_list->next);
-	bundle_list_entry_free(bundle_list);
-}
-
-TEST(bundle, bundle_list_entry_free)
-{
-	struct bundle_list *bundle_list_entry = NULL;
-	struct bundle *bundle = bundle_init();
-
-	TEST_ASSERT_NULL(bundle_list_entry_free(bundle_list_entry));
-
-	bundle_list_entry = bundle_list_entry_create(bundle);
-
-	TEST_ASSERT_NOT_NULL(bundle_list_entry->data);
-	TEST_ASSERT_NULL(bundle_list_entry->next);
-
-	TEST_ASSERT_NULL(bundle_list_entry_free(bundle_list_entry));
-}
 
 TEST(bundle, bundle_block_find_first_by_type)
 {
@@ -1119,8 +1090,6 @@ TEST_GROUP_RUNNER(bundle)
 	RUN_TEST_CASE(bundle, bundle_dup);
 	RUN_TEST_CASE(bundle, bundle_get_routing_priority);
 	RUN_TEST_CASE(bundle, bundle_get_serialized_size);
-	RUN_TEST_CASE(bundle, bundle_list_entry_create);
-	RUN_TEST_CASE(bundle, bundle_list_entry_free);
 	RUN_TEST_CASE(bundle, bundle_block_find_first_by_type);
 	RUN_TEST_CASE(bundle, bundle_block_entry_create);
 	RUN_TEST_CASE(bundle, bundle_block_entry_free);

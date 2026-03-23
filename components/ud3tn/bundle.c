@@ -221,34 +221,6 @@ size_t bundle_get_serialized_size(struct bundle *bundle)
 	}
 }
 
-struct bundle_list *bundle_list_entry_create(struct bundle *bundle)
-{
-	if (bundle == NULL)
-		return NULL;
-
-	struct bundle_list *entry = malloc(sizeof(struct bundle_list));
-
-	if (entry == NULL)
-		return NULL;
-
-	entry->data = bundle;
-	entry->next = NULL;
-
-	return entry;
-}
-
-struct bundle_list *bundle_list_entry_free(struct bundle_list *entry)
-{
-	struct bundle_list *next;
-
-	if (!entry)
-		return NULL;
-	next = entry->next;
-	bundle_free(entry->data);
-	free(entry);
-	return next;
-}
-
 struct bundle_block *bundle_block_find_first_by_type(
 	struct bundle_block_list *blocks, enum bundle_block_type type)
 {

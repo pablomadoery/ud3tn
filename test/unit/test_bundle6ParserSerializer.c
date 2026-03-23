@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
 #include "bundle6/create.h"
+#include "bundle6/reports.h"
 #include "bundle6/serializer.h"
 #include "bundle6/parser.h"
 
 #include "ud3tn/bundle.h"
 #include "ud3tn/eid.h"
 #include "ud3tn/result.h"
+#include "ud3tn/report_manager.h"
 
 #include "platform/hal_time.h"
 
@@ -20,12 +22,14 @@ static const char test_payload[] = "PAYLOAD";
 static struct bundle *some_bundle;
 static bool verify_ok;
 
+static const uint64_t creation_timestamp_s = 658489863; // 2020-11-12T09:51:03+00:00
+static const uint64_t lifetime_s = 42;
+
 TEST_GROUP(bundle6ParserSerializer);
 
 TEST_SETUP(bundle6ParserSerializer)
 {
 	char *payload = malloc(sizeof(test_payload));
-	uint64_t creation_timestamp_s = 658489863; // 2020-11-12T09:51:03+00:00
 
 	memcpy(payload, test_payload, sizeof(test_payload));
 	some_bundle = bundle6_create_local(
@@ -34,7 +38,7 @@ TEST_SETUP(bundle6ParserSerializer)
 		EID_DTN_UD3TN_AGENT,
 		EID_DTN_UD3TN_AGENT2,
 		EID_DTN_UD3TN_AGENT,
-		creation_timestamp_s * 1000, 1, 42 * 1000,
+		creation_timestamp_s * 1000, 1, lifetime_s * 1000,
 		BUNDLE_FLAG_REPORT_DELIVERY |
 		BUNDLE_V6_FLAG_CUSTODY_TRANSFER_REQUESTED
 	);
@@ -336,9 +340,55 @@ TEST(bundle6ParserSerializer, serialize_write_fail)
 	TEST_ASSERT_EQUAL(1, counter);
 }
 
+TEST(bundle6ParserSerializer, serialize_and_parse_status_report)
+{
+	const uint64_t TIMESTAMP = creation_timestamp_s * 1000 + 5000;
+	struct bundle *const sr_bundle = bundle6_generate_status_report(
+		some_bundle,
+		BUNDLE_SR_FLAG_BUNDLE_DELETED,
+		BUNDLE_SR_REASON_NO_KNOWN_ROUTE,
+		EID_DTN_UD3TN,
+		TIMESTAMP
+	);
+
+	TEST_ASSERT_NOT_NULL(sr_bundle);
+	TEST_ASSERT_EQUAL(6, sr_bundle->protocol_version);
+	TEST_ASSERT(eid_eq(EID_DTN_UD3TN, sr_bundle->source));
+	TEST_ASSERT(eid_eq(some_bundle->report_to, sr_bundle->destination));
+	TEST_ASSERT_EQUAL_UINT64(TIMESTAMP, sr_bundle->creation_timestamp_ms);
+	TEST_ASSERT(HAS_FLAG(sr_bundle->proc_flags, BUNDLE_FLAG_ADMINISTRATIVE_RECORD));
+	TEST_ASSERT_EQUAL_UINT64(
+		(creation_timestamp_s + lifetime_s) * 1000 - TIMESTAMP,
+		sr_bundle->lifetime_ms
+	);
+
+	struct bundle_administrative_record *const ar = bundle6_parse_administrative_record(
+		sr_bundle->payload_block->data,
+		sr_bundle->payload_block->length
+	);
+
+	TEST_ASSERT_NOT_NULL(ar);
+	TEST_ASSERT_NOT_NULL(ar->status_report);
+	TEST_ASSERT_EQUAL(BUNDLE_SR_FLAG_BUNDLE_DELETED, ar->status_report->status);
+	TEST_ASSERT_EQUAL(BUNDLE_SR_REASON_NO_KNOWN_ROUTE, ar->status_report->reason);
+	TEST_ASSERT_EQUAL_UINT64(TIMESTAMP, ar->status_report->bundle_deleted_time);
+	TEST_ASSERT_EQUAL_UINT64(0, ar->status_report->bundle_delivered_time);
+	TEST_ASSERT_EQUAL_UINT64(0, ar->status_report->bundle_forwarded_time);
+	TEST_ASSERT_EQUAL_UINT64(0, ar->status_report->bundle_received_time);
+	TEST_ASSERT_EQUAL_UINT64(some_bundle->creation_timestamp_ms,
+				 ar->bundle_creation_timestamp_ms);
+	TEST_ASSERT_EQUAL_UINT64(some_bundle->sequence_number,
+				 ar->bundle_sequence_number);
+	TEST_ASSERT(eid_eq(some_bundle->source, ar->bundle_source_eid));
+
+	free_administrative_record(ar);
+	bundle_free(sr_bundle);
+}
+
 TEST_GROUP_RUNNER(bundle6ParserSerializer)
 {
 	RUN_TEST_CASE(bundle6ParserSerializer, parse_and_serialize);
 	RUN_TEST_CASE(bundle6ParserSerializer, parse_cbhe);
 	RUN_TEST_CASE(bundle6ParserSerializer, serialize_write_fail);
+	RUN_TEST_CASE(bundle6ParserSerializer, serialize_and_parse_status_report);
 }

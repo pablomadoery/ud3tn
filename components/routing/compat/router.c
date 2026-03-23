@@ -327,6 +327,14 @@ struct router_result router_get_first_route(struct bundle *bundle)
 	);
 	const uint64_t last_frag_sz = bundle_get_last_fragment_min_size(bundle);
 
+	if (bundle_size == 0 || first_frag_sz == 0 || last_frag_sz == 0) {
+		LOGF_DEBUG(
+			"Router: Could not calculate size of bundle %p",
+			bundle
+		);
+		return res;
+	}
+
 	const struct max_fragment_size_result mrfs =
 		router_get_max_reasonable_fragment_size(
 			contacts,

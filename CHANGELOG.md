@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - We now enforce more properties concerning the RFC conformance of incoming bundles.
 - We now check the file length for bundles passed to the data decoder.
 - Many cleanups around EIDs: they are now represented internally as a data structure, making their handling more efficient
+- Many cleanups and some fixes around reports, dropping BPv6 custody signaling, which we did not support anyways
 
 ### Fixed
 

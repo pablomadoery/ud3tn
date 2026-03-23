@@ -312,6 +312,9 @@ TEST(agent_manager, fwd_to_sub)
 	// TRX fwd test
 	rv2 = agent_forward(am, VALID_DEMUX_CHARS, data_bdl, test_ptr2);
 	TEST_ASSERT_EQUAL(rv3, rv2);
+	data_bdl.payload = malloc(1); // was freed by agent_forward!
+	rv2 = agent_forward(am, NULL, data_bdl, test_ptr2);
+	TEST_ASSERT_EQUAL(AGENT_NO_INVALID, rv2);
 	// FIB fwd test
 	rvi = agent_send_fib_info(
 		am,
