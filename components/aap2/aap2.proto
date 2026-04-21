@@ -152,6 +152,8 @@ enum BundleADUFlags {
 message BundleADU {
   // The bundle source EID. Optional when sending the bundle from the only
   // registered endpoint associated with the connection.
+  // Can be set to another EID including "dtn:none" if the registration has
+  // `AUTH_TYPE_BUNDLE_DISPATCH` set.
   // NOTE: FUTURE EXTENSION: Specifies the used local endpoint if multiple
   // endpoints can be registered (and have been registered).
   string src_eid = 1;
