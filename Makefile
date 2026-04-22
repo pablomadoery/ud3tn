@@ -210,33 +210,7 @@ endif
 
 .PHONY: posix posix-lib posix-all data-decoder aap2sendfile aap2recvfile unittest-posix ccmds-posix
 
-ifndef PLATFORM
-
-posix:
-	@$(MAKE) PLATFORM=posix posix
-
-posix-lib:
-	@$(MAKE) PLATFORM=posix posix-lib
-
-posix-all:
-	@$(MAKE) PLATFORM=posix posix posix-lib
-
-data-decoder:
-	@$(MAKE) PLATFORM=posix data-decoder
-
-aap2recvfile:
-	@$(MAKE) PLATFORM=posix aap2recvfile
-
-aap2sendfile:
-	@$(MAKE) PLATFORM=posix aap2sendfile
-
-unittest-posix:
-	@$(MAKE) PLATFORM=posix unittest-posix
-
-ccmds-posix:
-	@$(MAKE) PLATFORM=posix build/posix/compile_commands.json
-
-else # ifndef PLATFORM
+PLATFORM ?= posix
 
 include mk/$(PLATFORM).mk
 include mk/build.mk
@@ -249,5 +223,3 @@ aap2sendfile: build/posix/aap2sendfile
 aap2recvfile: build/posix/aap2recvfile
 unittest-posix: build/posix/testud3tn
 ccmds-posix: build/posix/compile_commands.json
-
-endif # ifndef PLATFORM
