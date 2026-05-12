@@ -4,7 +4,8 @@
 
 pkgs.mkShell {
 
-  hardeningDisable = [ "all" ];
+  # warning: _FORTIFY_SOURCE requires compiling with optimization (-O) [-Wcpp]
+  hardeningDisable = [ "fortify" ];
 
   # Derive build inputs from custom packages
   inputsFrom = with self.packages.${pkgs.stdenv.hostPlatform.system}; [
