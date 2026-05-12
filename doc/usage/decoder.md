@@ -2,6 +2,11 @@
 
 This sub-project is designed to build a small binary that invokes µD3TN's parsers on data provided via a file and prints the decoded result. It serves multiple purposes, such as gathering information about [BPv6](https://datatracker.ietf.org/doc/html/rfc5050)/[BPv7](https://datatracker.ietf.org/doc/rfc9171/) bundles and [SSP](https://public.ccsds.org/Pubs/133x0b2e2.pdf) or [AAP](../ud3tn_aap.md) packets captured from the network, as well as performing fuzz testing on the parsers.
 
+!!! warning "Limited Data Validation"
+
+    The µD3TN Data Decoder only performs limited validation of data – it just invokes the parsers and general sanity check routines.
+    Specifically, in the case of bundles, no validation of extension block and ADU data is taking place, as µD3TN performs these checks on-demand at a later stage during bundle processing *by design*.
+
 ## Build
 
 To build the binary, please enter the following commands from the main project directory:
@@ -62,11 +67,11 @@ To create a new example file for a BPv6 bundle, follow these steps:
 3. Configure contact:
 - open yet another terminal
 - activate the Python virtual environment by running `make virtualenv` followed by `source .venv/bin/activate`
-- run `aap-config --schedule 1 3600 100000 dtn://b.dtn/ mtcp:localhost:5555` (please refer to the [µD3TN-documentation](https://gitlab.com/d3tn/ud3tn/-/blob/master/doc/posix_quick_start_guide.md) for detailed explanations of the arguments)
+- run `aap2-configure-link dtn://b.dtn/ mtcp:localhost:5555` (please refer to the [Link and Contact Configuration page](../tools/link_and_contact_configuration.md) for detailed explanations of the arguments)
 
 4. Send the bundle:
 - use the same terminal as in the previous step, make sure that the Python virtual environment is still activated
-- run `aap-send dtn://b.dtn/bundlesink 'Hello, world!'`
+- run `aap2-send dtn://b.dtn/bundlesink 'Hello, world!'`
 - the bundle's content should now be visible in the terminal where Ncat was started
 
 5. Delete the MTCP header:
@@ -92,7 +97,7 @@ Enter the following commands from the main project directory:
 - `python`
 - `import ud3tn_utils.aap.aap_message as aap_message`
 
-In the following step it depends on the type of message you want to create. The different message types are described in the [documentation](https://gitlab.com/d3tn/ud3tn/-/blob/master/doc/ud3tn_aap.md) and the code is available [here](https://gitlab.com/d3tn/ud3tn/-/blob/master/python-ud3tn-utils/ud3tn_utils/aap/aap_message.py).
+In the following step it depends on the type of message you want to create. The different message types are described in the [AAP documentation](../ud3tn_aap.md) and the code is available [here](https://gitlab.com/d3tn/ud3tn/-/blob/master/python-ud3tn-utils/ud3tn_utils/aap/aap_message.py).
 
 1. For messages of the type `ACK`, `NACK` or `PING` we only need to state the message type:
 - `msg = aap_message.AAPMessage(aap_message.AAPMessageType.ACK)`
@@ -152,17 +157,17 @@ To create a new example file for an SPP packet, follow these steps:
 3. Configure contact:
 - open yet another terminal
 - activate the Python virtual environment by running `make virtualenv` followed by `source .venv/bin/activate`
-- run `aap-config --schedule 1 3600 100000 dtn://b.dtn/ tcpspp:` (please refer to the [µD3TN-documentation](https://gitlab.com/d3tn/ud3tn/-/blob/master/doc/posix_quick_start_guide.md) for a detailed explanation of the arguments)
+- run `aap2-configure-link dtn://b.dtn/ tcpspp:` (please refer to the [Link and Contact Configuration page](../tools/link_and_contact_configuration.md) for detailed explanations of the arguments)
 
 4. Send the packet:
 - use the same terminal as in the previous step, make sure that the Python virtual environment is still activated
-- run `aap-send dtn://b.dtn/bundlesink 'Hello, world!'`
+- run `aap2-send dtn://b.dtn/bundlesink 'Hello, world!'`
 
 The packet's content should now be displayed in the terminal where you started Ncat. Unlike the BPv6 bundle, the SPP packet does not include an unwanted header, so step 4 completes the process.
 
 ## Using the µD3TN Data Decoder for fuzzing
 
-We use [AFL++](https://aflplus.plus/) for fuzzing. Before we begin, please make sure to download AFL++, either through pulling a Docker image or by going through the manual building process. Both is described [here](https://github.com/AFLplusplus/AFLplusplus/blob/stable/docs/INSTALL.md). Afterwards, please execute the following steps:
+This section documents how to use [AFL++](https://aflplus.plus/) for fuzzing. Please make sure to [install AFL++](https://github.com/AFLplusplus/AFLplusplus/blob/stable/docs/INSTALL.md) first. Afterwards, you can execute the following steps:
 
 1. Clean up:
 `make clean`
