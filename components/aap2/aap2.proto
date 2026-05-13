@@ -348,7 +348,7 @@ message Link {
   // NOTE: FUTURE EXTENSION: If more flags exist in LinkFlag.
   // repeated LinkFlag flags = 4;
 
-  // NOTE: FUTURE EXTENSION: Store the expected remaining volume transferrable
+  // NOTE: FUTURE EXTENSION: Store the expected remaining volume transferable
   // via the Link, to enable e.g. fragmentation.
   // uint64 remaining_volume_bytes = 5;
 }
