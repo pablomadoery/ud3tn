@@ -16,11 +16,6 @@ CPPFLAGS += -D_XOPEN_SOURCE=700 -D_DEFAULT_SOURCE
 
 ifdef ARCH
   CPPFLAGS += -march=$(ARCH)
-else
-  UNAME_M := $(shell uname -m)
-  ifneq ($(strip $(filter %86 %86_64,$(UNAME_M))),)
-    CPPFLAGS += -march=native
-  endif
 endif
 
 # OS DETECTION
