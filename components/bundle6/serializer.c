@@ -90,7 +90,6 @@ enum ud3tn_result bundle6_serialize(
 	/* Serialize bundle blocks */
 	struct bundle_block_list *cur_entry = bundle->blocks;
 	struct eid_list *cur_ref;
-	int eid_idx = 0;
 
 	while (ok && cur_entry != NULL) {
 		write_bytes(ok, 1, &cur_entry->data->type);
@@ -106,7 +105,7 @@ enum ud3tn_result bundle6_serialize(
 				;
 			serialize_u16(ok, buffer, eid_ref_cnt);
 			// Write out the refs
-			for (int c = 0; c < eid_ref_cnt; c++, eid_idx++) {
+			for (int c = 0; c < eid_ref_cnt; c++) {
 				struct bundle6_eid_info eid_info =
 					dict_desc->eid_references[c];
 				serialize_u16(ok, buffer,

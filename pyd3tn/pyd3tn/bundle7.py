@@ -80,7 +80,7 @@ class BlockProcFlag(IntFlag):
 
 class RecordType(IntEnum):
     BUNDLE_STATUS_REPORT = 1
-    BIBE_PROTOCOL_DATA_UNIT = 3
+    BIBE_PROTOCOL_DATA_UNIT = 64443
     BIBE_PROTOCOL_DATA_UNIT_COMPAT = 7
 
 

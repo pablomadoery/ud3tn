@@ -90,7 +90,8 @@ def main():
     parser.add_argument(
         "-s", "--source",
         default=None,
-        help="override the source EID of the created bundle (needs BDM auth.)",
+        help=("override the source EID of the created bundle, including "
+              "setting it to 'dtn:none' (requires --bdm-auth)"),
     )
     parser.add_argument(
         "--bdm-auth",

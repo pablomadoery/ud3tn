@@ -1,5 +1,7 @@
 # Application Agent Protocol (AAP) - Version 1
 
+<span style="color: orange;">_**Note:**_ _AAP v1 is deprecated. Please use [AAP 2.0](aap20.md). If your use case cannot be migrated easily, please let us know._</span>
+
 The µD3TN Application Agent Protocol (AAP) allows applications to register a custom (sub-)EID with µD3TN and send and receive bundles via this EID.
 Communication takes place over a plain TCP connection. The default port is 4242. This document describes version 1 of the protocol.
 
