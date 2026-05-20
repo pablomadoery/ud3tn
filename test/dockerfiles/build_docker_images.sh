@@ -38,13 +38,13 @@ docker build . \
 
 docker build . \
     --file test/dockerfiles/ci-python-clang \
-    --build-arg IMAGE=python:3.9-bookworm \
-    --tag ci-python-clang:3.9-bookworm
+    --build-arg IMAGE=python:3.10-trixie \
+    --tag ci-python-clang:3.10-trixie
 
 docker build . \
     --file test/dockerfiles/ci-python-clang \
-    --build-arg IMAGE=python:3.13-bookworm \
-    --tag ci-python-clang:3.13-bookworm
+    --build-arg IMAGE=python:3.14-trixie \
+    --tag ci-python-clang:3.14-trixie
 
 echo "You may now push the images to the registry:"
 echo "\$ docker tag ud3tn-ion-interop:<tag> registry.gitlab.com/d3tn/ud3tn-docker-images/ion-interop:<tag>"
