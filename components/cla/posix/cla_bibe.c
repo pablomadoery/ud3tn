@@ -566,7 +566,11 @@ enum cla_begin_packet_result bibe_begin_packet(struct cla_link *link,
 
 	struct bibe_header hdr;
 
-	hdr = bibe_encode_header(dest_eid, length);
+	if (bibe_encode_header(dest_eid, length, &hdr) == -1) {
+		LOG_ERROR("BIBE: Header encoding failed.");
+		link->config->vtable->cla_disconnect_handler(link);
+		return CLA_BEGIN_PACKET_FAIL;
+	}
 
 	if (tcp_send_all(tcp_link->connection_socket,
 			 hdr.data, hdr.hdr_len) == -1) {

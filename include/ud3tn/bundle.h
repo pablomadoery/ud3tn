@@ -472,7 +472,7 @@ enum ud3tn_result bundle_serialize(
 
 struct bundle_unique_identifier bundle_get_unique_identifier(
 	const struct bundle *bundle);
-void bundle_free_unique_identifier(struct bundle_unique_identifier *id);
+void bundle_free_unique_identifier(const struct bundle_unique_identifier *id);
 bool bundle_is_equal(
 	const struct bundle *bundle, const struct bundle_unique_identifier *id);
 bool bundle_is_equal_parent(

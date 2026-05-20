@@ -5,7 +5,7 @@ stages:
     - code_quality_test
     - publish
 
-image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.9-bookworm
+image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.10-trixie
 
 variables:
   GIT_SUBMODULE_STRATEGY: recursive
@@ -84,22 +84,22 @@ test-nix-x86_64-linux:
 build-posix-arm64-debug:
     extends: build-posix-debug
     tags: ["arm64"]
-    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.9-bookworm-arm64
+    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.10-trixie-arm64
 
 build-posix-arm64-release:
     extends: build-posix-release
     tags: ["arm64"]
-    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.9-bookworm-arm64
+    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.10-trixie-arm64
 
 build-clang-posix-arm64-debug:
     extends: build-clang-posix-debug
     tags: ["arm64"]
-    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.9-bookworm-arm64
+    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.10-trixie-arm64
 
 build-clang-posix-arm64-release:
     extends: build-clang-posix-release
     tags: ["arm64"]
-    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.9-bookworm-arm64
+    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.10-trixie-arm64
 
 build-posix-macos-debug:
     extends: build-posix-debug
@@ -152,7 +152,7 @@ unit-test-posix-release:
 unit-test-posix-arm64:
     extends: unit-test-posix-debug
     tags: ["arm64"]
-    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.9-bookworm-arm64
+    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.10-trixie-arm64
 
 unit-test-posix-macos:
     stage: functional_test
@@ -195,9 +195,9 @@ integration-test-posix:
         - echo "Waiting for uD3TN to exit gracefully - if it doesn't, check for sanitizer warnings."
         - wait $UD3TN_PID
 
-integration-test-posix-python-3.13:
+integration-test-posix-python-3.14:
     extends: integration-test-posix
-    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.13-bookworm
+    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.14-trixie
 
 integration-test-posix-thread-sanitizer:
     stage: functional_test
@@ -264,7 +264,7 @@ integration-test-posix-release:
 integration-test-posix-arm64:
     extends: integration-test-posix
     tags: ["arm64"]
-    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.9-bookworm-arm64
+    image: registry.gitlab.com/d3tn/ud3tn-docker-images/ci-python-clang:3.10-trixie-arm64
 
 integration-test-posix-macos:
     stage: functional_test
@@ -787,14 +787,19 @@ cppcheck-static-analyzer:
     stage: code_quality_test
     when: always
     script:
-        - cppcheck --enable=warning --error-exitcode=2 --inline-suppr -I include -I external/tinycbor/src -I external/util/include components
+        - cppcheck --version
+        - cppcheck
+            --enable=warning --force --check-level=exhaustive --error-exitcode=2 --inline-suppr
+            -I include -I external/tinycbor/src -I external/util/include components
 
 cppcheck-stylecheck:
     stage: code_quality_test
     when: always
     script:
-        # NOTE: When updating cppcheck, add the following arguments: --check-level=exhaustive --suppress=constParameterCallback
-        - cppcheck --enable=style --error-exitcode=2 --inline-suppr --suppress=knownConditionTrueFalse
+        - cppcheck --version
+        - cppcheck
+            --enable=style --force --check-level=exhaustive --error-exitcode=2 --inline-suppr
+            --suppress=knownConditionTrueFalse --suppress=constParameterCallback
             -I include -I external/tinycbor/src -I external/util/include components
 
 publish-docker-image:

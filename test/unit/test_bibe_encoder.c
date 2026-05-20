@@ -28,7 +28,7 @@ TEST(bibe_header_encoder, get_encoded_size)
 {
 	struct bibe_header hdr;
 
-	hdr = bibe_encode_header("dtn://ud3tn.dtn", 90);
+	bibe_encode_header("dtn://ud3tn.dtn", 90, &hdr);
 
 	TEST_ASSERT_EQUAL(EXPECTED_HEADER_LENGTH, hdr.hdr_len);
 
@@ -39,7 +39,7 @@ TEST(bibe_header_encoder, encode_header)
 {
 	struct bibe_header hdr;
 
-	hdr = bibe_encode_header("dtn://ud3tn.dtn", 90);
+	bibe_encode_header("dtn://ud3tn.dtn", 90, &hdr);
 
 	TEST_ASSERT_EQUAL_UINT8_ARRAY(
 		valid_header_bytes,

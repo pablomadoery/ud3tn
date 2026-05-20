@@ -118,10 +118,13 @@ static void write_to_buffer(
 	memcpy(&buffer[position], data, length);
 }
 
-struct bibe_header bibe_encode_header(const char *const dest_eid,
-				      const size_t payload_len)
+int bibe_encode_header(
+	const char *const dest_eid,
+	const size_t payload_len,
+	struct bibe_header *hdr)
 {
-	struct bibe_header hdr;
+	ASSERT(hdr != NULL);
+
 	const size_t eid_len = strlen(dest_eid);
 	// len == 8 bytes + 1 byte header
 	const size_t CBOR_MAX_UINT_LENGTH = 9;
@@ -129,6 +132,9 @@ struct bibe_header bibe_encode_header(const char *const dest_eid,
 	/* Encoding length of the bundle byte string */
 	uint8_t *temp_buffer = malloc(CBOR_MAX_UINT_LENGTH);
 	CborEncoder encoder;
+
+	if (!temp_buffer)
+		return -1;
 
 	cbor_encoder_init(&encoder, temp_buffer, CBOR_MAX_UINT_LENGTH, 0);
 	cbor_encode_uint(&encoder, (uint64_t)payload_len);
@@ -140,6 +146,11 @@ struct bibe_header bibe_encode_header(const char *const dest_eid,
 
 	/* Encoding the BPDU */
 	uint8_t *bibe_bytes = malloc(bpdu_size);
+
+	if (!bibe_bytes) {
+		free(temp_buffer);
+		return -1;
+	}
 
 	bibe_bytes[0] = 0x83; // 83 (100|00011) -> Array of length 3
 	bibe_bytes[1] = 0x00; // 00             -> Integer 0 (transm. ID)
@@ -163,22 +174,27 @@ struct bibe_header bibe_encode_header(const char *const dest_eid,
 	};
 
 	// NOTE: bpdu_size is still included here
-	hdr.hdr_len = aap_get_serialized_size(&msg) - payload_len;
-	hdr.data = malloc(hdr.hdr_len);
+	hdr->hdr_len = aap_get_serialized_size(&msg) - payload_len;
+	hdr->data = malloc(hdr->hdr_len);
 
-	ASSERT(hdr.data);
-	ASSERT(hdr.hdr_len != 0);
+	if (!hdr->data) {
+		free(bibe_bytes);
+		return -1;
+	}
 
-	aap_serialize_into(hdr.data, &msg, false);
+	ASSERT(hdr->data);
+	ASSERT(hdr->hdr_len != 0);
+
+	aap_serialize_into(hdr->data, &msg, false);
 	/* Appending the BPDU to the AAP message */
 	write_to_buffer(
-		hdr.data,
+		hdr->data,
 		bibe_bytes,
-		hdr.hdr_len - bpdu_size,
+		hdr->hdr_len - bpdu_size,
 		bpdu_size
 	);
 
 	free(bibe_bytes);
 
-	return hdr;
+	return 0;
 }

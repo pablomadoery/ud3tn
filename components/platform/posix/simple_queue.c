@@ -70,6 +70,12 @@ Queue_t *queueCreate(unsigned int queue_length, unsigned int item_size)
 
 	// allocate enough memory to store the actual items
 	queue->abs_start = malloc(queue->item_length * queue->item_size);
+
+	if (!queue->abs_start) {
+		free(queue);
+		return NULL;
+	}
+
 	queue->abs_end = queue->abs_start + (
 		queue->item_length * queue->item_size);
 

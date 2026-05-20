@@ -70,6 +70,11 @@ char *cla_tcp_sockaddr_to_cla_addr(struct sockaddr *const sockaddr,
 	);
 	char *const result = malloc(result_len);
 
+	if (!result) {
+		LOG_WARN("TCP: Memory allocation failed.");
+		return NULL;
+	}
+
 	snprintf(
 		result,
 		result_len,

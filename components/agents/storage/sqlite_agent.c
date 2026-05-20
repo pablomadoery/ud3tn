@@ -200,7 +200,7 @@ static enum ud3tn_result storage_operation_delete_bundles(sqlite3 *db, StorageCa
 static enum ud3tn_result storage_operation_push_bundles(
 	sqlite3 *db,
 	QueueIdentifier_t cla_queue,
-	StorageCall *storage_call)
+	const StorageCall *storage_call)
 {
 	(void)db;
 

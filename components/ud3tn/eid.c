@@ -125,25 +125,26 @@ char *eid_to_string2(const struct eid eid, const bool force_ipn_2_element)
 		if (ipn_eid == NULL)
 			return NULL;
 
-		if (localnode)
-			ASSERT(
-				snprintf(
-					ipn_eid,
-					ipn_len,
-					"ipn:!.%" PRIu64,
-					eid.ipn_eid.service_number
-				) + 1 == (ssize_t)ipn_len
+		int written;
+
+		if (localnode) {
+			written = snprintf(
+				ipn_eid,
+				ipn_len,
+				"ipn:!.%" PRIu64,
+				eid.ipn_eid.service_number
 			);
-		else
-			ASSERT(
-				snprintf(
-					ipn_eid,
-					ipn_len,
-					"ipn:%" PRIu64 ".%" PRIu64,
-					eid.ipn_eid.fully_qualified_node_number,
-					eid.ipn_eid.service_number
-				) + 1 == (ssize_t)ipn_len
+			ASSERT(written + 1 == (ssize_t)ipn_len);
+		} else {
+			written = snprintf(
+				ipn_eid,
+				ipn_len,
+				"ipn:%" PRIu64 ".%" PRIu64,
+				eid.ipn_eid.fully_qualified_node_number,
+				eid.ipn_eid.service_number
 			);
+			ASSERT(written + 1 == (ssize_t)ipn_len);
+		}
 		return ipn_eid;
 	} else if (eid.scheme == EID_SCHEME_IPN) {
 		// ipn 3-element format
@@ -165,16 +166,15 @@ char *eid_to_string2(const struct eid eid, const bool force_ipn_2_element)
 		if (ipn_eid == NULL)
 			return NULL;
 
-		ASSERT(
-			snprintf(
-				ipn_eid,
-				ipn_len,
-				"ipn:%" PRIu32 ".%" PRIu32 ".%" PRIu64,
-				ipn_eid_allocator(eid.ipn_eid),
-				ipn_eid_node(eid.ipn_eid),
-				eid.ipn_eid.service_number
-			) + 1 == (ssize_t)ipn_len
+		const int written = snprintf(
+			ipn_eid,
+			ipn_len,
+			"ipn:%" PRIu32 ".%" PRIu32 ".%" PRIu64,
+			ipn_eid_allocator(eid.ipn_eid),
+			ipn_eid_node(eid.ipn_eid),
+			eid.ipn_eid.service_number
 		);
+		ASSERT(written + 1 == (ssize_t)ipn_len);
 		return ipn_eid;
 	} else if (eid.scheme ==  EID_SCHEME_UNKNOWN) {
 		return NULL;
@@ -426,14 +426,13 @@ char *eid_get_agent_id_str(const struct eid eid)
 		result = malloc(result_len + 1); // + '\0'
 		if (!result)
 			return NULL;
-		ASSERT(
-			snprintf(
-				result,
-				result_len + 1,
-				"%" PRIu64,
-				eid.ipn_eid.service_number
-			) == (ssize_t)result_len
+		int written = snprintf(
+			result,
+			result_len + 1,
+			"%" PRIu64,
+			eid.ipn_eid.service_number
 		);
+		ASSERT(written == (ssize_t)result_len);
 		return result;
 	case EID_SCHEME_UNKNOWN:
 		return NULL;
