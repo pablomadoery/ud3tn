@@ -10,15 +10,12 @@
 #ifndef HAL_TASK_H_INCLUDED
 #define HAL_TASK_H_INCLUDED
 
-#include "ud3tn/common.h"
 #include "ud3tn/result.h"
 
 #include "platform/hal_types.h"
 
 #include <stdbool.h>
 #include <stddef.h>
-#include <stdio.h>
-#include <stdint.h>
 
 /**
  * @brief hal_task_create Creates a new task in the underlying OS.

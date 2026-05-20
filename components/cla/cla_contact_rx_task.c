@@ -2,7 +2,6 @@
 #include "cla/blackhole_parser.h"
 #include "cla/cla.h"
 #include "cla/cla_contact_rx_task.h"
-#include "cla/storage/cla_sqlite.h"
 
 #include "bundle6/parser.h"
 #include "bundle7/parser.h"
@@ -16,10 +15,8 @@
 #include "ud3tn/common.h"
 #include "ud3tn/eid.h"
 
-#include <signal.h>
 #include <stdbool.h>
 #include <stdlib.h>
-#include <errno.h>
 
 #if defined(CLA_RX_READ_TIMEOUT) && CLA_RX_READ_TIMEOUT != 0
 static const unsigned long CLA_RX_READ_TIMEOUT_MS = CLA_RX_READ_TIMEOUT;

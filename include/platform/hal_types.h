@@ -3,4 +3,4 @@
 /* As we want to support simple porting to further platform,
  * platform dependent types may be used here.
  */
-#include "platform/posix/hal_types.h"
+#include "platform/posix/hal_types.h" // IWYU pragma: export

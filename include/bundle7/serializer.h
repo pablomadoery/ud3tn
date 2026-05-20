@@ -2,8 +2,6 @@
 #ifndef BUNDLE_V7_SERIALIZER_H_INCLUDED
 #define BUNDLE_V7_SERIALIZER_H_INCLUDED
 
-#include "bundle7/bundle7.h"
-
 #include "ud3tn/bundle.h"
 #include "ud3tn/crc.h"
 #include "ud3tn/result.h"

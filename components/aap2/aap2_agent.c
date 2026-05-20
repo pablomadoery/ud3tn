@@ -22,7 +22,6 @@
 #include "platform/hal_time.h"
 #include "platform/hal_types.h"
 
-#include "platform/posix/pipe_queue_util.h"
 #include "platform/posix/socket_util.h"
 
 #include "ud3tn/agent_manager.h"

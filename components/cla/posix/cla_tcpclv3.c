@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
 #include "cla/cla.h"
-#include "cla/cla_contact_tx_task.h"
 #include "cla/posix/cla_tcp_common.h"
 #include "cla/posix/cla_tcp_util.h"
 #include "cla/posix/cla_tcpclv3.h"
@@ -11,13 +10,11 @@
 #include "bundle7/parser.h"
 
 #include "platform/hal_io.h"
-#include "platform/hal_queue.h"
 #include "platform/hal_semaphore.h"
 #include "platform/hal_task.h"
 
 #include "ud3tn/bundle.h"
 #include "ud3tn/bundle_processor.h"
-#include "ud3tn/cmdline.h"
 #include "ud3tn/common.h"
 #include "ud3tn/eid.h"
 #include "ud3tn/result.h"

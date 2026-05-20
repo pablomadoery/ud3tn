@@ -3,20 +3,17 @@
 #include "agents/storage/storage_agent.pb.h"
 
 #include "cla/cla.h"
-#include "cla/cla_contact_tx_task.h"
 #include "cla/storage/cla_sqlite.h"
 
 #include "platform/hal_io.h"
 #include "platform/hal_queue.h"
 #include "platform/hal_semaphore.h"
-#include "platform/hal_task.h"
 #include "platform/hal_types.h"
 #include "platform/posix/hal_types.h"
 
 #include "ud3tn/eid.h"
 #include "ud3tn/fib.h"
 #include "ud3tn/result.h"
-#include "ud3tn/simplehtab.h"
 
 #include <stddef.h>
 #include <stdlib.h>

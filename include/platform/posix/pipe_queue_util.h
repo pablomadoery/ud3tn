@@ -3,7 +3,6 @@
 #define PIPE_QUEUE_UTIL_H_INCLUDED
 
 #include <stddef.h>
-#include <stdlib.h>
 #include <sys/types.h>
 
 /**

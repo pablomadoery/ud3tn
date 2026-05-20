@@ -10,13 +10,11 @@
 #include "cla/storage/cla_sqlite.h"
 
 #include "platform/hal_io.h"
-#include "platform/hal_task.h"
 #include "platform/hal_time.h"
 #include "platform/hal_queue.h"
 #include "platform/hal_semaphore.h"
 
 #include "ud3tn/common.h"
-#include "ud3tn/init.h"
 #include "ud3tn/result.h"
 
 #include <unistd.h>

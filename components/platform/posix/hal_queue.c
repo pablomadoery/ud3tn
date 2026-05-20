@@ -14,10 +14,7 @@
 
 #include "ud3tn/result.h"
 
-#include <stdlib.h>
 #include <stdint.h>
-#include <stdio.h>
-
 
 QueueIdentifier_t hal_queue_create(int queue_length, int item_size)
 {

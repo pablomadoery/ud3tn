@@ -2,7 +2,6 @@
 #include "bundle6/create.h"
 
 #include "ud3tn/bundle.h"
-#include "ud3tn/common.h"
 #include "ud3tn/eid.h"
 
 #include <stdbool.h>

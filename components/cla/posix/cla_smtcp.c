@@ -1,27 +1,20 @@
 // SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
 #include "cla/cla.h"
-#include "cla/mtcp_proto.h"
 #include "cla/posix/cla_mtcp.h"
 #include "cla/posix/cla_smtcp.h"
 #include "cla/posix/cla_tcp_common.h"
-#include "cla/posix/cla_tcp_util.h"
 
-#include "bundle6/parser.h"
-#include "bundle7/parser.h"
 
 #include "platform/hal_io.h"
 #include "platform/hal_task.h"
 
 #include "ud3tn/bundle_processor.h"
-#include "ud3tn/cmdline.h"
-#include "ud3tn/common.h"
 #include "ud3tn/result.h"
 
 #include <sys/socket.h>
 
 #include <stdbool.h>
 #include <stddef.h>
-#include <stdint.h>
 #include <stdlib.h>
 
 static const char *CLA_NAME = "smtcp";

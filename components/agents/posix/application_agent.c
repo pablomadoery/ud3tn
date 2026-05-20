@@ -7,13 +7,10 @@
 #include "agents/application_agent.h"
 
 #include "bundle7/bundle7.h"
-#include "bundle7/parser.h"
 
 #include "cla/posix/cla_tcp_util.h"
 
 #include "platform/hal_io.h"
-#include "platform/hal_queue.h"
-#include "platform/hal_semaphore.h"
 #include "platform/hal_task.h"
 #include "platform/hal_time.h"
 #include "platform/hal_types.h"

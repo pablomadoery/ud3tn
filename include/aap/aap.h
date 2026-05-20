@@ -2,8 +2,6 @@
 #ifndef AAP_H_INCLUDED
 #define AAP_H_INCLUDED
 
-#include "ud3tn/bundle.h"
-
 #include <stddef.h>
 #include <stdint.h>
 #include <stdbool.h>

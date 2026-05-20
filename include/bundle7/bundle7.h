@@ -4,9 +4,7 @@
 
 #include "ud3tn/bundle.h"
 #include "ud3tn/eid.h"
-#include "ud3tn/result.h"
 
-#include <inttypes.h>
 #include <stdbool.h>
 #include <stddef.h>
 

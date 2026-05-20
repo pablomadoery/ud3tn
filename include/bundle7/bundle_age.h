@@ -2,8 +2,6 @@
 #ifndef BUNDLE_AGE_H_INCLUDED
 #define BUNDLE_AGE_H_INCLUDED
 
-#include "ud3tn/bundle.h"
-
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>

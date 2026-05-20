@@ -7,8 +7,6 @@
 #include "ud3tn/cmdline.h"
 #include "ud3tn/result.h"
 
-#include <stdint.h>
-
 // Default length of the queue toward the BP.
 #ifndef BUNDLE_QUEUE_LENGTH
 #define BUNDLE_QUEUE_LENGTH 4000

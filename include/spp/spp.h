@@ -5,7 +5,6 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
-#include <time.h>
 
 #define SPP_MAX_APID (0x7ff)
 #define SPP_MAX_SEGMENT_NUMBER (0x3fff)

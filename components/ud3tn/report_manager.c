@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
 #include "ud3tn/bundle.h"
 #include "ud3tn/eid.h"
-#include "ud3tn/parser.h"
 #include "ud3tn/report_manager.h"
 
 #include "bundle6/reports.h"

@@ -6,7 +6,6 @@
 #include <errno.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <stdlib.h>
 
 ssize_t pipeq_read_all(int fd, void *buf, size_t count)
 {

@@ -4,13 +4,7 @@
 
 #include "cla/bibe_proto.h"
 
-#include "platform/hal_io.h"
-
-#include "bundle7/create.h"
-#include "bundle7/reports.h"
-
 #include "ud3tn/common.h"
-#include "ud3tn/parser.h"
 #include "cbor.h"
 
 #include <stddef.h>

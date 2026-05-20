@@ -7,7 +7,6 @@
 #include "cla/cla.h"
 
 #include "ud3tn/bundle_processor.h"
-#include "ud3tn/result.h"
 
 #include <stddef.h>
 

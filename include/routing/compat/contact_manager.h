@@ -2,13 +2,9 @@
 #ifndef RTCOMPAT_CONTACTMANAGER_H_INCLUDED
 #define RTCOMPAT_CONTACTMANAGER_H_INCLUDED
 
-#include "ud3tn/common.h"
-
 #include "routing/compat/node.h"
 
 #include "platform/hal_types.h"
-
-#include <stdint.h>
 
 // Compat. router: Maximum number of concurrent contacts that can be handled by
 // the Contact Manager.

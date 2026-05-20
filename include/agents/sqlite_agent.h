@@ -6,8 +6,6 @@
 
 #include "ud3tn/bundle_processor.h"
 
-#include <stdint.h>
-
 // Default Agent IDs.
 #ifndef AGENT_ID_SQLITE_DTN
 #define AGENT_ID_SQLITE_DTN "sqlite"

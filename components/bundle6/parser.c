@@ -3,7 +3,6 @@
 
 #include "ud3tn/common.h"
 
-#include <inttypes.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>

@@ -1,17 +1,11 @@
 // SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
-#include "aap/aap.h"
-#include "aap/aap_serializer.h"
-
 #include "cla/bibe_proto.h"
-
-#include "ud3tn/common.h"
 
 #include "testud3tn_unity.h"
 
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
-#include <string.h>
 
 #define EXPECTED_HEADER_LENGTH 31
 

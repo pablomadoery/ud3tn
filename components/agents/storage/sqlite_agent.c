@@ -7,11 +7,8 @@
 #include "platform/hal_io.h"
 #include "platform/hal_queue.h"
 #include "platform/posix/hal_types.h"
-#include "platform/hal_task.h"
 
 #include "ud3tn/bundle_processor.h"
-#include "ud3tn/common.h"
-#include "ud3tn/eid.h"
 #include "ud3tn/result.h"
 
 #include <stdbool.h>

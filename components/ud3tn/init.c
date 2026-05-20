@@ -2,7 +2,6 @@
 #include "ud3tn/agent_manager.h"
 #include "ud3tn/bundle_processor.h"
 #include "ud3tn/cmdline.h"
-#include "ud3tn/common.h"
 #include "ud3tn/init.h"
 
 #include "aap2/aap2_agent.h"
