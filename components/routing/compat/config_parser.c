@@ -37,7 +37,16 @@ static void begin_read_data_eid(
 	struct config_parser *parser, struct endpoint_list **target)
 {
 	struct endpoint_list *new_entry = malloc(sizeof(struct endpoint_list));
+
+	if (!new_entry)
+		return;
+
 	char *new_eid = malloc(DEFAULT_EID_BUFFER_SIZE * sizeof(char));
+
+	if (!new_eid) {
+		free(new_entry);
+		return;
+	}
 
 	new_eid[0] = '\0';
 	new_entry->eid = new_eid;
@@ -140,6 +149,9 @@ static bool read_cla_addr(
 static void begin_read_contact(struct config_parser *parser)
 {
 	struct contact_list *new_entry = malloc(sizeof(struct contact_list));
+
+	if (!new_entry)
+		return;
 
 	new_entry->next = NULL;
 	new_entry->data = contact_create(parser->router_command->data);

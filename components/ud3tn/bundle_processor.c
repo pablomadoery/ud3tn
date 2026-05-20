@@ -453,7 +453,7 @@ static void inform_link_status_change(
 		cla_addr
 	);
 	if (status == FIB_LINK_STATUS_DOWN) {
-		struct fib_link *const link = fib_lookup_cla_addr(ctx->fib, cla_addr);
+		const struct fib_link *const link = fib_lookup_cla_addr(ctx->fib, cla_addr);
 		const struct fib_entry entry = { .cla_addr = cla_addr };
 
 		// After Link deletion (by request), there is no node mapping anymore, but we need

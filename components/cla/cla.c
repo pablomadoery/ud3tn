@@ -128,6 +128,10 @@ enum ud3tn_result cla_initialize_all(
 		return UD3TN_FAIL;
 
 	char *const cla_config_str_dup = strdup(cla_config_str);
+
+	if (!cla_config_str_dup)
+		return UD3TN_FAIL;
+
 	char *cur_cla_config = cla_config_str_dup;
 	char *comma = strchr(cur_cla_config, ';');
 	enum ud3tn_result result = UD3TN_FAIL;
@@ -242,14 +246,18 @@ enum ud3tn_result cla_link_init(struct cla_link *link,
 		// Notify the BP task of the newly established connection...
 		const struct bundle_agent_interface *bundle_agent_interface =
 			config->bundle_agent_interface;
+		char *peer_cla_addr = cla_get_cla_addr_from_link(link);
+
+		if (!peer_cla_addr) {
+			LOG_ERROR("CLA: Failed to get CLA address from link.");
+			goto fail_rx_task;
+		}
 
 		bundle_processor_inform(
 			bundle_agent_interface->bundle_signaling_queue,
 			(struct bundle_processor_signal) {
 				.type = BP_SIGNAL_NEW_LINK_ESTABLISHED,
-				.peer_cla_addr = cla_get_cla_addr_from_link(
-					link
-				),
+				.peer_cla_addr = peer_cla_addr,
 			}
 		);
 	}
@@ -291,13 +299,18 @@ void cla_link_cleanup(struct cla_link *link)
 	const struct bundle_agent_interface *bundle_agent_interface =
 		link->config->bundle_agent_interface;
 
-	bundle_processor_inform(
-		bundle_agent_interface->bundle_signaling_queue,
-		(struct bundle_processor_signal) {
-			.type = BP_SIGNAL_LINK_DOWN,
-			.peer_cla_addr = cla_get_cla_addr_from_link(link),
-		}
-	);
+	char *peer_cla_addr = cla_get_cla_addr_from_link(link);
+
+	if (peer_cla_addr)
+		bundle_processor_inform(
+			bundle_agent_interface->bundle_signaling_queue,
+			(struct bundle_processor_signal) {
+				.type = BP_SIGNAL_LINK_DOWN,
+				.peer_cla_addr = peer_cla_addr,
+			}
+		);
+	else
+		LOG_ERROR("CLA: Failed to get CLA address from link.");
 
 	// Clean up semaphores
 	hal_semaphore_delete(link->rx_task_sem);
@@ -358,18 +371,24 @@ char *cla_get_cla_addr_from_link(const struct cla_link *const link)
 	const size_t result_len = cla_name_len + 1 + addr_len + 1;
 	char *const result = malloc(result_len);
 
-	ASSERT(
-		snprintf(result, result_len, "%s", cla_name) ==
-		(int64_t)cla_name_len
-	);
+	if (!result)
+		return NULL;
+
+	int written;
+
+	written = snprintf(result, result_len, "%s", cla_name);
+	ASSERT(written == (int64_t)cla_name_len);
+
 	result[cla_name_len] = ':';
-	if (addr)
-		ASSERT(snprintf(
+	if (addr) {
+		written = snprintf(
 			result + cla_name_len + 1,
 			result_len - 1 - cla_name_len,
 			"%s",
 			addr
-		) == (int64_t)addr_len);
+		);
+		ASSERT(written == (int64_t)addr_len);
+	}
 	result[result_len - 1] = '\0';
 
 	return result;

@@ -317,6 +317,12 @@ static int16_t process_aap_message(
 			const size_t ar_size = msg.payload_length + ar_typecode_size + 1;
 			uint8_t *const ar_bytes = malloc(ar_size);
 
+			if (!ar_bytes) {
+				LOG_ERROR("AppAgent: Memory allocation failed!");
+				response.type = AAP_MESSAGE_NACK;
+				break;
+			}
+
 			ar_bytes[0] = 0x82;     // CBOR array of length 2
 
 			CborEncoder encoder;

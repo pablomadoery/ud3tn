@@ -73,6 +73,11 @@ int echo_agent_setup(struct bundle_agent_interface *const bai,
 		sizeof(struct echo_agent_params)
 	);
 
+	if (!params) {
+		LOG_WARN("EchoAgent: Memory allocation failed!");
+		return -1;
+	}
+
 	params->is_ipn = bai->local_admin_endpoint.scheme == EID_SCHEME_IPN;
 	params->local_admin_endpoint = eid_dup(bai->local_admin_endpoint);
 	params->lifetime_ms = lifetime_ms;

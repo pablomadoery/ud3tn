@@ -787,14 +787,19 @@ cppcheck-static-analyzer:
     stage: code_quality_test
     when: always
     script:
-        - cppcheck --enable=warning --error-exitcode=2 --inline-suppr -I include -I external/tinycbor/src -I external/util/include components
+        - cppcheck --version
+        - cppcheck
+            --enable=warning --force --check-level=exhaustive --error-exitcode=2 --inline-suppr
+            -I include -I external/tinycbor/src -I external/util/include components
 
 cppcheck-stylecheck:
     stage: code_quality_test
     when: always
     script:
-        # NOTE: When updating cppcheck, add the following arguments: --check-level=exhaustive --suppress=constParameterCallback
-        - cppcheck --enable=style --error-exitcode=2 --inline-suppr --suppress=knownConditionTrueFalse
+        - cppcheck --version
+        - cppcheck
+            --enable=style --force --check-level=exhaustive --error-exitcode=2 --inline-suppr
+            --suppress=knownConditionTrueFalse --suppress=constParameterCallback
             -I include -I external/tinycbor/src -I external/util/include components
 
 publish-docker-image:

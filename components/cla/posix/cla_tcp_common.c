@@ -264,6 +264,9 @@ static void handle_established_connection(
 	ASSERT(struct_size >= sizeof(struct cla_tcp_link));
 	struct cla_tcp_link *link = malloc(struct_size);
 
+	if (!link)
+		return;
+
 	ASSERT(!config->link);
 	config->link = link;
 
@@ -275,15 +278,18 @@ static void handle_established_connection(
 		const struct bundle_agent_interface *bundle_agent_interface =
 			config->base.base.bundle_agent_interface;
 
-		bundle_processor_inform(
-			bundle_agent_interface->bundle_signaling_queue,
-			(struct bundle_processor_signal) {
-				.type = BP_SIGNAL_NEW_LINK_ESTABLISHED,
-				.peer_cla_addr = cla_get_cla_addr_from_link(
-					&link->base
-				),
-			}
-		);
+		char *peer_cla_addr = cla_get_cla_addr_from_link(&link->base);
+
+		if (peer_cla_addr)
+			bundle_processor_inform(
+				bundle_agent_interface->bundle_signaling_queue,
+				(struct bundle_processor_signal) {
+					.type = BP_SIGNAL_NEW_LINK_ESTABLISHED,
+					.peer_cla_addr = peer_cla_addr,
+				}
+			);
+		else
+			LOG_ERROR("CLA: Failed to get CLA address from link.");
 
 		cla_link_wait_cleanup(&link->base);
 	}

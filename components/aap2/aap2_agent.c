@@ -733,6 +733,12 @@ static aap2_ResponseStatus process_adu_msg(
 		const size_t ar_size = payload_length + ar_typecode_size + 1;
 		uint8_t *const ar_bytes = malloc(ar_size);
 
+		if (!ar_bytes) {
+			free(payload_data);
+			LOG_WARN("AAP2Agent: Memory allocation failed!");
+			return aap2_ResponseStatus_RESPONSE_STATUS_ERROR;
+		}
+
 		ar_bytes[0] = 0x82;     // CBOR array of length 2
 
 		CborEncoder encoder;

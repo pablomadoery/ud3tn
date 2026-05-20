@@ -301,6 +301,9 @@ struct bundle_block *bundle_block_dup(const struct bundle_block *b)
 	while (cur_ref != NULL) {
 		struct eid_list *new = malloc(sizeof(struct eid_list));
 
+		if (!new)
+			goto err;
+
 		new->eid = eid_dup(cur_ref->eid);
 		new->next = dup->eid_refs;
 		dup->eid_refs = new;
@@ -495,7 +498,7 @@ struct bundle_unique_identifier bundle_get_unique_identifier(
 	};
 }
 
-void bundle_free_unique_identifier(struct bundle_unique_identifier *id)
+void bundle_free_unique_identifier(const struct bundle_unique_identifier *id)
 {
 	eid_free(id->source);
 }
