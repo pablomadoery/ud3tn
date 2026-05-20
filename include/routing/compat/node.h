@@ -3,8 +3,6 @@
 #define RTCOMPAT_NODE_H_INCLUDED
 
 #include "ud3tn/bundle.h"
-#include "ud3tn/eid.h"
-#include "ud3tn/result.h"
 
 #include <stdint.h>
 

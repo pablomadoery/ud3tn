@@ -7,10 +7,7 @@
 #include "ud3tn/fib.h"
 #include "ud3tn/report_manager.h"
 #include "ud3tn/result.h"
-#include "ud3tn/simplehtab.h"
 
-#include "bundle6/bundle6.h"
-#include "bundle7/bundle_age.h"
 #include "bundle7/hopcount.h"
 
 #include "cla/cla.h"
@@ -19,10 +16,7 @@
 #include "platform/hal_io.h"
 #include "platform/hal_queue.h"
 #include "platform/hal_semaphore.h"
-#include "platform/hal_task.h"
 #include "platform/hal_time.h"
-
-#include "cbor.h"
 
 #include <stdbool.h>
 #include <stddef.h>

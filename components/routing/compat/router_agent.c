@@ -3,6 +3,7 @@
 #include "routing/compat/contact_manager.h"
 #include "routing/compat/json_config.h"
 #include "routing/compat/router_agent.h"
+#include "routing/compat/routing_table.h"
 
 #include "ud3tn/agent_manager.h"
 #include "ud3tn/bundle_processor.h"
@@ -17,7 +18,6 @@
 
 #include <stdbool.h>
 #include <stddef.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 

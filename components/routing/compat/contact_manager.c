@@ -2,13 +2,10 @@
 #include "routing/compat/contact_manager.h"
 #include "routing/compat/node.h"
 
+#include "ud3tn/bundle_processor.h"
 #include "ud3tn/common.h"
 
-#include "cla/cla.h"
-#include "cla/cla_contact_tx_task.h"
-
 #include "platform/hal_io.h"
-#include "platform/hal_platform.h"
 #include "platform/hal_queue.h"
 #include "platform/hal_semaphore.h"
 #include "platform/hal_task.h"

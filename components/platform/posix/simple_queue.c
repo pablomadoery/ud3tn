@@ -21,7 +21,6 @@
 #include <stddef.h>
 #include <string.h>
 #include <stdio.h>
-#include <errno.h>
 
 static char *increment(char *current, char *abs_start, const char *abs_end,
 		       const unsigned int item_size)

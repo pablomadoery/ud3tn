@@ -9,15 +9,12 @@
 // BPv7-bis
 #include "bundle7/bundle7.h"
 #include "bundle7/bundle_age.h"
-#include "bundle7/eid.h"
 #include "bundle7/serializer.h"
 
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
-#include <inttypes.h>
-
 
 static inline void bundle_reset_internal(struct bundle *bundle)
 {

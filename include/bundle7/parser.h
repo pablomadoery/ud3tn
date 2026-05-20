@@ -2,8 +2,6 @@
 #ifndef BUNDLE_V7_PARSER_H_INCLUDED
 #define BUNDLE_V7_PARSER_H_INCLUDED
 
-#include "bundle7/eid.h"  // struct bundle7_eid_parser
-
 #include "ud3tn/bundle.h"  // struct bundle
 #include "ud3tn/crc.h"     // struct crc_stream
 #include "ud3tn/parser.h"  // struct parser

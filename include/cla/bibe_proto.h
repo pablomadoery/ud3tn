@@ -2,9 +2,7 @@
 #ifndef CLA_BIBE_PROTO_H
 #define CLA_BIBE_PROTO_H
 
-#include "bundle7/reports.h"
-
-#include "ud3tn/parser.h"
+#include "ud3tn/bundle.h"
 
 #include <stddef.h>
 #include <stdint.h>

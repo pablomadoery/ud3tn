@@ -13,7 +13,6 @@
 #include "ud3tn/crc.h"
 
 #include <stddef.h>
-#include <stdio.h>
 #include <stdint.h>
 
 

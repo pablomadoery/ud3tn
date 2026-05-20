@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
 #include "bundle7/bundle7.h"
-#include "bundle7/eid.h"
 
 #include "ud3tn/common.h"
 #include "ud3tn/bundle.h"
@@ -9,7 +8,6 @@
 #include <stddef.h>
 #include <string.h>
 #include <stdio.h>
-#include <inttypes.h>
 #include <limits.h>
 
 #define MAX_VALIDATED_BLOCK_NUMBER UINT8_MAX

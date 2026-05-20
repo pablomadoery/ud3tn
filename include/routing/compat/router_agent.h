@@ -6,7 +6,6 @@
 
 #include <stdbool.h>
 #include <stddef.h>
-#include <stdint.h>
 
 // Compat. router: Agent ID of the config. agent if using the dtn scheme.
 #ifndef ROUTER_AGENT_ID_CONFIG_DTN

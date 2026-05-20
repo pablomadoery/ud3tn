@@ -2,14 +2,13 @@
 #include "cla/cla.h"
 #include "cla/cla_contact_tx_task.h"
 
-#include "bundle6/parser.h"
-#include "bundle7/parser.h"
 #include "bundle7/previousnode.h"
 
 #include "platform/hal_io.h"
 #include "platform/hal_semaphore.h"
 #include "platform/hal_task.h"
 #include "platform/hal_time.h"
+#include "platform/hal_queue.h"
 
 #include "ud3tn/bundle.h"
 #include "ud3tn/bundle_processor.h"

@@ -6,10 +6,7 @@
 
 #include "ud3tn/bundle.h"
 #include "ud3tn/bundle_processor.h"
-#include "ud3tn/crc.h"
 #include "ud3tn/result.h"
-
-#include "spp/spp_timecodes.h"
 
 #include "platform/hal_types.h"
 

@@ -4,8 +4,6 @@
 #include "routing/compat/node.h"
 #include "routing/compat/router.h"
 
-#include "platform/hal_io.h"
-
 #include "ud3tn/eid.h"
 
 #include "jansson.h"

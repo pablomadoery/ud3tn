@@ -1,17 +1,13 @@
 // SPDX-License-Identifier: BSD-3-Clause OR Apache-2.0
 #include "aap/aap.h"
-#include "aap/aap_serializer.h"
 
 #include "cla/bibe_proto.h"
-
-#include "ud3tn/common.h"
 
 #include "testud3tn_unity.h"
 
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
-#include <string.h>
 
 #define ENC_BUNDLE_LEN 90
 #define VALID_BPDU_LEN 95

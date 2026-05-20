@@ -10,12 +10,10 @@
 #include "platform/hal_time.h"
 #include "platform/hal_semaphore.h"
 
-#include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
-#include <stdlib.h>
 #include <time.h>
 
 static Semaphore_t time_string_semph;

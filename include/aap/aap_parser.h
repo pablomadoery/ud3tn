@@ -5,6 +5,7 @@
 #include "aap/aap.h"
 
 #include "ud3tn/parser.h"
+#include "ud3tn/result.h"
 
 #include <stddef.h>
 #include <stdint.h>

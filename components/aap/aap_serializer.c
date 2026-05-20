@@ -2,11 +2,9 @@
 #include "aap/aap.h"
 #include "aap/aap_serializer.h"
 
-#include "ud3tn/bundle.h"
 
 #include <stddef.h>
 #include <stdint.h>
-#include <stdlib.h>
 #include <string.h>
 
 static void put_uint64(uint8_t *buffer, uint64_t value)

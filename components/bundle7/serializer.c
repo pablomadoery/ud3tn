@@ -5,7 +5,6 @@
 #include "cbor.h"
 #include "compilersupport_p.h" // Private TinyCBOR header, used for endianness
 
-#include <inttypes.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>

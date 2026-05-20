@@ -4,10 +4,8 @@
 #include "bundle7/previousnode.h"
 
 #include "ud3tn/bundle.h"
-#include "ud3tn/common.h"
 #include "ud3tn/eid.h"
 
-#include "cbor.h"
 
 #include <stdlib.h>
 

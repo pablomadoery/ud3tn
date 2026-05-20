@@ -3,13 +3,11 @@
 #include "bundle7/eid.h"
 
 #include "ud3tn/bundle.h"
-#include "ud3tn/common.h"
 #include "ud3tn/eid.h"
 
 #include "cbor.h"
 
 #include <assert.h>
-#include <inttypes.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>

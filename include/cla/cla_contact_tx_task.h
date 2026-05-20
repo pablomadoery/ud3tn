@@ -6,8 +6,6 @@
 
 #include "ud3tn/bundle.h"
 
-#include "platform/hal_queue.h"
-
 enum cla_contact_tx_task_command_type {
 	TX_COMMAND_UNDEFINED, /* 0x00 */
 	TX_COMMAND_BUNDLE,    /* 0x01 */
